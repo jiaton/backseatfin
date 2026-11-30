@@ -1,5 +1,10 @@
-"""What BackseatFin remembers about YouTube, all local: followed channels, their recent
-uploads (for the home feed), what was watched and how far, and "watch later"."""
+"""What BackseatFin remembers about YouTube, all local.
+
+Shared (fetched once, whoever follows): a channel's or playlist's refresh state
+(`Channel`, `Playlist`), recent uploads of followed channels (`FeedVideo`) and the videos
+of followed playlists (`PlaylistItem`). Per profile: who follows what (`ChannelFollow`,
+`PlaylistFollow`), history with resume positions (`ProfileWatched`), watch later
+(`ProfileLater`) and searches (`ProfileSearch`)."""
 
 from datetime import datetime, timezone
 
@@ -10,17 +15,24 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class FollowedChannel(SQLModel, table=True):
+class Channel(SQLModel, table=True):
+    """A channel at least one profile follows, and when its feed was last read."""
+
     channel_id: str = Field(primary_key=True)
     name: str
     avatar_url: str | None = None
-    followed_at: datetime = Field(default_factory=utcnow)
     last_checked_at: datetime | None = None
     last_error: str | None = None
 
 
+class ChannelFollow(SQLModel, table=True):
+    profile_id: int = Field(primary_key=True)
+    channel_id: str = Field(primary_key=True, index=True)
+    followed_at: datetime = Field(default_factory=utcnow)
+
+
 class FeedVideo(SQLModel, table=True):
-    """A recent upload of a followed channel (kept while the channel is followed)."""
+    """A recent upload of a followed channel (kept while anyone follows the channel)."""
 
     video_id: str = Field(primary_key=True)
     channel_id: str = Field(index=True)
@@ -34,38 +46,21 @@ class FeedVideo(SQLModel, table=True):
     view_count: int | None = None
 
 
-class WatchedVideo(SQLModel, table=True):
-    """Playback history and the resume position."""
-
-    video_id: str = Field(primary_key=True)
-    title: str
-    channel_id: str | None = None
-    channel_name: str | None = None
-    duration_seconds: int | None = None
-    position_seconds: float = 0
-    finished: bool = False
-    watched_at: datetime = Field(default_factory=utcnow, index=True)
-
-
-class LaterVideo(SQLModel, table=True):
-    video_id: str = Field(primary_key=True)
-    title: str
-    channel_id: str | None = None
-    channel_name: str | None = None
-    duration_seconds: int | None = None
-    added_at: datetime = Field(default_factory=utcnow, index=True)
-
-
-class FollowedPlaylist(SQLModel, table=True):
-    """A YouTube playlist (public or unlisted) whose videos show on the home screen:
-    add a video to it on the phone, and it's in the car."""
+class Playlist(SQLModel, table=True):
+    """A YouTube playlist (public or unlisted) at least one profile follows: add a video
+    to it on the phone, and it's in the car."""
 
     playlist_id: str = Field(primary_key=True)
     title: str
     channel_name: str | None = None
-    followed_at: datetime = Field(default_factory=utcnow)
     last_checked_at: datetime | None = None
     last_error: str | None = None
+
+
+class PlaylistFollow(SQLModel, table=True):
+    profile_id: int = Field(primary_key=True)
+    playlist_id: str = Field(primary_key=True, index=True)
+    followed_at: datetime = Field(default_factory=utcnow)
 
 
 class PlaylistItem(SQLModel, table=True):
@@ -79,9 +74,38 @@ class PlaylistItem(SQLModel, table=True):
     seen_at: datetime = Field(default_factory=utcnow, index=True)
 
 
-class SearchQuery(SQLModel, table=True):
+class ProfileWatched(SQLModel, table=True):
+    """Playback history and the resume position."""
+
+    profile_id: int = Field(primary_key=True)
+    video_id: str = Field(primary_key=True)
+    title: str
+    channel_id: str | None = None
+    channel_name: str | None = None
+    duration_seconds: int | None = None
+    position_seconds: float = 0
+    finished: bool = False
+    watched_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class ProfileLater(SQLModel, table=True):
+    profile_id: int = Field(primary_key=True)
+    video_id: str = Field(primary_key=True)
+    title: str
+    channel_id: str | None = None
+    channel_name: str | None = None
+    duration_seconds: int | None = None
+    added_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class ProfileSearch(SQLModel, table=True):
     """What was searched (for recommendations), lower-cased."""
 
+    profile_id: int = Field(primary_key=True)
     query: str = Field(primary_key=True)
     count: int = 1
     last_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+# Rows that belong to one profile (removed with it).
+PER_PROFILE = (ChannelFollow, PlaylistFollow, ProfileWatched, ProfileLater, ProfileSearch)

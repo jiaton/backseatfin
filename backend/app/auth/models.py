@@ -18,6 +18,8 @@ class Device(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     last_seen_at: datetime = Field(default_factory=utcnow)
     revoked_at: datetime | None = None
+    # The profile it's signed in to. NULL (rows from before profiles) = the owner's.
+    profile_id: int | None = None
 
 
 class SetupCode(SQLModel, table=True):
@@ -29,3 +31,25 @@ class SetupCode(SQLModel, table=True):
     code_hash: str
     expires_at: datetime
     attempts: int = 0
+
+
+class Profile(SQLModel, table=True):
+    """Whose YouTube library this is: the owner's (exactly one) or a friend's. Devices
+    belong to one; history, follows, watch later and searches are kept per profile."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    is_owner: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Invite(SQLModel, table=True):
+    """A one-use code that signs a browser in to a friend's profile. Only its hash is
+    stored; one live invite per profile (a new one replaces it)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: int = Field(index=True)
+    code_hash: str = Field(index=True)
+    expires_at: datetime
+    used_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow)

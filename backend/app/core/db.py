@@ -26,9 +26,13 @@ def _ensure_column(table: str, column: str, ddl_type: str) -> None:
 def init_db() -> None:
     # Import table modules so their metadata is registered before create_all.
     import app.auth.models  # noqa: F401
+    import app.tube.legacy_models  # noqa: F401
     import app.tube.models  # noqa: F401
+    from app.core import migrations
 
     SQLModel.metadata.create_all(engine)
+    _ensure_column("device", "profile_id", "INTEGER")
+    migrations.run(engine)  # one-off data copies (profiles-1: into the owner's profile)
     _drop_removed_tables()
 
 

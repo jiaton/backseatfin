@@ -6,7 +6,7 @@ from app.core.db import get_session
 from app.main import app
 from datetime import timedelta
 
-from app.tube.models import WatchedVideo, utcnow
+from app.tube.models import ProfileWatched, utcnow
 from tests.test_tube_service import VID, FakeSource, FakeWeb
 
 KEY = {"X-API-Key": "test-key"}
@@ -25,10 +25,10 @@ def client(session_factory, monkeypatch):
     app.dependency_overrides.clear()
 
 
-def test_home_with_a_video_to_continue_prefetches_it_without_failing(client, session_factory):
+def test_home_with_a_video_to_continue_prefetches_it_without_failing(client, session_factory, owner):
     # Regression: home ran in a worker thread, where starting the prefetch task raised.
     with session_factory() as s:
-        s.add(WatchedVideo(video_id=VID, title="BBB", duration_seconds=635, position_seconds=100))
+        s.add(ProfileWatched(profile_id=owner, video_id=VID, title="BBB", duration_seconds=635, position_seconds=100))
         s.commit()
     r = client.get("/api/tube/home", headers=KEY)
     assert r.status_code == 200
@@ -40,32 +40,32 @@ def test_tube_routes_need_a_signed_in_device(client):
     assert client.get("/api/tube/link", params={"url": "https://youtu.be/aqz-KE-bpKQ"}, headers=KEY).json() == {"kind": "video", "id": VID}
 
 
-def test_home_never_recommends_what_another_row_shows(client, session_factory, monkeypatch):
+def test_home_never_recommends_what_another_row_shows(client, session_factory, monkeypatch, owner):
     from app.container import recommender
     from app.tube.ports import VideoCard
 
-    async def fixed(session):
+    async def fixed(session, profile_id):
         return [VideoCard(VID, "BBB"), VideoCard("zzzzzzzzzzz", "Something new")]
 
     monkeypatch.setattr(recommender, "recommendations", fixed)
     with session_factory() as s:
-        s.add(WatchedVideo(video_id=VID, title="BBB", duration_seconds=635, position_seconds=100))
+        s.add(ProfileWatched(profile_id=owner, video_id=VID, title="BBB", duration_seconds=635, position_seconds=100))
         s.commit()
     body = client.get("/api/tube/home", headers=KEY).json()
     assert [v["id"] for v in body["recommended"]] == ["zzzzzzzzzzz"]
 
 
-def test_next_follows_watch_later_and_a_followed_playlist_row(client, session_factory):
+def test_next_follows_watch_later_and_a_followed_playlist_row(client, session_factory, owner):
     import asyncio
 
     from app.container import playlist_library
-    from app.tube.models import LaterVideo
+    from app.tube.models import ProfileLater
 
     with session_factory() as s:
         for i, vid in enumerate(["aaaaaaaaaaa", "bbbbbbbbbbb"]):
-            s.add(LaterVideo(video_id=vid, title=vid, added_at=utcnow() - timedelta(minutes=i)))
+            s.add(ProfileLater(profile_id=owner, video_id=vid, title=vid, added_at=utcnow() - timedelta(minutes=i)))
         s.commit()
-        asyncio.run(playlist_library.follow(s, "PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6"))
+        asyncio.run(playlist_library.follow(s, owner, "PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6"))
     nxt = lambda lst, after: client.get("/api/tube/next", params={"list": lst, "after": after}, headers=KEY)
     assert nxt("later", "aaaaaaaaaaa").json()["id"] == "bbbbbbbbbbb"  # newest saved first
     assert nxt("later", "bbbbbbbbbbb").json() is None  # the end

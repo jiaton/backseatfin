@@ -7,6 +7,7 @@ from pathlib import Path
 
 from sqlmodel import Session
 
+from app.auth.profiles import ProfileService
 from app.auth.service import AuthService
 from app.core.config import settings
 from app.core.db import engine
@@ -16,6 +17,7 @@ from app.emby.subtitles import SubtitleCache
 from app.stream.adapter import FfmpegTranscoder
 from app.stream.service import StreamService
 from app.tube.adapter import YtDlpTube
+from app.tube.history import TubeHistory, delete_profile_rows
 from app.tube.library import TubeLibrary
 from app.tube.playlists import PlaylistLibrary
 from app.tube.recommend import Recommender
@@ -48,8 +50,21 @@ emby_playback = EmbyPlaybackService(emby_api, settings.emby_api_key, subtitle_ca
 tube_service = TubeService(YtDlpTube(), HttpTubeWeb(), Path(settings.database_path).parent / "images")
 tube_library = TubeLibrary(tube_service)
 playlist_library = PlaylistLibrary(tube_service)
+tube_history = TubeHistory()
 recommender = Recommender(tube_service)
 feed_refresh_loop = FeedRefreshLoop(tube_library, playlist_library, tube_service, _session, settings.feed_refresh_interval_seconds)
+
+
+
+def _forget_profile_library(session: Session, profile_id: int) -> None:
+    """A removed profile's YouTube library (auth → tube, wired here)."""
+    delete_profile_rows(session, profile_id)
+    tube_library.prune_unfollowed(session)
+    playlist_library.prune_unfollowed(session)
+    recommender.forget(profile_id)
+
+
+profile_service = ProfileService(_forget_profile_library)
 
 stream_service = StreamService(
     _transcoder(), max_concurrent=settings.max_concurrent_streams,

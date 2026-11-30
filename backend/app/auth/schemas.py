@@ -9,6 +9,10 @@ class SessionOut(BaseModel):
     via: Literal["api_key", "device"] | None = None
     device_id: int | None = None
     device_name: str | None = None
+    # Whose library this browser sees (the API key: the owner's).
+    profile_id: int | None = None
+    profile_name: str | None = None
+    is_owner: bool = False
 
 
 class KeyLogin(BaseModel):
@@ -43,3 +47,27 @@ class DeviceOut(BaseModel):
     created_at: datetime
     last_seen_at: datetime
     revoked_at: datetime | None
+    profile_id: int | None = Field(description="The profile it's signed in to (null: from before profiles = the owner's)")
+
+
+class InviteRedeem(BaseModel):
+    code: str = Field(min_length=1, max_length=20, description="XXXX-XXXX; case, dashes and spaces don't matter")
+    name: str = Field(default="Phone", min_length=1, max_length=60, description="This browser's device name")
+
+
+class ProfileIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40, pattern=r"\S")
+
+
+class ProfileOut(BaseModel):
+    id: int
+    name: str
+    is_owner: bool
+    created_at: datetime
+    invite_expires_at: datetime | None = Field(None, description="When its unused invite expires, if it has one")
+
+
+class InviteOut(BaseModel):
+    code: str = Field(description="XXXX-XXXX, shown once (only its hash is kept)")
+    url: str = Field(description="https://<host>/join#XXXX-XXXX: the code is in the fragment, never sent to a server")
+    expires_at: datetime

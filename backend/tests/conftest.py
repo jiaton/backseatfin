@@ -12,6 +12,9 @@ import pytest  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 from sqlmodel import Session, SQLModel, create_engine  # noqa: E402
 
+import app.auth.models  # noqa: E402,F401
+import app.core.migrations  # noqa: E402,F401
+import app.tube.legacy_models  # noqa: E402,F401
 import app.tube.models  # noqa: E402,F401
 
 
@@ -25,3 +28,15 @@ def engine():
 @pytest.fixture
 def session_factory(engine):
     return lambda: Session(engine)
+
+
+@pytest.fixture
+def owner(session_factory) -> int:
+    """The owner's profile id (init_db makes it; a bare test schema needs it made)."""
+    from app.auth.profiles import owner_id
+
+    with session_factory() as s:
+        return owner_id(s)
+
+
+from tests.profile_helpers import owner_client  # noqa: E402,F401 (a fixture: an API-key client, fake YouTube)

@@ -10,8 +10,10 @@ from app.auth.deps import (
     require_auth,
     resolve_principal,
 )
+from app.auth.invites import TooManyInviteFailuresError, UnknownInviteError
 from app.auth.schemas import (
     DeviceOut,
+    InviteRedeem,
     KeyLogin,
     PairingApprove,
     PairingStarted,
@@ -20,7 +22,7 @@ from app.auth.schemas import (
     SessionOut,
 )
 from app.auth.service import InvalidCredentialsError, NotFoundError, Principal, TooManyPairingsError, UnknownCodeError
-from app.container import auth_service
+from app.container import auth_service, profile_service
 from app.core.db import get_session
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -35,6 +37,20 @@ def _set_cookie(
     response.set_cookie(name, token, max_age=max_age, httponly=True, secure=secure, samesite="lax", path="/")
 
 
+def _session_out(session: Session, p: Principal) -> SessionOut:
+    profile = profile_service.get(session, p.profile_id) if p.profile_id is not None else None
+    return SessionOut(
+        authenticated=True, via=p.via, device_id=p.device_id, device_name=p.device_name,  # type: ignore[arg-type]
+        profile_id=p.profile_id, profile_name=profile.name if profile else None, is_owner=p.is_owner,
+    )
+
+
+def _signed_in_device(request: Request, session: Session) -> int | None:
+    """The device this browser is signed in as now, if any (to replace it)."""
+    p = resolve_principal(None, request.cookies.get(COOKIE_NAME), session)
+    return p.device_id if is_valid(p) and p is not None else None
+
+
 @router.get("/session", response_model=SessionOut)
 def get_session_info(request: Request, session: Session = Depends(get_session)):
     """Always 200 — "not signed in" is a normal state for a fresh car browser, and must
@@ -44,7 +60,7 @@ def get_session_info(request: Request, session: Session = Depends(get_session)):
     if not is_valid(p):
         return SessionOut(authenticated=False)
     assert p is not None
-    return SessionOut(authenticated=True, via=p.via, device_id=p.device_id, device_name=p.device_name)
+    return _session_out(session, p)
 
 
 @router.post("/login", response_model=SessionOut)
@@ -54,7 +70,27 @@ def login(body: KeyLogin, request: Request, response: Response, session: Session
     except InvalidCredentialsError as e:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(e)) from e
     _set_cookie(request, response, token)
-    return SessionOut(authenticated=True, via="device", device_id=device.id, device_name=device.name)
+    p = auth_service.device_principal(session, device)
+    assert p is not None
+    return _session_out(session, p)
+
+
+@router.post("/invites/redeem", response_model=SessionOut)
+def redeem_invite(body: InviteRedeem, request: Request, response: Response, session: Session = Depends(get_session)):
+    """Sign this browser in to the invite's profile (a signed-in browser switches: its
+    old device is signed out). Wrong, expired or used = 404, never 401/403."""
+    try:
+        device, token = auth_service.join(
+            session, body.code, body.name, request.headers.get("user-agent", ""), _signed_in_device(request, session),
+        )
+    except UnknownInviteError as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
+    except TooManyInviteFailuresError as e:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(e)) from e
+    _set_cookie(request, response, token)
+    p = auth_service.device_principal(session, device)
+    assert p is not None
+    return _session_out(session, p)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -87,28 +123,34 @@ def start_pairing():
 def poll_pairing(pairing_id: str, request: Request, response: Response, session: Session = Depends(get_session)):
     state, token = auth_service.poll_pairing(pairing_id)
     if token is not None:
-        auth_service.record_user_agent(session, token, request.headers.get("user-agent", ""))
+        # A car signed in already and paired again moves to the approver's profile.
+        auth_service.finish_pairing(
+            session, token, request.headers.get("user-agent", ""), _signed_in_device(request, session),
+        )
         _set_cookie(request, response, token)
     return PairingStatus(status=state)  # type: ignore[arg-type]
 
 
-@router.post("/pairings/approve", response_model=DeviceOut, dependencies=[Depends(require_auth)])
-def approve_pairing(body: PairingApprove, session: Session = Depends(get_session)):
+@router.post("/pairings/approve", response_model=DeviceOut)
+def approve_pairing(body: PairingApprove, principal: Principal = Depends(require_auth), session: Session = Depends(get_session)):
+    """The paired browser joins the approver's profile."""
+    assert principal.profile_id is not None
     try:
-        return auth_service.approve_pairing(session, body.code, body.name)
+        return auth_service.approve_pairing(session, body.code, body.name, principal.profile_id)
     except UnknownCodeError as e:
         # 404, not 401: a typo by an already-authenticated user isn't an attack.
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
 
 
-@router.get("/devices", response_model=list[DeviceOut], dependencies=[Depends(require_auth)])
-def list_devices(session: Session = Depends(get_session)):
-    return auth_service.list_devices(session)
+@router.get("/devices", response_model=list[DeviceOut])
+def list_devices(principal: Principal = Depends(require_auth), session: Session = Depends(get_session)):
+    """The owner sees every profile's devices (profile_id groups them); a friend their own."""
+    return auth_service.list_devices(session, None if principal.is_owner else principal.profile_id)
 
 
-@router.delete("/devices/{device_id}", response_model=DeviceOut, dependencies=[Depends(require_auth)])
-def revoke_device(device_id: int, session: Session = Depends(get_session)):
+@router.delete("/devices/{device_id}", response_model=DeviceOut)
+def revoke_device(device_id: int, principal: Principal = Depends(require_auth), session: Session = Depends(get_session)):
     try:
-        return auth_service.revoke(session, device_id)
+        return auth_service.revoke(session, device_id, None if principal.is_owner else principal.profile_id)
     except NotFoundError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e

@@ -27,11 +27,14 @@ where the car blocks `<video>` but not `<canvas>`. Built and tested on Tesla (Ch
      ffmpeg re-encodes to H.264 + AAC in MPEG-TS, pushed over a WebSocket (engine
      **WebCodecs**), or MPEG-1/MP2 for **JSMpeg** where WebCodecs can't do H.264 + AAC.
    - **Settings** (`/settings` in the app): what you follow (unfollow), devices, language.
+   - **Profiles** (`docs/profiles.md`): the owner's and up to 10 friends', each
+     with its own history, follows, watch later, searches and recommendations; friends
+     join by an invite link, cars by pairing from a signed-in phone.
    - Removed in 0.2: YouTube → Emby downloads (live play made them redundant, and many
      users have no Emby) and the car test page (the player's own messages and stats
      panel cover it). `core/db.py` drops their tables (`REMOVED_TABLES`).
 
-Self-hosted and single-household. Talks to YouTube (yt-dlp, its RSS feeds and image
+Self-hosted for one household and its friends (profiles). Talks to YouTube (yt-dlp, its RSS feeds and image
 hosts) and Emby (HTTP API, as the viewer or with the server key).
 
 ## Setup / Test / Run
@@ -107,7 +110,7 @@ GitHub Pages.
 
 ## Layering: domain folders + explicit ports (backend)
 
-Domains: `auth/` (device cookies, pairing, Emby player sessions), `tube/` (YouTube
+Domains: `auth/` (device cookies, pairing, profiles and invites, Emby player sessions), `tube/` (YouTube
 browsing, the local library, followed playlists, recommendations, the
 `youtube` stream resolver), `emby/` (playback info, progress reports, and the `emby`
 stream resolver), `stream/` (resolver dispatch + ffmpeg). Per domain: `routes.py` → `service.py` → `ports.py` (Protocol) ←
@@ -118,12 +121,16 @@ images and stream-URL checks). `tube/worker.py` holds the background loop; `tube
 no external
 adapter of their own (DB session + in-memory stores); `auth/ports.py` declares the
 Emby token check that `emby.adapter.EmbyHttpApi` implements. `auth/deps.py` holds every
-auth dependency (`require_auth`, `require_player`, `require_ws_player`, `viewer_for`).
+auth dependency (`require_auth`, `current_profile`, `require_owner`, `require_player`,
+`require_ws_player`, `viewer_for`, `claimant_for`). Per-profile services take
+`profile_id` explicitly (no global "current profile"); routes get it from
+`current_profile`. `container._forget_profile_library` wires a profile's removal (auth)
+to its YouTube library (tube).
 
 Streams: a request is `StreamRequest(source="<kind>:<id>" | "test", t, audio, sub)`.
 `StreamService` looks up the resolver for `<kind>` (`resolvers={"emby": …, "youtube": …}` in the
-container), gets a `ResolvedInput` (a `StreamSpec` plus temp files to delete), caps
-concurrency, and cleans up after. A new source (e.g. `youtube:`) = one resolver,
+container), gets a `ResolvedInput` (a `StreamSpec` plus temp files to delete), takes a
+slot (`stream/slots.py: SlotPolicy`, see "Stream slots" under Auth), and cleans up after. A new source (e.g. `youtube:`) = one resolver,
 nothing else.
 
 `app/container.py` is the composition root: the one place concrete adapters are chosen
@@ -141,14 +148,30 @@ the frontend image build (`check:api`).
 ## Data access
 
 SQLModel only, no raw SQL. No migration tool: `create_all`; additive columns need an
-`_ensure_column` helper. Losing the DB loses history, follows and device cookies (devices
-re-pair). Pairings and player sessions are in memory
-by design.
+`_ensure_column` helper; a one-off data copy is a step in `core/migrations.py`, run by
+`init_db` and marked done in `DataMigration` (copy and mark in one transaction, rows
+already there never copied twice). Losing the DB loses profiles, history, follows and
+device cookies (devices re-pair). Pairings, player sessions and the invite failure
+count are in memory by design.
+
+- **Per profile** (`tube/models.py`, key `(profile_id, …)`): `ChannelFollow`,
+  `PlaylistFollow`, `ProfileWatched`, `ProfileLater`, `ProfileSearch`. **Shared**
+  (fetched once, whoever follows): `Channel`/`Playlist` (name, title, refresh state),
+  `FeedVideo`, `PlaylistItem`. A profile's feed = `FeedVideo` joined with its
+  `ChannelFollow`. Unfollowed by everyone (or the last follower's profile removed) →
+  the shared rows go (`prune_unfollowed`).
+- **profiles-1** (the release after 1.0.2): the pre-profile tables (`followedchannel`, `watchedvideo`,
+  `latervideo`, `followedplaylist`, `searchquery`; models only in
+  `tube/legacy_models.py`) were copied into the owner's profile, and devices with
+  `profile_id` NULL joined it (NULL still reads as the owner's). The old tables stay,
+  unused, for one release; **next release**: delete `legacy_models.py` and add the five
+  names to `REMOVED_TABLES`.
 
 ## Background work
 
 - `tube/worker.py: FeedRefreshLoop`: every `FEED_REFRESH_INTERVAL_SECONDS` re-reads
-  followed channels and playlists, then prunes the image cache.
+  every channel and playlist at least one profile follows (each once, however many
+  follow it), then prunes the image cache.
 - The container drops to `PUID:PGID` (`backend/entrypoint.sh`, default 1000:1000) after
   updating yt-dlp (`YTDLP_AUTO_UPDATE`).
 - Streams: `-re` paced; the WS route closes the generator with `aclosing` so ffmpeg dies
@@ -168,8 +191,8 @@ by design.
 
 ## YouTube in the car
 
-- **API** (`/api/tube/*`, device cookie or API key; `routes.py` browsing,
-  `library_routes.py` the household's own, `views.py` shared mapping): `home` (continue
+- **API** (`/api/tube/*`, device cookie or API key, always the principal's profile
+  (the API key: the owner's); `routes.py` browsing, `library_routes.py` the profile's own, `views.py` shared mapping): `home` (continue
   watching, followed playlists' shelves, followed channels' feed, recommended, watch
   later), `following`, `playlists/{id}/follow`, `search?q&kind=videos|channels|playlists`,
   `link?url` (a pasted link → kind + id), `videos/{id}` (+ `progress`), `channels/{id}`
@@ -200,11 +223,12 @@ by design.
   videos taken out of the playlist are dropped.
 - **Recommendations** (`tube/recommend.py`): channels watched ≥ 2 times but not
   followed (their newest; early on, the most recently watched channels fill in), followed channels most watched (videos 6–20: the newest are
-  in the feed), the two most frequent searches made at least twice within 30 days (`SearchQuery`,
+  in the feed), the two most frequent searches made at least twice within 30 days (`ProfileSearch`,
   last 50 kept; one-off searches are not interests). Round-robin
   (`pick`), nothing watched, saved or already on home, no live. Inputs are read from the
-  request's session; the YouTube lookups run in a task, cached 30 min, invalidated by a
-  follow or a first watch; the first ask waits ≤ 3 s.
+  request's session, all per profile; the YouTube lookups run in a task per profile,
+  cached 30 min per profile, invalidated (that profile's) by a follow or a first watch;
+  the first ask waits ≤ 3 s.
 - **Feed** (`tube/library.py`): followed channels are re-read every
   `FEED_REFRESH_INTERVAL_SECONDS` (and on follow). RSS gives dates but fails for
   minutes at a time (404/500): 3 tries, then the channel's video list (durations, no
@@ -621,14 +645,40 @@ Credentials:
 - `X-API-Key` header: scripts and curl. `API_KEY` is optional (empty = no key
   accepted). Browsers never store the key.
 - `bsf_device` cookie (HttpOnly, Lax, Secure behind https, 400 days, SHA-256 in DB),
-  minted by a code/key login or TV-style pairing (6-digit code + QR, approved from a
-  signed-in phone; the car polls with a 128-bit pairing id and gets the cookie once).
-- `bsf_player` cookie: the car player only, see the hand-off above.
+  minted by a code/key login, an invite or TV-style pairing (6-digit code + QR,
+  approved from a signed-in phone; the car polls with a 128-bit pairing id and gets the
+  cookie once). Every device belongs to a profile: code/key login → the owner's,
+  pairing → the approver's, invite → the invite's. A browser signed in already that
+  pairs again or redeems an invite switches: its old device is revoked.
+- **Invites** (`auth/invites.py`, table `Invite`, SHA-256 only): owner-made, 8
+  characters from 31 letters without 0/O/1/I/L (~40 bits), `XXXX-XXXX`, 7 days, one use,
+  one live per profile. `POST /api/profiles/{id}/invites` returns it once with the link
+  `https://<host>/join#XXXX-XXXX` (the fragment never reaches a server or a log);
+  `POST /api/auth/invites/redeem {code, name}` (code in the body). Wrong, expired or
+  used → 404; 10 failures within 10 min (all clients together, in memory) → 429 for
+  everyone until the oldest is 10 min old.
+- `bsf_player` cookie: the car player only, see the hand-off above. No profile.
+
+Profiles (`auth/profiles.py`, `profile_routes.py`): `Principal.profile_id`/`is_owner`.
+Owner-only (`require_owner`): `/api/profiles` (list, create ≤ 10 friends, rename,
+remove = its devices, invite and library go; the owner's can't be removed → 409) and
+its invites. Devices: the owner lists/revokes all (`profile_id` groups them), a friend
+only their profile's (another's → 404).
+
+**Stream slots** (`stream/slots.py`, `auth/deps.py: claimant_for`): at most
+`MAX_CONCURRENT_STREAMS` in all; the owner's profile and the API key take any free
+slot; a friend's profile and an Emby player session get one stream each and together
+at most max − 1, so one is left for the owner. Nothing playing is stopped. A refused
+request waits ≤ 5 s first (a seek's new socket arrives before the old one is noticed
+gone), then closes 1013 "the server is busy, try again in a minute". Emby player
+sessions are non-priority for now; giving the owner's Emby account priority is one
+line in `claimant_for`.
 
 **fail2ban contract:** 401/403 only for a *presented* wrong credential (bad key,
 revoked/unknown cookie, rejected Emby token, unauthenticated WS).
 `GET /api/auth/session` is always 200; a wrong pairing code from a signed-in phone is
-404; the frontend never retries 4xx. So users can ban on repeated 401/403 in their
+404; a wrong/expired/used invite is 404 (too many: 429); a valid friend device on an
+owner-only route is 404 (a valid credential isn't a wrong one); the frontend never retries 4xx. So users can ban on repeated 401/403 in their
 reverse proxy's log (`docs/reverse-proxy.md`) without the car banning itself. Keep
 all of this true.
 
@@ -676,6 +726,11 @@ English first, then Chinese. A test checks the Chinese table has every key.
   building (headers, track maps, both subtitle kinds, unsafe paths, HDR paths, the
   viewer box); stream temp-file cleanup; auth/pairing/player-session API flows via
   TestClient. Mock the port, never the service.
+- Profiles: the profiles-1 copy from a 1.0-schema DB (init twice → in the owner's
+  profile once, devices owned, old tables untouched); every per-profile route isolated
+  between two profiles; invites (one use, expiry, replaced, 404s, 429, switching revokes
+  the old device); pairing into the approver's profile; every owner-only route 404 for
+  a friend device; the slot policy.
 - Frontend `vitest`: server-state hooks through MSW, auth gate flows, `QueryState`/
   `QrCode` renders, i18n, pure helpers (`inject/parse`, `player/params`, `player/net`,
   `player/quality`), the TS demuxer, and the `<car-video>` state machine with a fake

@@ -23,7 +23,7 @@ class FakeStreams:
         self.requests = []
         self.read = 0
 
-    async def open(self, request, viewer, output):
+    async def open(self, request, viewer, output, claimant):
         self.requests.append((request, output))
         while True:
             self.read += 1

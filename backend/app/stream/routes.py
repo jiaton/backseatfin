@@ -4,7 +4,7 @@ from contextlib import aclosing, suppress
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
 
-from app.auth.deps import require_ws_player, viewer_for
+from app.auth.deps import claimant_for, require_ws_player, viewer_for
 from app.auth.service import Principal
 from app.container import stream_service
 from app.stream.ports import OutputFormat, Quality, SourceUnavailableError, StreamRequest, UnknownSourceError
@@ -114,7 +114,7 @@ async def stream_ws(
     flow_control = flow and format is OutputFormat.H264_TS
     request = _request(source, t, audio, sub, quality, maxw, maxh, paced=not flow_control)
     control = FlowControl(websocket) if flow_control else None
-    async with aclosing(stream_service.open(request, viewer_for(principal), format)) as chunks:
+    async with aclosing(stream_service.open(request, viewer_for(principal), format, claimant_for(principal))) as chunks:
         try:
             async for chunk in chunks:
                 await websocket.send_bytes(chunk)
