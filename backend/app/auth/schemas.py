@@ -1,7 +1,8 @@
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.core.types import UtcDatetime
 
 
 class SessionOut(BaseModel):
@@ -23,7 +24,7 @@ class KeyLogin(BaseModel):
 class PairingStarted(BaseModel):
     pairing_id: str
     code: str
-    expires_at: datetime
+    expires_at: UtcDatetime
 
 
 class PairingStatus(BaseModel):
@@ -44,9 +45,9 @@ class DeviceOut(BaseModel):
     id: int
     name: str
     user_agent: str
-    created_at: datetime
-    last_seen_at: datetime
-    revoked_at: datetime | None
+    created_at: UtcDatetime
+    last_seen_at: UtcDatetime
+    revoked_at: UtcDatetime | None
     profile_id: int | None = Field(description="The profile it's signed in to (null: from before profiles = the owner's)")
 
 
@@ -63,11 +64,11 @@ class ProfileOut(BaseModel):
     id: int
     name: str
     is_owner: bool
-    created_at: datetime
-    invite_expires_at: datetime | None = Field(None, description="When its unused invite expires, if it has one")
+    created_at: UtcDatetime
+    invite_expires_at: UtcDatetime | None = Field(None, description="When its unused invite expires, if it has one")
 
 
 class InviteOut(BaseModel):
     code: str = Field(description="XXXX-XXXX, shown once (only its hash is kept)")
     url: str = Field(description="https://<host>/join#XXXX-XXXX: the code is in the fragment, never sent to a server")
-    expires_at: datetime
+    expires_at: UtcDatetime

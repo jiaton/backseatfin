@@ -1,6 +1,6 @@
-from datetime import datetime
-
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.types import UtcDatetime
 
 
 class _Out(BaseModel):
@@ -14,7 +14,7 @@ class TubeVideoCardOut(_Out):
     channel_name: str | None = None
     duration_seconds: int | None = None
     view_count: int | None = None
-    published_at: datetime | None = None
+    published_at: UtcDatetime | None = None
     thumbnail_url: str | None = None
     is_live: bool = False
     # From the local history, when this video was played before.
@@ -124,7 +124,7 @@ class TubeSendIn(BaseModel):
 
 class TubeInboxItemOut(BaseModel):
     video: TubeVideoCardOut
-    sent_at: datetime
+    sent_at: UtcDatetime
     dismissed: bool = Field(description="The car's banner was closed (×); the row still shows it")
 
 

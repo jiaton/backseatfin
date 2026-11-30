@@ -49,14 +49,25 @@ it('waits from the inbox cursor and shows what arrives (not what was there befor
   expect(result.current.item).toBeUndefined()
 })
 
-it('greets the car with a video sent just before it opened', async () => {
-  server.use(
-    http.get('*/api/tube/inbox', () =>
-      HttpResponse.json({ items: [{ video: card('vid00000003'), sent_at: new Date(Date.now() - 60_000).toISOString(), dismissed: false }], cursor: 100 }),
-    ),
-  )
+/** An inbox of one undismissed video sent `minutes` ago, stamped as the API sends it:
+ * UTC with its offset ("…Z"), so the age is the same in every time zone. */
+function inboxSentMinutesAgo(minutes: number) {
+  const sentAt = new Date(Date.now() - minutes * 60_000).toISOString()
+  expect(sentAt.endsWith('Z')).toBe(true)
+  server.use(http.get('*/api/tube/inbox', () => HttpResponse.json({ items: [{ video: card('vid00000003'), sent_at: sentAt, dismissed: false }], cursor: 100 })))
+}
+
+it('greets the car with a video sent 5 minutes before it opened', async () => {
+  inboxSentMinutesAgo(5)
   const { result } = renderHook(() => useInboxWatch(), { wrapper: createWrapper() })
   await waitFor(() => expect(result.current.item?.video.id).toBe('vid00000003'))
+})
+
+it('does not greet with one sent 20 minutes before (it is in the row)', async () => {
+  inboxSentMinutesAgo(20)
+  const { result } = renderHook(() => useInboxWatch(), { wrapper: createWrapper() })
+  await waitFor(() => expect(waits).toHaveLength(1))
+  expect(result.current.item).toBeUndefined()
 })
 
 it('pauses while the page is hidden and resumes when shown', async () => {
