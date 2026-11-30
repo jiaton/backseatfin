@@ -115,6 +115,8 @@ untouched; and against a database made by 1.0's own code.
   redeems within 10 minutes (all clients together, in memory) → **429** for everyone,
   right codes included, until the oldest failure is 10 minutes old. 40 bits at 10 tries
   per 10 minutes is out of reach.
+- Accepted trade-off: a stranger sending wrong codes can block every invite for up to
+  10 minutes. Fine for a household; a restart clears it.
 - A browser signed in already that redeems an invite switches to that profile: its old
   device is revoked.
 
