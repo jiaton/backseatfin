@@ -1,6 +1,7 @@
-import { ArrowLeft, Search, Settings, X } from 'lucide-react'
+import { ArrowLeft, Search, X } from 'lucide-react'
 import { type FormEvent, type ReactNode, useState } from 'react'
 
+import { SettingsButton } from '@/components/settings-button'
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
 import { goBack, navigate } from '@/lib/router'
@@ -80,11 +81,7 @@ export function TubeHeader({ query = '', showBack = true, compact = false, nav, 
             )}
           </form>
         )}
-        <Button asChild size="icon-car" variant="ghost">
-          <Link href="/settings" aria-label={t('settings')}>
-            <Settings aria-hidden />
-          </Link>
-        </Button>
+        <SettingsButton />
       </div>
       {resolve.isPending && <p role="status" className="px-20 text-sm text-muted-foreground">{t('openingLink')}</p>}
       {linkError && <p role="alert" className="px-20 text-sm text-destructive">{t('notLink')}</p>}

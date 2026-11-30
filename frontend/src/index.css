@@ -46,6 +46,12 @@
     --color-brand: var(--brand);
     --color-brand-foreground: var(--brand-foreground);
     --color-watched: var(--watched);
+    --color-avatar-1: var(--avatar-1);
+    --color-avatar-2: var(--avatar-2);
+    --color-avatar-3: var(--avatar-3);
+    --color-avatar-4: var(--avatar-4);
+    --color-avatar-5: var(--avatar-5);
+    --color-avatar-foreground: var(--avatar-foreground);
     --color-scrim: var(--scrim);
     --color-qr-light: var(--qr-light);
     --color-qr-dark: var(--qr-dark);
@@ -104,6 +110,13 @@
     --brand-foreground: oklch(0.98 0 0);
     --watched: oklch(0.6 0.22 27);
     --scrim: oklch(0 0 0 / 0.78);
+    /* A profile's initial: one of five steady colours by profile id (same in both themes). */
+    --avatar-1: oklch(0.62 0.13 250);
+    --avatar-2: oklch(0.62 0.13 150);
+    --avatar-3: oklch(0.62 0.13 30);
+    --avatar-4: oklch(0.62 0.13 320);
+    --avatar-5: oklch(0.62 0.13 90);
+    --avatar-foreground: oklch(0.145 0 0);
     /* QR codes must stay dark-on-light in both themes (scanners dislike inverted codes) */
     --qr-light: #ffffff;
     --qr-dark: #000000;

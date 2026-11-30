@@ -14,14 +14,19 @@ import { TubeVideoScreen } from '@/screens/tube-video-screen'
 // Rarely opened in the car: loaded on demand, so the home screen loads less.
 const AdminScreen = lazy(() => import('@/screens/admin-screen').then((m) => ({ default: m.AdminScreen })))
 const PairScreen = lazy(() => import('@/screens/pair-screen').then((m) => ({ default: m.PairScreen })))
+const MemberScreen = lazy(() => import('@/screens/member-screen').then((m) => ({ default: m.MemberScreen })))
+const SwitchProfileScreen = lazy(() => import('@/screens/switch-profile-screen').then((m) => ({ default: m.SwitchProfileScreen })))
+const JoinScreen = lazy(() => import('@/screens/join-screen').then((m) => ({ default: m.JoinScreen })))
 
 const KINDS: SearchKind[] = ['videos', 'channels', 'playlists']
 
 /** Path → screen. The car player is its own page (play.html), not a route here. */
 function Screen() {
   const { path, params } = useLocation()
-  const [, first, second] = path.split('/').map(decodeURIComponent)
+  const [, first, second, third] = path.split('/').map(decodeURIComponent)
   if (first === 'pair') return <PairScreen />
+  if (first === 'switch') return <SwitchProfileScreen />
+  if (first === 'settings' && second === 'members' && /^\d+$/.test(third ?? '')) return <MemberScreen key={third} id={Number(third)} />
   if (first === 'settings') return <AdminScreen />
   if (first === 'search') {
     const kind = KINDS.find((k) => k === params.get('kind')) ?? 'videos'
@@ -34,13 +39,21 @@ function Screen() {
 }
 
 export default function App() {
+  const { path } = useLocation()
   return (
     <I18nProvider>
-      <AuthGate>
+      {/* /join is how a friend's phone signs in: open without a session. */}
+      {path === '/join' ? (
         <Suspense>
-          <Screen />
+          <JoinScreen />
         </Suspense>
-      </AuthGate>
+      ) : (
+        <AuthGate>
+          <Suspense>
+            <Screen />
+          </Suspense>
+        </AuthGate>
+      )}
       <Toaster />
     </I18nProvider>
   )
