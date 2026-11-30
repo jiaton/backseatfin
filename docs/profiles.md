@@ -67,16 +67,11 @@ playlist that at least one profile follows, each once. When nobody follows one a
    A row already there is never copied again.
 2. Done already: only make sure an owner profile exists.
 
-The old tables stay as they were, unused; their models live only in
-`tube/legacy_models.py` for the copy. **Next release:** delete that file and add
-`followedchannel`, `watchedvideo`, `latervideo`, `followedplaylist`, `searchquery` to
-`core/db.py: REMOVED_TABLES`.
-
-**Deploying it:** back up the prod DB file first.
-
-Tested with a database in the 1.0 schema with rows (`tests/test_profile_migration.py`):
-two starts, everything in the owner's profile exactly once, devices owned, old tables
-untouched; and against a database made by 1.0's own code.
+It ran in 1.1.0 (tested then with a 1.0-schema database and with one made by 1.0's own
+code; verified on prod after the deploy). The release after removed the copy and its
+legacy models and drops the five old tables (`core/db.py: REMOVED_TABLES`); the
+`DataMigration("profiles-1")` row stays as a record. The run-once mechanism stays for
+future copies (`core/migrations.py: COPIES`); each logs what it copied.
 
 ## Auth
 

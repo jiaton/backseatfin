@@ -71,3 +71,29 @@ def test_a_one_off_or_old_search_is_not_an_interest(tmp_path, session_factory):
         s.add(ProfileSearch(profile_id=1, query="old interest", count=5, last_at=utcnow() - timedelta(days=40)))
         s.commit()
         assert asyncio.run(rec.recommendations(s, 1)) == []
+
+
+def test_recommendations_come_from_the_profiles_own_watches_and_searches_and_no_one_elses(tmp_path, session_factory):
+    from datetime import timedelta
+
+    from app.tube.models import utcnow
+    from app.tube.recommend import read_inputs
+
+    src = FakeSource()
+    src.channel_videos = [_v("c"), _v("d")]  # what the often-watched channel has
+    src.search_videos = [_v("s"), _v("t")]  # what the repeated search finds
+    rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
+    with session_factory() as s:
+        for vid in ("1", "2"):  # profile 1 watched an unfollowed channel twice…
+            s.add(ProfileWatched(profile_id=1, video_id=vid * 11, title=vid, channel_id=UCX, position_seconds=100))
+        # …and searched the same thing twice within 30 days
+        s.add(ProfileSearch(profile_id=1, query="open movie", count=2, last_at=utcnow() - timedelta(days=3)))
+        s.commit()
+
+        mine = read_inputs(s, 1)
+        assert mine.often == [UCX] and mine.searches == ["open movie"]
+        assert [c.id for c in asyncio.run(rec.recommendations(s, 1))] == ["c" * 11, "s" * 11, "d" * 11, "t" * 11]
+
+        theirs = read_inputs(s, 2)  # a profile with no rows
+        assert theirs.often == [] and theirs.searches == [] and theirs.followed == []
+        assert asyncio.run(rec.recommendations(s, 2)) == []
