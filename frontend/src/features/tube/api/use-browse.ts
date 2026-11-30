@@ -16,10 +16,13 @@ export function useSearch(q: string, kind: SearchKind) {
   })
 }
 
-export function useVideo(id: string) {
+/** A video's page. `undefined` waits (the send page knows the id only once its link
+ * is looked up). */
+export function useVideo(id: string | undefined) {
   return useQuery({
-    queryKey: tubeKeys.video(id),
-    queryFn: () => unwrap(api.GET('/api/tube/videos/{video_id}', { params: { path: { video_id: id } } })),
+    queryKey: tubeKeys.video(id ?? ''),
+    queryFn: () => unwrap(api.GET('/api/tube/videos/{video_id}', { params: { path: { video_id: id! } } })),
+    enabled: !!id,
     staleTime: 10 * MINUTE,
   })
 }

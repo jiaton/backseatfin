@@ -225,6 +225,20 @@ count are in memory by design.
   (`public/manifest.webmanifest`) makes the app a share target (`GET /send?title&text&url`,
   YouTube puts the link in `text`); no service worker (Chrome ≥ 108 installs from the
   menu without one).
+  - Phone: `/send` (`tube-send-screen.tsx`, opened by the share target or with a pasted
+    link): the video first (`/link`, then its card), one big "Send to car", the link
+    field, "Sent recently" (from `/inbox`: waiting / seen in the car). The 422 reasons
+    are worded by `sendErrorKey`. Signed out, the auth gate signs in at the same
+    address, so the shared link survives. The install tip hides in `display-mode:
+    standalone`.
+  - Car: `CarInbox` (in `App.tsx`, on every car screen, not `/send`, `/settings`,
+    `/pair`, `/switch`, `/join` or the player page) runs `lib/inbox-watcher.ts` from
+    `/inbox`'s cursor while the page is visible (`visibilitychange` stops it and aborts the wait). Network/5xx
+    back off 2 s doubling to 60 s; a 4xx ends the loop (a 401 re-checks the session);
+    an empty answer under 1 s waits out the second. A new video → the banner at the top
+    of the screen (Play / Open / ×, each dismisses); one sent < 15 min before the app
+    opened and not dismissed greets it too. Home's "From your phone" row (and chip)
+    after the playlists shows the newest 10, dismissed or not.
 - **Followed playlists** (`tube/playlists.py`): the way in from the phone without a
   Google sign-in. Public/unlisted only. Read with `fresh=True` (no cache) whenever home
   opens and the last read is older than `PLAYLIST_FRESH_S` (60 s; home waits ≤ 4 s for
@@ -273,7 +287,8 @@ count are in memory by design.
   `tube-*-screen.tsx`. A card clicked in a list seeds its video page (`tubeKeys.card`)
   so the page draws at once while the details load.
   - Home: one sticky bar (name, `SectionChips`, a small `SearchPill`, settings); every
-    shelf is one swipeable row (`Shelf`), Continue watching first. A chip jumps to its
+    shelf is one swipeable row (`Shelf`), Continue watching first, "From your phone"
+    after the playlists. A chip jumps to its
     shelf, and the chip of the shelf in view is highlighted (`hooks/use-section-spy.ts`).
     The × on a Continue card is `POST /api/tube/history/{id}/hide` (gone until played
     again). "Saved" (= watch later) always shows, with how to fill it when empty.

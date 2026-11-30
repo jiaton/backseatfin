@@ -26,6 +26,9 @@ const server = setupServer(
       later: [],
     }),
   ),
+  http.get('*/api/tube/inbox', () =>
+    HttpResponse.json({ items: [{ video: card('vid00000005', 'Sent over from the phone'), sent_at: '2026-11-30T10:00:00Z', dismissed: true }], cursor: 7 }),
+  ),
   http.post('*/api/tube/history/:id/hide', ({ params }) => {
     hidden.push(String(params.id))
     return new HttpResponse(null, { status: 204 })
@@ -48,17 +51,20 @@ function show() {
   )
 }
 
-it('has a chip per shelf, in the shelves’ order, and an empty Saved shelf that says what it is for', async () => {
+it('has a chip per shelf (the phone row after the playlists), in the shelves’ order, and an empty Saved shelf that says what it is for', async () => {
   show()
   const nav = await screen.findByRole('navigation', { name: 'Sections' })
-  expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Continue', 'car', 'New from followed', 'Saved'])
+  expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Continue', 'car', 'From your phone', 'New from followed', 'Saved'])
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
     'Continue watching',
     'car',
+    'From your phone',
     'New from channels you follow',
     'Saved',
   ])
   expect(screen.getByText("Tap 'Watch later' on a video to keep it here")).toBeTruthy()
+  // A dismissed banner's video stays in the row.
+  expect(screen.getByText('Sent over from the phone')).toBeTruthy()
   // The small search: a link to the search screen, no search box on home.
   expect(screen.getByRole('link', { name: 'Search' }).getAttribute('href')).toBe('/search')
   expect(screen.queryByRole('searchbox')).toBeNull()
