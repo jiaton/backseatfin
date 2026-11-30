@@ -18,6 +18,7 @@ from app.stream.adapter import FfmpegTranscoder
 from app.stream.service import StreamService
 from app.tube.adapter import YtDlpTube
 from app.tube.history import TubeHistory, delete_profile_rows
+from app.tube.inbox import Inbox
 from app.tube.library import TubeLibrary
 from app.tube.playlists import PlaylistLibrary
 from app.tube.recommend import Recommender
@@ -51,6 +52,7 @@ tube_service = TubeService(YtDlpTube(), HttpTubeWeb(), Path(settings.database_pa
 tube_library = TubeLibrary(tube_service)
 playlist_library = PlaylistLibrary(tube_service)
 tube_history = TubeHistory()
+inbox = Inbox()
 recommender = Recommender(tube_service)
 feed_refresh_loop = FeedRefreshLoop(tube_library, playlist_library, tube_service, _session, settings.feed_refresh_interval_seconds)
 

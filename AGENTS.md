@@ -155,7 +155,7 @@ device cookies (devices re-pair). Pairings, player sessions and the invite failu
 count are in memory by design.
 
 - **Per profile** (`tube/models.py`, key `(profile_id, …)`): `ChannelFollow`,
-  `PlaylistFollow`, `ProfileWatched`, `ProfileLater`, `ProfileSearch`. **Shared**
+  `PlaylistFollow`, `ProfileWatched`, `ProfileLater`, `ProfileSearch`, `ProfileInbox`. **Shared**
   (fetched once, whoever follows): `Channel`/`Playlist` (name, title, refresh state),
   `FeedVideo`, `PlaylistItem`. A profile's feed = `FeedVideo` joined with its
   `ChannelFollow`. Unfollowed by everyone (or the last follower's profile removed) →
@@ -215,6 +215,14 @@ count are in memory by design.
   → the best other video, transcoded. Live streams: see below.
 - **Following by link**: Settings → Following has a field for a playlist or channel
   link (`useFollowLink`: `/link`, then the follow call); a video link is refused.
+- **Send to car** (`tube/inbox.py`, `inbox_routes.py`; docs/profiles.md): `POST /send
+  {url}` (a video link, or shared text with one) → the profile's `ProfileInbox`
+  (newest 10); `GET /inbox`; `GET /inbox/wait?after=<cursor>` long poll ≤ 25 s, woken
+  per profile by an `asyncio.Event` made on the running loop, holding no DB connection
+  while it waits; `POST /inbox/{id}/dismiss`. The PWA manifest
+  (`public/manifest.webmanifest`) makes the app a share target (`GET /send?title&text&url`,
+  YouTube puts the link in `text`); no service worker (Chrome ≥ 108 installs from the
+  menu without one).
 - **Followed playlists** (`tube/playlists.py`): the way in from the phone without a
   Google sign-in. Public/unlisted only. Read with `fresh=True` (no cache) whenever home
   opens and the last read is older than `PLAYLIST_FRESH_S` (60 s; home waits ≤ 4 s for

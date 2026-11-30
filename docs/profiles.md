@@ -6,8 +6,8 @@ playlists, watch later, searches and recommendations. Emby and Jellyfin are unch
 friends use their own Emby/Jellyfin accounts there.
 
 This page describes the backend as built. The Members screen, the `/join` page, the
-profile badge and "switch profile" are frontend work still to come; "send to car" is
-planned on top of profiles (see the end).
+profile badge and "switch profile" are frontend work still to come; "send to car" (the
+end) has its backend built.
 
 ## For people
 
@@ -147,13 +147,29 @@ idempotent) sets `hidden_at`: the video leaves the row but stays in the history,
 new progress report for it clears `hidden_at` again. `DELETE /api/tube/history/{id}`
 still forgets it altogether.
 
-## Send to car (planned, built on profiles)
+## Send to car
 
-- `POST /api/tube/send {url}` (a signed-in phone) → parsed like `/link` (a video only) →
-  kept per profile (in memory, last 20; `ProfileInbox` rows if the "From your phone"
-  shelf should survive a restart: decide with the screen mockups).
-- Car: `GET /api/tube/inbox/wait?after=<seq>` long poll (25 s, at once when something
-  newer is there), only for that profile's devices. The car shows a banner; nothing
-  plays by itself.
-- PWA: `manifest.webmanifest` with `share_target` (`GET /send?url=&text=`; YouTube's
-  share puts the link in `text`), installable from Chrome on Android.
+A phone sends a YouTube video to its profile; that profile's cars show it. Nothing
+plays by itself. Backend and PWA manifest are built; the phone's `/send` page and the
+car's banner and "From your phone" row are frontend work still to come.
+
+- `POST /api/tube/send {url}` (a signed-in device): the text is parsed like `/link`,
+  else its first YouTube link is used (YouTube's Share sends "<title> <link>"). Only a
+  video (a channel or playlist → 422 "only a video can be sent to the car, not a …"; no
+  link → 422). Its card comes from the cached video details. Kept per profile in
+  `ProfileInbox` (newest 10; sending a video again puts it back on top, banner included).
+- `GET /api/tube/inbox` → `{items, cursor}`, newest first (the home row).
+- `GET /api/tube/inbox/wait?after=<cursor>`: long poll, up to 25 s (nginx's
+  `proxy_read_timeout` is 60 s). Returns at once with what's newer than `after` for
+  this profile, else as soon as something is sent, else empty `items` and the same
+  cursor. The cursor is the newest `sent_at` in microseconds. Waiters are woken by one
+  `asyncio.Event` per profile, made on the running loop when first awaited; the route is
+  async (no thread) and gives its database connection back for the wait. In memory, one
+  server process.
+- `POST /api/tube/inbox/{id}/dismiss` (204, idempotent): the banner's ×; the row keeps it.
+- PWA (`frontend/public/manifest.webmanifest`, linked from `index.html`): name, icons
+  (192, 512, maskable 512, from the favicon), `display: standalone`, and `share_target`
+  `GET /send?title=&text=&url=`. Chrome's DevTools check (`Page.getInstallabilityErrors`)
+  reports no errors. No service worker: since Chrome 108 on Android, installing from the
+  menu doesn't need one (only Chrome's automatic install prompt still looks for a fetch
+  handler). Share targets work once the app is installed, over HTTPS.
