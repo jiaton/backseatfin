@@ -73,6 +73,11 @@ legacy models and drops the five old tables (`core/db.py: REMOVED_TABLES`); the
 `DataMigration("profiles-1")` row stays as a record. The run-once mechanism stays for
 future copies (`core/migrations.py: COPIES`); each logs what it copied.
 
+**Upgrading from 1.0.x: go through 1.1.x first** (start it once, then upgrade). A 1.0.x
+database started on a later version directly refuses to start, with that message, and
+nothing in it is changed (`core/db.py: _check_upgrade_path`: a legacy table with rows
+and no `profiles-1` record).
+
 ## Auth
 
 - `Principal` has `profile_id` and `is_owner`. The API key → the owner's profile. A

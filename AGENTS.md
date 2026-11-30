@@ -165,7 +165,9 @@ count are in memory by design.
   `watchedvideo`, `latervideo`, `followedplaylist`, `searchquery`) into the owner's
   profile and gave devices with `profile_id` NULL to the owner (NULL still reads as the
   owner's). The release after dropped those tables (`REMOVED_TABLES`) and the copy; its
-  `DataMigration` row stays as a record.
+  `DataMigration` row stays as a record. **Upgrading from 1.0.x: go through 1.1.x
+  first.** `db._check_upgrade_path` refuses to start (changing nothing) when a legacy
+  table still has rows and `profiles-1` isn't recorded.
 
 ## Background work
 

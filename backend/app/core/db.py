@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.core.config import settings
@@ -29,19 +29,44 @@ def init_db() -> None:
     import app.tube.models  # noqa: F401
     from app.core import migrations
 
+    _check_upgrade_path()  # before anything is created or dropped
     SQLModel.metadata.create_all(engine)
     _ensure_column("device", "profile_id", "INTEGER")
     migrations.run(engine)  # the owner's profile, and any one-off data copies not done yet
     _drop_removed_tables()
 
 
+# The YouTube library from before profiles: 1.1.0 copied it into the owner's profile
+# ("profiles-1"); dropped since.
+LEGACY_TABLES = ("followedchannel", "watchedvideo", "latervideo", "followedplaylist", "searchquery")
 # Tables of features that are gone (0.2: YouTube → Emby downloads and the car test
-# page; downloaded files on disk are left alone) and, after 1.1.0, the YouTube library
-# from before profiles (1.1.0 copied it into the owner's profile, "profiles-1").
-REMOVED_TABLES = (
-    "video", "playlistsource", "carreport",
-    "followedchannel", "watchedvideo", "latervideo", "followedplaylist", "searchquery",
-)
+# page; downloaded files on disk are left alone), and the legacy tables above.
+REMOVED_TABLES = ("video", "playlistsource", "carreport", *LEGACY_TABLES)
+
+
+class UnmigratedDatabaseError(RuntimeError):
+    pass
+
+
+def _check_upgrade_path() -> None:
+    """A 1.0.x database started on this version directly would have its pre-profile
+    tables dropped with nothing copied (the copy lived in 1.1.x only). Refuse to start
+    instead, changing nothing. An empty legacy table holds nothing to lose."""
+    with engine.begin() as conn:
+        tables = set(inspect(conn).get_table_names())
+        # Table names are code constants, never user input.
+        holding = [t for t in LEGACY_TABLES if t in tables and conn.execute(text(f"SELECT 1 FROM {t} LIMIT 1")).first()]
+        if not holding:
+            return
+        copied = "datamigration" in tables and conn.execute(
+            text("SELECT 1 FROM datamigration WHERE name = :name"), {"name": "profiles-1"},
+        ).first()
+    if not copied:
+        raise UnmigratedDatabaseError(
+            "This database is from before 1.1.0 (it still has data in "
+            f"{', '.join(holding)}): upgrade to 1.1.x first, start it once, then upgrade to this version. "
+            "Nothing was changed."
+        )
 
 
 def _drop_removed_tables() -> None:
