@@ -25,6 +25,7 @@ def client(session_factory):
 def test_session_is_200_when_signed_out_and_protected_routes_401(client):
     assert client.get("/api/auth/session").json() == {
         "authenticated": False, "via": None, "device_id": None, "device_name": None,
+        "profile_id": None, "profile_name": None, "is_owner": False,
     }
     assert client.get("/api/tube/home").status_code == 401
     assert client.get("/api/tube/home", headers={"X-API-Key": "wrong"}).status_code == 401

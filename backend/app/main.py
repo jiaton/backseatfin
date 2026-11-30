@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.auth.profile_routes import router as profiles_router
 from app.auth.routes import router as auth_router
 from sqlmodel import Session
 
@@ -63,6 +64,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="BackseatFin", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(profiles_router)
 app.include_router(stream_router)
 app.include_router(tube_router)
 app.include_router(tube_library_router)

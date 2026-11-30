@@ -1,6 +1,6 @@
 import asyncio
 
-from app.tube.models import FollowedChannel, LaterVideo, SearchQuery, WatchedVideo
+from app.tube.models import ChannelFollow, ProfileLater, ProfileSearch, ProfileWatched
 from app.tube.ports import VideoCard
 from app.tube.recommend import Recommender, pick
 from app.tube.service import TubeService
@@ -27,13 +27,13 @@ def test_recommends_from_often_watched_channels_and_searches_but_nothing_already
     rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
     with session_factory() as s:
         for vid in ("1", "2"):  # watched the same channel twice
-            s.add(WatchedVideo(video_id=vid * 11, title=vid, channel_id=UCX, position_seconds=100))
-        s.add(WatchedVideo(video_id="w" * 11, title="w", channel_id=UCX))
-        s.add(LaterVideo(video_id="y" * 11, title="y"))
-        rec.record_search(s, "  Blender   Open movie ")
-        rec.record_search(s, "blender open movie")  # twice: an interest
-        assert s.get(SearchQuery, "blender open movie").count == 2
-        out = asyncio.run(rec.recommendations(s))
+            s.add(ProfileWatched(profile_id=1, video_id=vid * 11, title=vid, channel_id=UCX, position_seconds=100))
+        s.add(ProfileWatched(profile_id=1, video_id="w" * 11, title="w", channel_id=UCX))
+        s.add(ProfileLater(profile_id=1, video_id="y" * 11, title="y"))
+        rec.record_search(s, 1, "  Blender   Open movie ")
+        rec.record_search(s, 1, "blender open movie")  # twice: an interest
+        assert s.get(ProfileSearch, (1, "blender open movie")).count == 2
+        out = asyncio.run(rec.recommendations(s, 1))
     assert [c.id for c in out] == ["x" * 11, "s" * 11]  # not watched "w", not saved "y", "x" once
 
 
@@ -42,9 +42,9 @@ def test_followed_channels_contribute_their_older_videos(tmp_path, session_facto
     src.channel_videos = [_v(c) for c in "abcdefg"]  # the newest five are in the feed already
     rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
     with session_factory() as s:
-        s.add(FollowedChannel(channel_id=UCY, name="Y"))
+        s.add(ChannelFollow(profile_id=1, channel_id=UCY))
         s.commit()
-        assert [c.title for c in asyncio.run(rec.recommendations(s))] == ["video f", "video g"]
+        assert [c.title for c in asyncio.run(rec.recommendations(s, 1))] == ["video f", "video g"]
 
 
 def test_early_on_the_channels_watched_last_fill_in(tmp_path, session_factory):
@@ -52,9 +52,9 @@ def test_early_on_the_channels_watched_last_fill_in(tmp_path, session_factory):
     src.channel_videos = [_v("n"), _v("m")]
     rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
     with session_factory() as s:
-        s.add(WatchedVideo(video_id="o" * 11, title="once", channel_id=UCX))  # one watch only
+        s.add(ProfileWatched(profile_id=1, video_id="o" * 11, title="once", channel_id=UCX))  # one watch only
         s.commit()
-        assert [c.title for c in asyncio.run(rec.recommendations(s))] == ["video n", "video m"]
+        assert [c.title for c in asyncio.run(rec.recommendations(s, 1))] == ["video n", "video m"]
 
 
 def test_a_one_off_or_old_search_is_not_an_interest(tmp_path, session_factory):
@@ -67,7 +67,7 @@ def test_a_one_off_or_old_search_is_not_an_interest(tmp_path, session_factory):
     src.channel_videos = []
     rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
     with session_factory() as s:
-        rec.record_search(s, "big buck bunny")  # once
-        s.add(SearchQuery(query="old interest", count=5, last_at=utcnow() - timedelta(days=40)))
+        rec.record_search(s, 1, "big buck bunny")  # once
+        s.add(ProfileSearch(profile_id=1, query="old interest", count=5, last_at=utcnow() - timedelta(days=40)))
         s.commit()
-        assert asyncio.run(rec.recommendations(s)) == []
+        assert asyncio.run(rec.recommendations(s, 1)) == []

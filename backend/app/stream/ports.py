@@ -141,6 +141,15 @@ class StreamRequest:
 
 
 @dataclass(frozen=True)
+class Claimant:
+    """Who a stream slot is for (see slots.SlotPolicy): `key` groups one claimant's
+    streams (a profile, the API key, an Emby user); `priority` = the household's owner."""
+
+    key: str
+    priority: bool
+
+
+@dataclass(frozen=True)
 class Viewer:
     """Whose credentials a resolver should use. emby_token None = the server's own key
     (a BackseatFin device session rather than an Emby login); emby_user_id enables

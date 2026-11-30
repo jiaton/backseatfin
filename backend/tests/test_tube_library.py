@@ -3,7 +3,11 @@ import asyncio
 import pytest
 
 from app.tube import library as library_module
+from sqlmodel import select
+
+from app.tube.history import TubeHistory
 from app.tube.library import TubeLibrary
+from app.tube.models import Channel, FeedVideo
 from app.tube.ports import TubeUnavailableError
 from app.tube.ports import VideoCard
 from app.tube.service import TubeService
@@ -22,35 +26,48 @@ def _lib(tmp_path, web=None):
 def test_follow_fills_the_feed_with_dates_and_durations_and_unfollow_clears_it(tmp_path, session_factory):
     lib = _lib(tmp_path)
     with session_factory() as s:
-        row = asyncio.run(lib.follow(s, "@BlenderOfficial"))
+        row = asyncio.run(lib.follow(s, 1, "@BlenderOfficial"))
         assert row.channel_id == "UCSMOQeBJ2RAnuFungnQOxLg"  # the real id, not the handle
-        feed = lib.feed(s, 10)
+        feed = lib.feed(s, 1, 10)
         assert [(f.video_id, f.duration_seconds, f.channel_name) for f in feed] == [(VID, 635, "Blender")]
-        lib.unfollow(s, row.channel_id)
-        assert lib.feed(s, 10) == [] and lib.followed(s) == []
+        lib.unfollow(s, 1, row.channel_id)
+        assert lib.feed(s, 1, 10) == [] and lib.followed(s, 1) == []
 
 
-def test_progress_resumes_until_the_last_30_seconds(tmp_path, session_factory):
-    lib = _lib(tmp_path)
+def test_progress_resumes_until_the_last_30_seconds(session_factory):
+    h = TubeHistory()
     card = VideoCard(VID, "BBB", duration_seconds=635)
     with session_factory() as s:
-        lib.record_progress(s, card, 5, None)
-        assert lib.continue_watching(s, 10) == []  # barely started
-        lib.record_progress(s, card, 300, None)
-        assert lib.resume_position(s, VID) == 300 and len(lib.continue_watching(s, 10)) == 1
-        lib.record_progress(s, card, 610, None)
-        assert lib.resume_position(s, VID) is None and lib.continue_watching(s, 10) == []
-        assert lib.history(s)[0].finished
+        h.record_progress(s, 1, card, 5, None)
+        assert h.continue_watching(s, 1, 10) == []  # barely started
+        h.record_progress(s, 1, card, 300, None)
+        assert h.resume_position(s, 1, VID) == 300 and len(h.continue_watching(s, 1, 10)) == 1
+        h.record_progress(s, 1, card, 610, None)
+        assert h.resume_position(s, 1, VID) is None and h.continue_watching(s, 1, 10) == []
+        assert h.history(s, 1)[0].finished
 
 
-def test_watch_later_round_trip(tmp_path, session_factory):
+def test_watch_later_round_trip(session_factory):
+    h = TubeHistory()
+    with session_factory() as s:
+        h.add_later(s, 1, VideoCard(VID, "BBB"))
+        h.add_later(s, 1, VideoCard(VID, "BBB"))
+        assert h.is_later(s, 1, VID) and len(h.later(s, 1)) == 1
+        assert not h.is_later(s, 2, VID) and h.later(s, 2) == []  # another profile's
+        h.remove_later(s, 1, VID)
+        assert not h.is_later(s, 1, VID)
+
+
+def test_two_profiles_share_a_channel_feed_until_neither_follows(tmp_path, session_factory):
     lib = _lib(tmp_path)
     with session_factory() as s:
-        lib.add_later(s, VideoCard(VID, "BBB"))
-        lib.add_later(s, VideoCard(VID, "BBB"))
-        assert lib.is_later(s, VID) and len(lib.later(s)) == 1
-        lib.remove_later(s, VID)
-        assert not lib.is_later(s, VID)
+        asyncio.run(lib.follow(s, 1, "UCSMOQeBJ2RAnuFungnQOxLg"))
+        asyncio.run(lib.follow(s, 2, "UCSMOQeBJ2RAnuFungnQOxLg"))
+        assert lib.feed(s, 3, 10) == []  # a profile that follows nothing
+        lib.unfollow(s, 1, "UCSMOQeBJ2RAnuFungnQOxLg")
+        assert lib.feed(s, 1, 10) == [] and len(lib.feed(s, 2, 10)) == 1  # still followed by 2
+        lib.unfollow(s, 2, "UCSMOQeBJ2RAnuFungnQOxLg")
+        assert s.exec(select(FeedVideo)).all() == [] and s.exec(select(Channel)).all() == []
 
 
 def test_a_failing_rss_feed_falls_back_to_the_channel_list_and_dates_follow_later(tmp_path, session_factory):
@@ -67,11 +84,11 @@ def test_a_failing_rss_feed_falls_back_to_the_channel_list_and_dates_follow_late
     web = FlakyWeb()
     lib = _lib(tmp_path, web)
     with session_factory() as s:
-        row = asyncio.run(lib.follow(s, "UCSMOQeBJ2RAnuFungnQOxLg"))
+        row = asyncio.run(lib.follow(s, 1, "UCSMOQeBJ2RAnuFungnQOxLg"))
         assert web.calls == 3  # retried
-        feed = lib.feed(s, 10)
+        feed = lib.feed(s, 1, 10)
         assert [(f.video_id, f.published_at) for f in feed] == [(VID, None)]  # there, date unknown
         assert "no publish dates" in row.last_error
         web.down = False
         asyncio.run(lib.refresh_channel(s, row))
-        assert lib.feed(s, 10)[0].published_at is not None and row.last_error is None
+        assert lib.feed(s, 1, 10)[0].published_at is not None and row.last_error is None

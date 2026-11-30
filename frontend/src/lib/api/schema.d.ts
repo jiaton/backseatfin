@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Devices */
+        /**
+         * List Devices
+         * @description The owner sees every profile's devices (profile_id groups them); a friend their own.
+         */
         get: operations["list_devices_api_auth_devices_get"];
         put?: never;
         post?: never;
@@ -33,6 +36,27 @@ export interface paths {
         post?: never;
         /** Revoke Device */
         delete: operations["revoke_device_api_auth_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invites/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redeem Invite
+         * @description Sign this browser in to the invite's profile (a signed-in browser switches: its
+         *     old device is signed out). Wrong, expired or used = 404, never 401/403.
+         */
+        post: operations["redeem_invite_api_auth_invites_redeem_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -98,7 +122,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve Pairing */
+        /**
+         * Approve Pairing
+         * @description The paired browser joins the approver's profile.
+         */
         post: operations["approve_pairing_api_auth_pairings_approve_post"];
         delete?: never;
         options?: never;
@@ -215,6 +242,70 @@ export interface paths {
          */
         post: operations["prepare_subtitle_api_emby_items__item_id__subtitles__index__prepare_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Profiles
+         * @description The owner's first, then friends' in the order they were added.
+         */
+        get: operations["list_profiles_api_profiles_get"];
+        put?: never;
+        /** Create Profile */
+        post: operations["create_profile_api_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profiles/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Profile
+         * @description A friend's profile with its devices (signed out), invite and library.
+         */
+        delete: operations["remove_profile_api_profiles__profile_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename Profile */
+        patch: operations["rename_profile_api_profiles__profile_id__patch"];
+        trace?: never;
+    };
+    "/api/profiles/{profile_id}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Invite
+         * @description A new one-use code for the profile (its earlier unused one stops working). The
+         *     code is returned this once; the link carries it in the fragment.
+         */
+        post: operations["create_invite_api_profiles__profile_id__invites_post"];
+        /** Cancel Invite */
+        delete: operations["cancel_invite_api_profiles__profile_id__invites_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -545,6 +636,11 @@ export interface components {
             last_seen_at: string;
             /** Name */
             name: string;
+            /**
+             * Profile Id
+             * @description The profile it's signed in to (null: from before profiles = the owner's)
+             */
+            profile_id: number | null;
             /** Revoked At */
             revoked_at: string | null;
             /** User Agent */
@@ -554,6 +650,38 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InviteOut */
+        InviteOut: {
+            /**
+             * Code
+             * @description XXXX-XXXX, shown once (only its hash is kept)
+             */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Url
+             * @description https://<host>/join#XXXX-XXXX: the code is in the fragment, never sent to a server
+             */
+            url: string;
+        };
+        /** InviteRedeem */
+        InviteRedeem: {
+            /**
+             * Code
+             * @description XXXX-XXXX; case, dashes and spaces don't matter
+             */
+            code: string;
+            /**
+             * Name
+             * @description This browser's device name
+             * @default Phone
+             */
+            name: string;
         };
         /** KeyLogin */
         KeyLogin: {
@@ -644,6 +772,30 @@ export interface components {
             /** Emby User Id */
             emby_user_id: string;
         };
+        /** ProfileIn */
+        ProfileIn: {
+            /** Name */
+            name: string;
+        };
+        /** ProfileOut */
+        ProfileOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Invite Expires At
+             * @description When its unused invite expires, if it has one
+             */
+            invite_expires_at?: string | null;
+            /** Is Owner */
+            is_owner: boolean;
+            /** Name */
+            name: string;
+        };
         /**
          * SearchKind
          * @enum {string}
@@ -657,6 +809,15 @@ export interface components {
             device_id?: number | null;
             /** Device Name */
             device_name?: string | null;
+            /**
+             * Is Owner
+             * @default false
+             */
+            is_owner: boolean;
+            /** Profile Id */
+            profile_id?: number | null;
+            /** Profile Name */
+            profile_name?: string | null;
             /** Via */
             via?: ("api_key" | "device") | null;
         };
@@ -919,6 +1080,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redeem_invite_api_auth_invites_redeem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRedeem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Validation Error */
@@ -1204,6 +1398,183 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SubtitleStatusOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_profiles_api_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"][];
+                };
+            };
+        };
+    };
+    create_profile_api_profiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_profile_api_profiles__profile_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_profile_api_profiles__profile_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invite_api_profiles__profile_id__invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_invite_api_profiles__profile_id__invites_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

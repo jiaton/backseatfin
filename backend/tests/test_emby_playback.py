@@ -14,6 +14,7 @@ from app.stream.ports import (
     TextSubtitle,
     Viewer,
 )
+from app.stream.ports import Claimant
 from app.stream.service import StreamService
 
 
@@ -168,5 +169,5 @@ async def test_stream_service_removes_resolver_temp_files_when_the_stream_ends(t
             yield b"ts"
 
     streams = StreamService(FakeTranscoder(), 1, {"emby": Resolver()})
-    chunks = [c async for c in streams.open(StreamRequest("emby:5"), Viewer("t"), OutputFormat.JSMPEG_TS)]
+    chunks = [c async for c in streams.open(StreamRequest("emby:5"), Viewer("t"), OutputFormat.JSMPEG_TS, Claimant("api_key", True))]
     assert chunks == [b"ts"] and not temp.exists()

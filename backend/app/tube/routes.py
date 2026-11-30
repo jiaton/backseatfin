@@ -3,8 +3,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlmodel import Session
 
-from app.auth.deps import require_auth
-from app.container import playlist_library, recommender, tube_library, tube_service
+from app.auth.deps import current_profile, require_auth
+from app.container import playlist_library, recommender, tube_history, tube_library, tube_service
 from app.core.db import get_session
 from app.tube.ports import SearchKind, TubeUnavailableError
 from app.tube.schemas import (
@@ -20,14 +20,14 @@ router = APIRouter(prefix="/api/tube", tags=["tube"], dependencies=[Depends(requ
 
 @router.get("/search", response_model=TubeSearchOut)
 async def search(q: str = Query(min_length=1, max_length=200), kind: SearchKind = SearchKind.VIDEOS,
-                 session: Session = Depends(get_session)):
+                 session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         results = await tube_service.search(q, kind)
     except TubeUnavailableError as e:
         raise http_error(e) from e
-    recommender.record_search(session, q)
+    recommender.record_search(session, profile, q)
     return TubeSearchOut(
-        videos=cards(session, results.videos),
+        videos=cards(session, profile, results.videos),
         channels=[TubeChannelCardOut.model_validate(c) for c in results.channels],
         playlists=results.playlists,
     )
@@ -43,20 +43,20 @@ def link(url: str = Query(min_length=1, max_length=500)):
 
 
 @router.get("/videos/{video_id}", response_model=TubeVideoOut)
-async def video(video_id: str, session: Session = Depends(get_session)):
+async def video(video_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         details = await tube_service.video(video_id)
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
-    watched = tube_library.watched(session, video_id)
+    watched = tube_history.watched(session, profile, video_id)
     return TubeVideoOut(
-        video=cards(session, [details.card])[0],
+        video=cards(session, profile, [details.card])[0],
         description=details.description,
         chapters=details.chapters,
         captions=[TubeCaptionTrackOut.model_validate(c) for c in details.captions],
         finished=bool(watched and watched.finished),
-        later=tube_library.is_later(session, video_id),
-        following=bool(details.card.channel_id and tube_library.is_following(session, details.card.channel_id)),
+        later=tube_history.is_later(session, profile, video_id),
+        following=bool(details.card.channel_id and tube_library.is_following(session, profile, details.card.channel_id)),
     )
 
 
@@ -71,40 +71,40 @@ async def captions(video_id: str, track_id: str):
 
 
 @router.post("/videos/{video_id}/progress", status_code=status.HTTP_204_NO_CONTENT)
-async def progress(video_id: str, body: TubeProgressIn, session: Session = Depends(get_session)):
+async def progress(video_id: str, body: TubeProgressIn, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         details = await tube_service.video(video_id)
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
     if details.card.is_live:
         return  # nothing to resume in a live stream
-    first_time = tube_library.watched(session, video_id) is None
-    tube_library.record_progress(session, details.card, body.position_seconds, body.duration_seconds)
+    first_time = tube_history.watched(session, profile, video_id) is None
+    tube_history.record_progress(session, profile, details.card, body.position_seconds, body.duration_seconds)
     if first_time:
-        recommender.invalidate()
+        recommender.invalidate(profile)
 
 
 @router.get("/channels/{channel_id}", response_model=TubeChannelOut)
-async def channel(channel_id: str, session: Session = Depends(get_session)):
+async def channel(channel_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         page = await tube_service.channel(channel_id)
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
     return TubeChannelOut(
         channel=TubeChannelCardOut.model_validate(page.channel), banner_url=page.banner_url, description=page.description,
-        videos=cards(session, page.videos), following=tube_library.is_following(session, page.channel.id),
+        videos=cards(session, profile, page.videos), following=tube_library.is_following(session, profile, page.channel.id),
     )
 
 
 @router.get("/playlists/{playlist_id}", response_model=TubePlaylistOut)
-async def playlist(playlist_id: str, session: Session = Depends(get_session)):
+async def playlist(playlist_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         page = await tube_service.playlist(playlist_id)
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
     return TubePlaylistOut(
-        playlist=page.playlist, videos=cards(session, page.videos),
-        following=playlist_library.is_following(session, playlist_id),
+        playlist=page.playlist, videos=cards(session, profile, page.videos),
+        following=playlist_library.is_following(session, profile, playlist_id),
     )
 
 
