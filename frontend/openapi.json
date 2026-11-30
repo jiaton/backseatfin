@@ -819,6 +819,53 @@
         "title": "TubeHomeOut",
         "type": "object"
       },
+      "TubeInboxItemOut": {
+        "properties": {
+          "dismissed": {
+            "description": "The car's banner was closed (\u00d7); the row still shows it",
+            "title": "Dismissed",
+            "type": "boolean"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "video": {
+            "$ref": "#/components/schemas/TubeVideoCardOut"
+          }
+        },
+        "required": [
+          "video",
+          "sent_at",
+          "dismissed"
+        ],
+        "title": "TubeInboxItemOut",
+        "type": "object"
+      },
+      "TubeInboxOut": {
+        "properties": {
+          "cursor": {
+            "description": "The newest item's position (0: none yet): pass it as `after` to /inbox/wait",
+            "title": "Cursor",
+            "type": "integer"
+          },
+          "items": {
+            "description": "Newest first (all of them, or only the newer ones from /inbox/wait)",
+            "items": {
+              "$ref": "#/components/schemas/TubeInboxItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "cursor"
+        ],
+        "title": "TubeInboxOut",
+        "type": "object"
+      },
       "TubeLinkOut": {
         "properties": {
           "id": {
@@ -991,6 +1038,22 @@
           "playlists"
         ],
         "title": "TubeSearchOut",
+        "type": "object"
+      },
+      "TubeSendIn": {
+        "properties": {
+          "url": {
+            "description": "A YouTube video link, or shared text with one in it (YouTube's Share puts title + link in `text`)",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "TubeSendIn",
         "type": "object"
       },
       "TubeVideoCardOut": {
@@ -2188,6 +2251,111 @@
         ]
       }
     },
+    "/api/tube/inbox": {
+      "get": {
+        "description": "The newest videos sent from a phone (the \"From your phone\" row), newest first.",
+        "operationId": "list_inbox_api_tube_inbox_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeInboxOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Inbox",
+        "tags": [
+          "tube"
+        ]
+      }
+    },
+    "/api/tube/inbox/wait": {
+      "get": {
+        "description": "Long poll (up to 25 s): what's newer than `after`, as soon as there is any; empty\n`items` (and the same cursor) when nothing came.",
+        "operationId": "wait_inbox_api_tube_inbox_wait_get",
+        "parameters": [
+          {
+            "description": "The cursor of the newest item the car has",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "The cursor of the newest item the car has",
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeInboxOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Wait Inbox",
+        "tags": [
+          "tube"
+        ]
+      }
+    },
+    "/api/tube/inbox/{video_id}/dismiss": {
+      "post": {
+        "description": "The banner's \u00d7: not shown as a banner again (the row keeps it). Idempotent.",
+        "operationId": "dismiss_api_tube_inbox__video_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss",
+        "tags": [
+          "tube"
+        ]
+      }
+    },
     "/api/tube/later/{video_id}": {
       "delete": {
         "operationId": "remove_later_api_tube_later__video_id__delete",
@@ -2528,6 +2696,48 @@
           }
         },
         "summary": "Search",
+        "tags": [
+          "tube"
+        ]
+      }
+    },
+    "/api/tube/send": {
+      "post": {
+        "description": "Send a YouTube video to this profile's cars. A channel or playlist link, or text\nwithout a YouTube link, is 422 with the reason.",
+        "operationId": "send_api_tube_send_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TubeSendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeInboxItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send",
         "tags": [
           "tube"
         ]

@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from sqlmodel import Session
 
 from app.container import tube_history
-from app.tube.models import Channel, FeedVideo, Playlist, PlaylistItem, ProfileLater, ProfileWatched
+from app.tube.models import Channel, FeedVideo, Playlist, PlaylistItem, ProfileInbox, ProfileLater, ProfileWatched
 from app.tube.ports import TubeUnavailableError, VideoCard
 from app.tube.schemas import TubeChannelCardOut, TubePlaylistCardOut, TubeVideoCardOut
 from app.tube.service import InvalidIdError
@@ -33,7 +33,7 @@ def cards(session: Session, profile_id: int, videos: Iterable[VideoCard]) -> lis
 
 
 def stored(
-    session: Session, profile_id: int, row: ProfileWatched | ProfileLater | FeedVideo | PlaylistItem,
+    session: Session, profile_id: int, row: ProfileWatched | ProfileLater | ProfileInbox | FeedVideo | PlaylistItem,
 ) -> TubeVideoCardOut:
     return TubeVideoCardOut(
         id=row.video_id, title=row.title, channel_id=row.channel_id, channel_name=row.channel_name,

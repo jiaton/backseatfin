@@ -35,6 +35,17 @@ def is_youtube_caption(url: str) -> bool:
     return u.scheme == "https" and u.hostname == "www.youtube.com" and u.path == "/api/timedtext" and u.port is None
 
 
+def find_link(text: str) -> tuple[str, str] | None:
+    """parse_link for shared text: the text itself, else the first YouTube link in it
+    (a phone's Share often sends "<title> <link>")."""
+    found = parse_link(text)
+    if found is None:
+        for candidate in re.findall(r"https?://\S+", text)[:5]:
+            if found := parse_link(candidate):
+                break
+    return found
+
+
 def parse_link(text: str) -> tuple[str, str] | None:
     """("video" | "channel" | "playlist", id) for a pasted YouTube link or bare id."""
     text = text.strip()

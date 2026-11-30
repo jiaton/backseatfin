@@ -456,6 +456,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tube/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Inbox
+         * @description The newest videos sent from a phone (the "From your phone" row), newest first.
+         */
+        get: operations["list_inbox_api_tube_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tube/inbox/wait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wait Inbox
+         * @description Long poll (up to 25 s): what's newer than `after`, as soon as there is any; empty
+         *     `items` (and the same cursor) when nothing came.
+         */
+        get: operations["wait_inbox_api_tube_inbox_wait_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tube/inbox/{video_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss
+         * @description The banner's ×: not shown as a banner again (the row keeps it). Idempotent.
+         */
+        post: operations["dismiss_api_tube_inbox__video_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tube/later/{video_id}": {
         parameters: {
             query?: never;
@@ -560,6 +621,27 @@ export interface paths {
         get: operations["search_api_tube_search_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tube/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send
+         * @description Send a YouTube video to this profile's cars. A channel or playlist link, or text
+         *     without a YouTube link, is 422 with the reason.
+         */
+        post: operations["send_api_tube_send_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -943,6 +1025,33 @@ export interface components {
             /** Recommended */
             recommended: components["schemas"]["TubeVideoCardOut"][];
         };
+        /** TubeInboxItemOut */
+        TubeInboxItemOut: {
+            /**
+             * Dismissed
+             * @description The car's banner was closed (×); the row still shows it
+             */
+            dismissed: boolean;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            video: components["schemas"]["TubeVideoCardOut"];
+        };
+        /** TubeInboxOut */
+        TubeInboxOut: {
+            /**
+             * Cursor
+             * @description The newest item's position (0: none yet): pass it as `after` to /inbox/wait
+             */
+            cursor: number;
+            /**
+             * Items
+             * @description Newest first (all of them, or only the newer ones from /inbox/wait)
+             */
+            items: components["schemas"]["TubeInboxItemOut"][];
+        };
         /** TubeLinkOut */
         TubeLinkOut: {
             /** Id */
@@ -998,6 +1107,14 @@ export interface components {
             playlists: components["schemas"]["TubePlaylistCardOut"][];
             /** Videos */
             videos: components["schemas"]["TubeVideoCardOut"][];
+        };
+        /** TubeSendIn */
+        TubeSendIn: {
+            /**
+             * Url
+             * @description A YouTube video link, or shared text with one in it (YouTube's Share puts title + link in `text`)
+             */
+            url: string;
         };
         /** TubeVideoCardOut */
         TubeVideoCardOut: {
@@ -1848,6 +1965,87 @@ export interface operations {
             };
         };
     };
+    list_inbox_api_tube_inbox_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeInboxOut"];
+                };
+            };
+        };
+    };
+    wait_inbox_api_tube_inbox_wait_get: {
+        parameters: {
+            query?: {
+                /** @description The cursor of the newest item the car has */
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeInboxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_api_tube_inbox__video_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_later_api_tube_later__video_id__put: {
         parameters: {
             query?: never;
@@ -2079,6 +2277,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TubeSearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_api_tube_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TubeSendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeInboxItemOut"];
                 };
             };
             /** @description Validation Error */

@@ -4,7 +4,8 @@ Shared (fetched once, whoever follows): a channel's or playlist's refresh state
 (`Channel`, `Playlist`), recent uploads of followed channels (`FeedVideo`) and the videos
 of followed playlists (`PlaylistItem`). Per profile: who follows what (`ChannelFollow`,
 `PlaylistFollow`), history with resume positions (`ProfileWatched`), watch later
-(`ProfileLater`) and searches (`ProfileSearch`)."""
+(`ProfileLater`), searches (`ProfileSearch`) and videos sent from a phone
+(`ProfileInbox`)."""
 
 from datetime import datetime, timezone
 
@@ -109,5 +110,19 @@ class ProfileSearch(SQLModel, table=True):
     last_at: datetime = Field(default_factory=utcnow, index=True)
 
 
+class ProfileInbox(SQLModel, table=True):
+    """A video sent from a phone to the profile's cars ("Send to car"); newest kept."""
+
+    profile_id: int = Field(primary_key=True)
+    video_id: str = Field(primary_key=True)
+    title: str
+    channel_id: str | None = None
+    channel_name: str | None = None
+    duration_seconds: int | None = None
+    sent_at: datetime = Field(default_factory=utcnow, index=True)
+    # The car's banner was closed (×); the "From your phone" row still lists it.
+    dismissed_at: datetime | None = None
+
+
 # Rows that belong to one profile (removed with it).
-PER_PROFILE = (ChannelFollow, PlaylistFollow, ProfileWatched, ProfileLater, ProfileSearch)
+PER_PROFILE = (ChannelFollow, PlaylistFollow, ProfileWatched, ProfileLater, ProfileSearch, ProfileInbox)
