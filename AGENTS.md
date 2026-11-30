@@ -134,7 +134,7 @@ slot (`stream/slots.py: SlotPolicy`, see "Stream slots" under Auth), and cleans 
 nothing else.
 
 `app/container.py` is the composition root: the one place concrete adapters are chosen
-and cross-domain wiring happens. `app/core/` = config and DB only. Split files past ~250
+and cross-domain wiring happens. `app/core/` = config, DB and shared API types only. Split files past ~250
 lines.
 
 ## FE/BE type contract
@@ -144,6 +144,13 @@ is generated from it by `openapi-typescript`; `openapi-fetch` is the typed clien
 Never hand-write API shapes. The frontend never calls Emby's API directly either:
 Emby data comes through our typed `/api/emby/*`. Enforced in CI (contract diff) and in
 the frontend image build (`check:api`).
+
+API datetimes are always UTC with an offset (`…Z`): every response field is
+`app.core.types.UtcDatetime`, never a bare `datetime` (a browser reads an ISO string
+without one as local time, hours off in the car). SQLModel's `UTCDateTime` column type
+already hands back aware values; `UtcDatetime` makes sure a naive one can't slip out.
+`tests/test_api_datetimes.py` walks every route's response models and fails on a bare
+`datetime`.
 
 ## Data access
 
