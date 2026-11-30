@@ -2091,6 +2091,42 @@
         ]
       }
     },
+    "/api/tube/history/{video_id}/hide": {
+      "post": {
+        "description": "Take a video off \"continue watching\" (it stays in the history) until it's played\nagain. Idempotent; an unknown video is no error.",
+        "operationId": "hide_from_continue_api_tube_history__video_id__hide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hide From Continue",
+        "tags": [
+          "tube"
+        ]
+      }
+    },
     "/api/tube/home": {
       "get": {
         "operationId": "home_api_tube_home_get",

@@ -86,6 +86,8 @@ class ProfileWatched(SQLModel, table=True):
     position_seconds: float = 0
     finished: bool = False
     watched_at: datetime = Field(default_factory=utcnow, index=True)
+    # Taken off "continue watching" by hand; cleared by the next progress report.
+    hidden_at: datetime | None = None
 
 
 class ProfileLater(SQLModel, table=True):

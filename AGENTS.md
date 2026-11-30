@@ -235,7 +235,10 @@ count are in memory by design.
   dates) so new videos still appear, ordered by when first seen; dates follow on a later
   refresh. 15 per channel, 60 days kept.
 - **Resume**: the player reports progress every 10 s and on leaving (beacon); within
-  30 s of the end counts as finished. Measured: ~1.5 s to first frame after Play on a
+  30 s of the end counts as finished. Home's "continue watching" (`tube/history.py`):
+  unfinished, past 10 s, watched within 14 days, not hidden, newest first, at most 6.
+  `POST /history/{id}/hide` (idempotent) sets `hidden_at`; the next progress report for
+  that video clears it. `DELETE /history/{id}` forgets it altogether. Measured: ~1.5 s to first frame after Play on a
   prepared video, seeks 1–2 s, A/V within 30 ms, 15–20 s buffered; ffmpeg reads
   YouTube at ~2× real time (one long request).
 - **Live streams**: their formats are HLS only (H.264 video-only + a sound HLS with no
@@ -671,8 +674,8 @@ slot; a friend's profile and an Emby player session get one stream each and toge
 at most max − 1, so one is left for the owner. Nothing playing is stopped. A refused
 request waits ≤ 5 s first (a seek's new socket arrives before the old one is noticed
 gone), then closes 1013 "the server is busy, try again in a minute". Emby player
-sessions are non-priority for now; giving the owner's Emby account priority is one
-line in `claimant_for`.
+sessions count as a friend's unless their Emby user id is in `PRIORITY_EMBY_USERS`
+(comma-separated; the owner's own Emby account), then as the owner's.
 
 **fail2ban contract:** 401/403 only for a *presented* wrong credential (bad key,
 revoked/unknown cookie, rejected Emby token, unauthenticated WS).

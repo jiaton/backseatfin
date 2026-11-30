@@ -92,3 +92,36 @@ def test_a_failing_rss_feed_falls_back_to_the_channel_list_and_dates_follow_late
         web.down = False
         asyncio.run(lib.refresh_channel(s, row))
         assert lib.feed(s, 1, 10)[0].published_at is not None and row.last_error is None
+
+
+def test_continue_watching_is_recent_unhidden_and_newest_first(session_factory):
+    from datetime import timedelta
+
+    from app.tube.models import ProfileWatched, utcnow
+
+    h = TubeHistory()
+    now = utcnow()
+    with session_factory() as s:
+        for i in range(8):  # one a day, the newest first
+            s.add(ProfileWatched(profile_id=1, video_id=f"v{i:010d}", title=str(i), position_seconds=100,
+                                 watched_at=now - timedelta(days=i)))
+        s.add(ProfileWatched(profile_id=1, video_id="old00000000", title="old", position_seconds=100,
+                             watched_at=now - timedelta(days=15)))
+        s.add(ProfileWatched(profile_id=1, video_id="early000000", title="early", position_seconds=10, watched_at=now))
+        s.commit()
+        shelf = [w.video_id for w in h.continue_watching(s, 1, 6)]
+        assert shelf == [f"v{i:010d}" for i in range(6)]  # the limit; older than 14 days and ≤ 10 s never
+        assert "old00000000" not in [w.video_id for w in h.continue_watching(s, 1, 50)]
+
+
+def test_hiding_takes_a_video_off_continue_watching_until_it_is_played_again(session_factory):
+    h = TubeHistory()
+    card = VideoCard(VID, "BBB", duration_seconds=635)
+    with session_factory() as s:
+        h.record_progress(s, 1, card, 300, None)
+        h.hide(s, 1, VID)
+        h.hide(s, 1, VID)  # idempotent
+        h.hide(s, 1, "unknown0000")  # nothing to hide: no error
+        assert h.continue_watching(s, 1, 6) == [] and len(h.history(s, 1)) == 1  # still in the history
+        h.record_progress(s, 1, card, 310, None)
+        assert [w.video_id for w in h.continue_watching(s, 1, 6)] == [VID]

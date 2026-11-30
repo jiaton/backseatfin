@@ -13,6 +13,7 @@ from sqlmodel import Session
 
 from app.auth.service import AuthService, Principal
 from app.container import auth_service
+from app.core.config import settings
 from app.core.db import get_session
 from app.stream.ports import Claimant, Viewer
 
@@ -59,11 +60,10 @@ def viewer_for(p: Principal) -> Viewer:
 
 def claimant_for(p: Principal) -> Claimant:
     """Who a stream slot is for (stream.slots): the owner's profile and the API key come
-    first; a friend's profile and an Emby player session don't."""
+    first, and so do Emby player sessions of the users in PRIORITY_EMBY_USERS (the
+    owner's own Emby account); a friend's profile and other Emby users don't."""
     if p.via == "player":
-        # One line to give the owner's own Emby account priority later, e.g.
-        # `priority=p.emby_user_id in settings.priority_emby_users`.
-        return Claimant(key=f"emby:{p.emby_user_id}", priority=False)
+        return Claimant(key=f"emby:{p.emby_user_id}", priority=p.emby_user_id in settings.priority_emby_user_ids)
     if p.via == "api_key":
         return Claimant(key="api_key", priority=True)
     return Claimant(key=f"profile:{p.profile_id}", priority=p.is_owner)

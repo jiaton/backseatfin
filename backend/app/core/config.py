@@ -18,6 +18,13 @@ class Settings(BaseSettings):
 
     # Each car stream is one live ffmpeg encode.
     max_concurrent_streams: int = 2
+    # Emby user ids (comma-separated) whose player sessions get a stream slot like the
+    # owner's profile (stream/slots.py); everyone else's Emby playback is a friend's.
+    priority_emby_users: str = ""
+
+    @property
+    def priority_emby_user_ids(self) -> frozenset[str]:
+        return frozenset(u.strip() for u in self.priority_emby_users.split(",") if u.strip())
 
     # HDR / Dolby Vision tone mapping (see stream.adapter.ToneMapping). Either missing
     # (e.g. a dev machine) degrades gracefully: no GPU → CPU tone mapping at ≤720p; no

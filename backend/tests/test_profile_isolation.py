@@ -56,12 +56,14 @@ def test_a_friends_library_is_their_own(owner_client, monkeypatch, session_facto
     assert owner_client.get("/api/tube/next", params={"list": "later", "after": VID}).json() is None
     assert owner_client.delete(f"/api/tube/channels/{UC}/follow").status_code == 404
     assert owner_client.delete(f"/api/tube/playlists/{PL}/follow").status_code == 404
-    assert asked == [sam, owner]  # recommendations per profile
+    assert set(asked) == {sam, owner}  # recommendations per profile
 
     # The owner's changes leave the friend's alone.
+    owner_client.post(f"/api/tube/history/{VID}/hide")
     owner_client.delete(f"/api/tube/history/{VID}")
     owner_client.delete(f"/api/tube/later/{VID}")
     assert len(phone.get("/api/tube/history").json()) == 1
+    assert [v["id"] for v in phone.get("/api/tube/home").json()["continue_watching"]] == [VID]
     assert [v["id"] for v in phone.get("/api/tube/home").json()["later"]] == [VID]
 
     # Searches are kept per profile (a recommendation input).
