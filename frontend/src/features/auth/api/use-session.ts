@@ -2,12 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, unwrap } from '@/lib/api/client'
 import { SESSION_KEY } from '@/lib/query-client'
+import { sessionQuery } from '@/lib/session'
 
 export function useSession() {
-  return useQuery({
-    queryKey: SESSION_KEY,
-    queryFn: () => unwrap(api.GET('/api/auth/session')),
-  })
+  return useQuery(sessionQuery)
 }
 
 export function useKeyLogin() {

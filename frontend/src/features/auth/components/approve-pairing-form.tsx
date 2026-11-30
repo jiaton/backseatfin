@@ -36,12 +36,12 @@ export function ApprovePairingForm({ initialCode = '', onApproved }: { initialCo
         pattern="\d{6}"
         maxLength={6}
         placeholder={t('pairCodePlaceholder')}
-        className="w-32 font-mono"
+        className="h-14 w-40 font-mono text-lg"
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
       />
-      <Input aria-label={t('deviceName')} className="w-32" value={name} onChange={(e) => setName(e.target.value)} />
-      <Button type="submit" disabled={code.length !== 6 || approve.isPending}>
+      <Input aria-label={t('deviceName')} className="h-14 w-40 text-lg" value={name} onChange={(e) => setName(e.target.value)} />
+      <Button type="submit" size="car" variant="brand" disabled={code.length !== 6 || approve.isPending}>
         {t('approve')}
       </Button>
     </form>

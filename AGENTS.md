@@ -684,6 +684,27 @@ remove = its devices, invite and library go; the owner's can't be removed → 40
 its invites. Devices: the owner lists/revokes all (`profile_id` groups them), a friend
 only their profile's (another's → 404).
 
+Profiles in the app (`features/auth`, screens `admin-`, `member-`, `join-`,
+`switch-profile-screen.tsx`):
+- Settings starts with whose profile this is and **Switch profile** (`/switch` = the
+  pairing screen; approved from another profile's phone, the browser moves there and
+  the cache is dropped). The owner then sees **Members** (one line per profile → its
+  page `/settings/members/<id>`: devices, Invite, Rename, Remove with a confirm); a
+  friend only their own devices.
+- **Invite**: the code is shown once, in a sheet (`components/ui/sheet.tsx`) with the
+  link, Share link (`navigator.share`, else copy) and Copy; an open invite can be
+  withdrawn or replaced.
+- **`/join`** is outside the auth gate (it's how a friend's phone signs in).
+  `main.tsx` calls `takeInviteFromUrl()` before anything renders or fetches: it keeps
+  the code from `#XXXX-XXXX` and `history.replaceState`s the fragment away. 4 + 4 boxes
+  over one real input ("Type it" for a typed code); a browser signed in already is
+  warned that joining switches it; 404 and 429 have their own states; after joining,
+  the next step (open the app in the car) and its approve field are right there.
+- **Header**: `components/settings-button.tsx` (shared, reads the session query in
+  `lib/session.ts`) is the gear, or on a **friend's** profile the profile's initial
+  with a small gear; the owner's keeps the plain gear. Initials use the
+  `--avatar-1..5` tokens (`components/profile-avatar.tsx`, by profile id).
+
 **Stream slots** (`stream/slots.py`, `auth/deps.py: claimant_for`): at most
 `MAX_CONCURRENT_STREAMS` in all; the owner's profile and the API key take any free
 slot; a friend's profile and an Emby player session get one stream each and together
@@ -721,7 +742,7 @@ fails via `scripts/check-inject.mjs`. Shared constants are copied, with a test
 asserting the copies match (`CLOSE_MESSAGE`). Hook files are `use-kebab-case.ts`.
 Routing: `lib/router.ts` (pushState + `useLocation`, no router dependency) and a path
 switch in `App.tsx`: `/` home, `/search`, `/v/<id>`, `/c/<id>`, `/p/<id>`, `/settings`,
-`/pair`. In-app links are `components/ui/link.tsx` (a real `<a>`). The player is
+`/settings/members/<id>`, `/switch`, `/pair`, and `/join` (outside the auth gate). In-app links are `components/ui/link.tsx` (a real `<a>`). The player is
 its own page (`play.html`, `/play?yt=<id>&t=&back=`), so its back returns by history
 when it came from `back` (page restored from the back/forward cache, which `main.tsx`
 refetches) and by `location.replace` otherwise. `index.html` has `<base href="/">`:

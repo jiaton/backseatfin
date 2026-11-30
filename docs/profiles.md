@@ -5,18 +5,22 @@ to it, each with its own history and resume points, followed channels, followed
 playlists, watch later, searches and recommendations. Emby and Jellyfin are unchanged:
 friends use their own Emby/Jellyfin accounts there.
 
-This page describes the backend as built. The Members screen, the `/join` page, the
-profile badge and "switch profile" are frontend work still to come; "send to car" (the
-end) has its backend built.
+This page describes what is built: the backend, and in the app the Members screens,
+the `/join` page, the profile badge and Switch profile (AGENTS.md, "Profiles in the
+app"). "Send to car" (the end) has its backend built.
 
 ## For people
 
-- **Owner** (Settings → Members, to come): add a profile (a name), invite (a link plus a
-  short code), see each profile's devices, revoke a device, rename or remove a profile.
+- **Owner** (Settings → Members): add a profile (a name), invite (a link plus a short
+  code, shown once, shared or copied), see each profile's devices, revoke a device,
+  rename or remove a profile.
 - **Friend**: opens the invite on the phone; that phone is now signed in to the friend's
   profile. A car is paired as before (QR + 6 digits) and approved from that phone, so
   it joins the approver's profile. A car signed in already that is paired again moves
-  to the new approver's profile (its old device is signed out).
+  to the new approver's profile (its old device is signed out): Settings → Switch
+  profile shows the pairing screen.
+- A friend's car shows the profile's initial (with a small gear) where the settings
+  gear is; the owner's keeps the plain gear.
 - `GET /api/auth/session` says whose profile this is (`profile_id`, `profile_name`,
   `is_owner`).
 
