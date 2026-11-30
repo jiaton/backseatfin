@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, unwrap } from '@/lib/api/client'
 
+import type { Home } from '../types'
 import { tubeKeys } from './keys'
 
 export function useHome() {
@@ -77,5 +78,20 @@ export function useWatchLater(videoId: string) {
         ? unwrap(api.PUT('/api/tube/later/{video_id}', { params: { path: { video_id: videoId } } }))
         : unwrap(api.DELETE('/api/tube/later/{video_id}', { params: { path: { video_id: videoId } } })),
     onSuccess: invalidate,
+  })
+}
+
+/** Take a video off "continue watching" until it's played again. It disappears at once;
+ * the home screen is read again afterwards either way. */
+export function useHideContinue() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (videoId: string) =>
+      unwrap(api.POST('/api/tube/history/{video_id}/hide', { params: { path: { video_id: videoId } } })),
+    onMutate: async (videoId) => {
+      await qc.cancelQueries({ queryKey: tubeKeys.home })
+      qc.setQueryData<Home>(tubeKeys.home, (h) => h && { ...h, continue_watching: h.continue_watching.filter((v) => v.id !== videoId) })
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: tubeKeys.home }),
   })
 }

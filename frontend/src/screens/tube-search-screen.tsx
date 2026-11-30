@@ -15,7 +15,7 @@ export function TubeSearchScreen({ q, kind }: { q: string; kind: SearchKind }) {
   const results = useSearch(q, kind)
   const label = { videos: t('videos'), channels: t('channels'), playlists: t('playlists') }
   return (
-    <TubePage query={q} key={q}>
+    <TubePage query={q} key={q} autoFocus={!q}>
       <div className="flex gap-2" role="group">
         {KINDS.map((k) => (
           <button
