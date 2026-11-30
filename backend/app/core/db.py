@@ -26,19 +26,22 @@ def _ensure_column(table: str, column: str, ddl_type: str) -> None:
 def init_db() -> None:
     # Import table modules so their metadata is registered before create_all.
     import app.auth.models  # noqa: F401
-    import app.tube.legacy_models  # noqa: F401
     import app.tube.models  # noqa: F401
     from app.core import migrations
 
     SQLModel.metadata.create_all(engine)
     _ensure_column("device", "profile_id", "INTEGER")
-    migrations.run(engine)  # one-off data copies (profiles-1: into the owner's profile)
+    migrations.run(engine)  # the owner's profile, and any one-off data copies not done yet
     _drop_removed_tables()
 
 
 # Tables of features that are gone (0.2: YouTube → Emby downloads and the car test
-# page). Downloaded files on disk are left alone.
-REMOVED_TABLES = ("video", "playlistsource", "carreport")
+# page; downloaded files on disk are left alone) and, after 1.1.0, the YouTube library
+# from before profiles (1.1.0 copied it into the owner's profile, "profiles-1").
+REMOVED_TABLES = (
+    "video", "playlistsource", "carreport",
+    "followedchannel", "watchedvideo", "latervideo", "followedplaylist", "searchquery",
+)
 
 
 def _drop_removed_tables() -> None:

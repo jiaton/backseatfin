@@ -26,4 +26,4 @@ def test_tables_of_removed_features_are_dropped_and_the_rest_kept(tmp_path, monk
     with eng.begin() as c:
         tables = {r[0] for r in c.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
     assert not tables & {"video", "playlistsource", "carreport"}
-    assert {"device", "watchedvideo", "followedchannel"} <= tables
+    assert {"device", "profile", "profilewatched", "channelfollow"} <= tables

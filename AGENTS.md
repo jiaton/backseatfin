@@ -148,9 +148,10 @@ the frontend image build (`check:api`).
 ## Data access
 
 SQLModel only, no raw SQL. No migration tool: `create_all`; additive columns need an
-`_ensure_column` helper; a one-off data copy is a step in `core/migrations.py`, run by
-`init_db` and marked done in `DataMigration` (copy and mark in one transaction, rows
-already there never copied twice). Losing the DB loses profiles, history, follows and
+`_ensure_column` helper; a one-off data copy is a named function in
+`core/migrations.py: COPIES`, run by `init_db` once and marked done in `DataMigration`
+(copy and mark in one transaction, rows already there never copied twice); it logs
+"data migration <name>: copied {counts}" for the deploy report. Losing the DB loses profiles, history, follows and
 device cookies (devices re-pair). Pairings, player sessions and the invite failure
 count are in memory by design.
 
@@ -160,12 +161,11 @@ count are in memory by design.
   `FeedVideo`, `PlaylistItem`. A profile's feed = `FeedVideo` joined with its
   `ChannelFollow`. Unfollowed by everyone (or the last follower's profile removed) →
   the shared rows go (`prune_unfollowed`).
-- **profiles-1** (the release after 1.0.2): the pre-profile tables (`followedchannel`, `watchedvideo`,
-  `latervideo`, `followedplaylist`, `searchquery`; models only in
-  `tube/legacy_models.py`) were copied into the owner's profile, and devices with
-  `profile_id` NULL joined it (NULL still reads as the owner's). The old tables stay,
-  unused, for one release; **next release**: delete `legacy_models.py` and add the five
-  names to `REMOVED_TABLES`.
+- **profiles-1** (1.1.0) copied the pre-profile tables (`followedchannel`,
+  `watchedvideo`, `latervideo`, `followedplaylist`, `searchquery`) into the owner's
+  profile and gave devices with `profile_id` NULL to the owner (NULL still reads as the
+  owner's). The release after dropped those tables (`REMOVED_TABLES`) and the copy; its
+  `DataMigration` row stays as a record.
 
 ## Background work
 

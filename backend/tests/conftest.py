@@ -14,7 +14,6 @@ from sqlmodel import Session, SQLModel, create_engine  # noqa: E402
 
 import app.auth.models  # noqa: E402,F401
 import app.core.migrations  # noqa: E402,F401
-import app.tube.legacy_models  # noqa: E402,F401
 import app.tube.models  # noqa: E402,F401
 
 
