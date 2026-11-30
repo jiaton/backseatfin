@@ -37,5 +37,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Well above Testing Library's 5 s wait (src/test/setup.ts): a test whose screen is
+    // slow under the full suite's load should finish, not hit this first.
+    testTimeout: 15_000,
   },
 })
