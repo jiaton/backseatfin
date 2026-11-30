@@ -397,6 +397,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tube/history/{video_id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide From Continue
+         * @description Take a video off "continue watching" (it stays in the history) until it's played
+         *     again. Idempotent; an unknown video is no error.
+         */
+        post: operations["hide_from_continue_api_tube_history__video_id__hide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tube/home": {
         parameters: {
             query?: never;
@@ -1719,6 +1740,35 @@ export interface operations {
         };
     };
     forget_api_tube_history__video_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_from_continue_api_tube_history__video_id__hide_post: {
         parameters: {
             query?: never;
             header?: never;

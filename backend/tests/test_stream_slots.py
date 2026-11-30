@@ -88,3 +88,11 @@ def test_a_single_slot_server_keeps_it_for_the_owner():
 ])
 def test_who_has_priority(principal, expected):
     assert claimant_for(principal) == expected
+
+
+def test_listed_emby_users_count_as_the_owner(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "priority_emby_users", " owner-emby-id, other-id ,")
+    assert claimant_for(Principal(via="player", emby_user_id="owner-emby-id")) == Claimant("emby:owner-emby-id", True)
+    assert claimant_for(Principal(via="player", emby_user_id="friend-id")).priority is False

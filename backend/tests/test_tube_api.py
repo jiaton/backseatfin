@@ -73,3 +73,15 @@ def test_next_follows_watch_later_and_a_followed_playlist_row(client, session_fa
     assert nxt("shelf:PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6", "bbbbbbbbbbb").json()["id"] == "aaaaaaaaaaa"
     assert nxt("playlist:PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6", "aaaaaaaaaaa").json()["id"] == "bbbbbbbbbbb"  # YouTube's order
     assert nxt("nonsense", "aaaaaaaaaaa").status_code == 422
+
+
+def test_hide_from_continue_watching_is_per_profile_and_idempotent(client, session_factory, owner):
+    with session_factory() as s:
+        s.add(ProfileWatched(profile_id=owner, video_id=VID, title="BBB", duration_seconds=635, position_seconds=100))
+        s.commit()
+    assert client.post(f"/api/tube/history/{VID}/hide", headers=KEY).status_code == 204
+    assert client.post(f"/api/tube/history/{VID}/hide", headers=KEY).status_code == 204
+    assert client.get("/api/tube/home", headers=KEY).json()["continue_watching"] == []
+    assert [v["id"] for v in client.get("/api/tube/history", headers=KEY).json()] == [VID]
+    client.post(f"/api/tube/videos/{VID}/progress", json={"position_seconds": 120}, headers=KEY)
+    assert [v["id"] for v in client.get("/api/tube/home", headers=KEY).json()["continue_watching"]] == [VID]

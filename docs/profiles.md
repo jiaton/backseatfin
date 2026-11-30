@@ -132,10 +132,18 @@ server's Emby transcodes. Who gets one (`stream/slots.py`):
   the server has noticed the old one is gone, and without the wait a friend's every
   seek would be refused. Then it closes with 1013 "the server is busy, try again in a
   minute".
-- Emby player sessions (the tv host) carry an Emby user, not a profile, and are
-  non-priority for now. **Open (owner):** a `PRIORITY_EMBY_USERS` setting listing the
-  owner's Emby account, so the owner's own HDR playback there isn't refused while
-  friends watch; it is one line in `auth/deps.py: claimant_for`.
+- Emby player sessions (the car host) carry an Emby user, not a profile: they count as a
+  friend's, unless the Emby user id is listed in `PRIORITY_EMBY_USERS` (comma-separated,
+  default empty: the owner's own Emby account), so the owner's own HDR playback there
+  isn't refused while friends watch (`auth/deps.py: claimant_for`).
+
+## Continue watching
+
+Per profile (`ProfileWatched`): unfinished, past 10 s, watched within the last 14 days,
+not hidden, newest first, at most 6 on home. `POST /api/tube/history/{id}/hide` (204,
+idempotent) sets `hidden_at`: the video leaves the row but stays in the history, until a
+new progress report for it clears `hidden_at` again. `DELETE /api/tube/history/{id}`
+still forgets it altogether.
 
 ## Send to car (planned, built on profiles)
 

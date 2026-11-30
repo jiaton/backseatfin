@@ -20,6 +20,7 @@ router = APIRouter(prefix="/api/tube", tags=["tube"], dependencies=[Depends(requ
 # Rows on the home screen stay short (about two rows of four on the car's screen); the
 # title of a playlist row leads to all of it.
 HOME_ROW = 8
+CONTINUE_ROW = 6
 FEED_ROW = 12
 # Re-reading followed playlists on open is worth a short wait, not a long one.
 PLAYLIST_REFRESH_WAIT_S = 4.0
@@ -32,7 +33,7 @@ async def home(session: Session = Depends(get_session), profile: int = Depends(c
         await asyncio.wait_for(playlist_library.refresh_stale_playlists(session, profile), PLAYLIST_REFRESH_WAIT_S)
     except TimeoutError:
         pass  # what we have; the rest arrives next time
-    continuing = tube_history.continue_watching(session, profile, HOME_ROW)
+    continuing = tube_history.continue_watching(session, profile, CONTINUE_ROW)
     feed = tube_library.feed(session, profile, FEED_ROW)
     later = tube_history.later(session, profile)[:HOME_ROW]
     if continuing:
@@ -102,6 +103,13 @@ def history(session: Session = Depends(get_session), profile: int = Depends(curr
 @router.delete("/history/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
 def forget(video_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     tube_history.forget(session, profile, video_id)
+
+
+@router.post("/history/{video_id}/hide", status_code=status.HTTP_204_NO_CONTENT)
+def hide_from_continue(video_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
+    """Take a video off "continue watching" (it stays in the history) until it's played
+    again. Idempotent; an unknown video is no error."""
+    tube_history.hide(session, profile, video_id)
 
 
 @router.put("/later/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
