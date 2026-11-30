@@ -5,11 +5,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# Per job below; this is what the image builds get.
 permissions:
-  contents: write # the GitHub release
+  contents: read
   packages: write # the images
-  pages: write # the Jellyfin plugin repository
-  id-token: write
 
 jobs:
   images:
@@ -50,14 +49,19 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-  # The Jellyfin plugin: a zip on the GitHub release, and the plugin repository manifest
-  # on GitHub Pages (https://<owner>.github.io/backseatfin/jellyfin/manifest.json). Also
-  # the Emby car player's files as a zip on the release.
+  # The Jellyfin plugin and the Emby car player's files: zips on the GitHub release, and
+  # the Pages site (the plugin repository manifest at
+  # https://<owner>.github.io/backseatfin/jellyfin/manifest.json and the hosted Emby
+  # player). Every job here can be re-run on its own ("Re-run failed jobs"): the release
+  # step creates the release or replaces its files, the site job replaces its own
+  # artifact, and Pages is deployed by a job of its own (deploy-pages sometimes doesn't
+  # see an artifact uploaded seconds before: re-run that job alone).
   jellyfin-plugin:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
+    permissions:
+      contents: write # the GitHub release
+      actions: write # delete this run's earlier site artifact on a re-run
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,7 +87,7 @@ jobs:
         run: |
           dotnet test BackseatFin.slnx
           VERSION="${GITHUB_REF_NAME#v}"
-          dotnet build -c Release Jellyfin.Plugin.BackseatFin -p:AssemblyVersion=$VERSION.0 -p:FileVersion=$VERSION.0
+          dotnet build -c Release Jellyfin.Plugin.BackseatFin -p:AssemblyVersion="$VERSION.0" -p:FileVersion="$VERSION.0"
       - name: Package
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -94,14 +98,32 @@ jobs:
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" site/jellyfin/*.zip release/backseatfin-emby-player.zip --generate-notes --verify-tag
+        run: .github/scripts/publish-release.sh "$GITHUB_REF_NAME" site/jellyfin/*.zip release/backseatfin-emby-player.zip
       # Pages: the plugin manifest, and the Emby car player (the "hosted" way in
       # docs/emby.md: a server's page loads emby/inject.js from here).
       - name: Pages content
         run: |
           rm site/jellyfin/*.zip
           mkdir -p site/emby && cp -r frontend/dist/. site/emby/
+      # Artifacts can't be overwritten: a re-run of this job would fail on the one an
+      # earlier attempt uploaded.
+      - name: Remove an earlier attempt's site artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/delete-run-artifact.sh github-pages
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - uses: actions/deploy-pages@v4
+
+  pages:
+    needs: jellyfin-plugin
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

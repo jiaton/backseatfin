@@ -67,7 +67,10 @@ CI (`.github/workflows/ci.yml`) runs the backend tests in the image, diffs the A
 contract, runs the frontend's `check:api`, lint, tests and both builds, and tests and
 builds the plugin. Tags `v*` (`release.yml`) publish `ghcr.io/<owner>/backseatfin-server`
 and `-web`, the plugin zip on the GitHub release, and the plugin repository manifest on
-GitHub Pages.
+GitHub Pages. Every release job can be re-run alone ("Re-run failed jobs"):
+`.github/scripts/publish-release.sh` creates the release or replaces its files, the site
+job deletes its own earlier `github-pages` artifact, and Pages deploys in its own `pages`
+job (when deploy-pages says "No artifacts named github-pages", re-run just that job).
 
 ## Stack
 
