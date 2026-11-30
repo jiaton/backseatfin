@@ -6,9 +6,12 @@ import { AuthGate } from '@/features/auth/components/auth-gate'
 import type { SearchKind } from '@/features/tube/types'
 import { useLocation } from '@/lib/router'
 import { TubeChannelScreen } from '@/screens/tube-channel-screen'
+import { CarInbox } from '@/features/tube/components/car-inbox'
+import { sharedText } from '@/features/tube/lib/share'
 import { TubeHomeScreen } from '@/screens/tube-home-screen'
 import { TubePlaylistScreen } from '@/screens/tube-playlist-screen'
 import { TubeSearchScreen } from '@/screens/tube-search-screen'
+import { TubeSendScreen } from '@/screens/tube-send-screen'
 import { TubeVideoScreen } from '@/screens/tube-video-screen'
 
 // Rarely opened in the car: loaded on demand, so the home screen loads less.
@@ -28,6 +31,7 @@ function Screen() {
   if (first === 'switch') return <SwitchProfileScreen />
   if (first === 'settings' && second === 'members' && /^\d+$/.test(third ?? '')) return <MemberScreen key={third} id={Number(third)} />
   if (first === 'settings') return <AdminScreen />
+  if (first === 'send') return <TubeSendScreen key={sharedText(params)} shared={sharedText(params)} />
   if (first === 'search') {
     const kind = KINDS.find((k) => k === params.get('kind')) ?? 'videos'
     return <TubeSearchScreen q={params.get('q') ?? ''} kind={kind} />
@@ -36,6 +40,16 @@ function Screen() {
   if (first === 'c' && second) return <TubeChannelScreen key={second} id={second} />
   if (first === 'p' && second) return <TubePlaylistScreen key={second} id={second} />
   return <TubeHomeScreen />
+}
+
+/** Screens that aren't the car's YouTube app: no "from your phone" banner there. */
+const NOT_CAR = new Set(['pair', 'settings', 'send', 'switch'])
+
+/** The banner for videos sent from the phone, over the car's YouTube screens. Kept
+ * mounted across them, so its long poll goes on while the viewer moves around. */
+function CarInboxOnCarScreens() {
+  const { path } = useLocation()
+  return NOT_CAR.has(path.split('/')[1] ?? '') ? null : <CarInbox />
 }
 
 export default function App() {
@@ -51,6 +65,7 @@ export default function App() {
         <AuthGate>
           <Suspense>
             <Screen />
+            <CarInboxOnCarScreens />
           </Suspense>
         </AuthGate>
       )}

@@ -10,4 +10,8 @@ export const tubeKeys = {
   card: (id: string) => ['tube', 'card', id] as const,
   channel: (id: string) => ['tube', 'channel', id] as const,
   playlist: (id: string) => ['tube', 'playlist', id] as const,
+  /** What a pasted or shared link points at (the send page's preview). */
+  link: (url: string) => ['tube', 'link', url] as const,
+  /** Videos sent from a phone: the home row, the send page's "Sent recently". */
+  inbox: ['tube', 'inbox'] as const,
 }

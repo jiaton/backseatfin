@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 
 import { api, unwrap } from '@/lib/api/client'
 import { createWrapper } from '@/test/render'
@@ -43,17 +43,27 @@ function Protected() {
 }
 
 it('shows the pairing code when signed out, then lets the device in once approved', async () => {
-  signedIn = false
-  render(
-    <AuthGate>
-      <p>inside</p>
-    </AuthGate>,
-    { wrapper: createWrapper() },
-  )
-  expect(await screen.findByText('482913')).toBeTruthy()
-  expect(screen.getByRole('img', { name: /scan/i })).toBeTruthy()
-  expect(await screen.findByText('inside', {}, { timeout: 6000 })).toBeTruthy()
-}, 10000)
+  // The pairing is polled every 2 s. Waiting for that in real time made this test flaky
+  // when the whole suite loaded the machine; the clock is moved on by hand instead.
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    signedIn = false
+    render(
+      <AuthGate>
+        <p>inside</p>
+      </AuthGate>,
+      { wrapper: createWrapper() },
+    )
+    expect(await screen.findByText('482913')).toBeTruthy()
+    expect(screen.getByRole('img', { name: /scan/i })).toBeTruthy()
+    await vi.waitFor(() => expect(pairingPolls).toBe(1))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(await screen.findByText('inside')).toBeTruthy()
+    expect(pairingPolls).toBe(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
 
 it('drops back to sign-in when any request comes back 401', async () => {
   render(

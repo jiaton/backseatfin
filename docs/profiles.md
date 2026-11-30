@@ -7,7 +7,7 @@ friends use their own Emby/Jellyfin accounts there.
 
 This page describes what is built: the backend, and in the app the Members screens,
 the `/join` page, the profile badge and Switch profile (AGENTS.md, "Profiles in the
-app"). "Send to car" (the end) has its backend built.
+app"). "Send to car" (the end) is built, backend and frontend.
 
 ## For people
 
@@ -154,8 +154,8 @@ still forgets it altogether.
 ## Send to car
 
 A phone sends a YouTube video to its profile; that profile's cars show it. Nothing
-plays by itself. Backend and PWA manifest are built; the phone's `/send` page and the
-car's banner and "From your phone" row are frontend work still to come.
+plays by itself. The phone's `/send` page and the car's banner and "From your phone"
+row are described in AGENTS.md ("Send to car"); this section is the backend.
 
 - `POST /api/tube/send {url}` (a signed-in device): the text is parsed like `/link`,
   else its first YouTube link is used (YouTube's Share sends "<title> <link>"). Only a
