@@ -27,9 +27,10 @@ def test_a_1_1_database_loses_the_pre_profile_tables_and_keeps_its_profiles(tmp_
         for table in LEGACY:  # the old tables, with a row each (their exact columns don't matter here)
             c.execute(text(f"CREATE TABLE {table} (id VARCHAR PRIMARY KEY)"))
             c.execute(text(f"INSERT INTO {table} VALUES ('old')"))
+        c.execute(text("CREATE TABLE datamigration (name VARCHAR PRIMARY KEY, done_at DATETIME NOT NULL)"))
+        c.execute(text("INSERT INTO datamigration VALUES ('profiles-1', " + T + ")"))
     db.init_db()
     with eng.begin() as c:
-        c.execute(text("INSERT INTO datamigration VALUES ('profiles-1', " + T + ")"))
         c.execute(text(
             "INSERT INTO profilewatched (profile_id, video_id, title, position_seconds, finished, watched_at) "
             f"VALUES (1, 'watched0001', 'Half seen', 300, 0, {T})"
@@ -63,3 +64,38 @@ def test_a_copy_runs_once_is_marked_done_and_logs_what_it_copied(tmp_path, monke
     ]
     with eng.begin() as c:
         assert [r[0] for r in c.execute(text("SELECT name FROM datamigration"))] == ["example-1"]
+
+
+def test_a_1_0_database_started_on_this_version_refuses_to_start_and_keeps_its_data(tmp_path, monkeypatch):
+    import pytest
+
+    eng = create_engine(f"sqlite:///{tmp_path}/v10.db")
+    monkeypatch.setattr(db, "engine", eng)
+    with eng.begin() as c:
+        for table in LEGACY:
+            c.execute(text(f"CREATE TABLE {table} (id VARCHAR PRIMARY KEY)"))
+        c.execute(text("INSERT INTO watchedvideo VALUES ('watched0001')"))  # never copied: no profiles-1
+    with pytest.raises(db.UnmigratedDatabaseError, match="upgrade to 1.1.x first") as e:
+        db.init_db()
+    assert "watchedvideo" in str(e.value)
+    assert set(LEGACY) <= _tables(eng) and "profile" not in _tables(eng)  # nothing dropped, nothing made
+    with eng.begin() as c:
+        assert [r[0] for r in c.execute(text("SELECT id FROM watchedvideo"))] == ["watched0001"]
+
+
+def test_empty_legacy_tables_without_the_record_are_simply_dropped(tmp_path, monkeypatch):
+    eng = create_engine(f"sqlite:///{tmp_path}/empty.db")
+    monkeypatch.setattr(db, "engine", eng)
+    with eng.begin() as c:
+        for table in LEGACY:
+            c.execute(text(f"CREATE TABLE {table} (id VARCHAR PRIMARY KEY)"))
+    db.init_db()
+    assert not _tables(eng) & set(LEGACY) and "profile" in _tables(eng)
+
+
+def test_a_new_install_starts(tmp_path, monkeypatch):
+    eng = create_engine(f"sqlite:///{tmp_path}/new.db")
+    monkeypatch.setattr(db, "engine", eng)
+    db.init_db()
+    db.init_db()
+    assert "profile" in _tables(eng) and not _tables(eng) & set(LEGACY)
