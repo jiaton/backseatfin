@@ -270,6 +270,14 @@ count are in memory by design.
   own five-language string table `strings.ts` and `format.ts`), screens
   `tube-*-screen.tsx`. A card clicked in a list seeds its video page (`tubeKeys.card`)
   so the page draws at once while the details load.
+  - Home: one sticky bar (name, `SectionChips`, a small `SearchPill`, settings); every
+    shelf is one swipeable row (`Shelf`), Continue watching first. A chip jumps to its
+    shelf, and the chip of the shelf in view is highlighted (`hooks/use-section-spy.ts`).
+    The × on a Continue card is `POST /api/tube/history/{id}/hide` (gone until played
+    again). "Saved" (= watch later) always shows, with how to fill it when empty.
+  - Video page: a short strip (small picture, title, channel, Follow), the Play /
+    Resume / Watch later row, then `VideoTabs` (Chapters first when there are any,
+    Description, More from this channel), so all of it fits the car's first screen.
 
 ## Emby and Jellyfin without a server
 
@@ -725,6 +733,9 @@ Styling: colors only from tokens in `src/index.css` (the player's in
 `player/page.css`). `npm run lint` enforces it (stylelint `color-no-hex` +
 `scripts/check-tokens.mjs`). Car-facing screens use big touch targets (≥ 56 px in the
 player's controls, 48 px in its settings sheet) and native `<select>` pickers.
+Car-facing screens are designed and screenshotted at 804×638 CSS px @ DPR 1.96 (the
+Tesla's measured browser window), plus 1306×816 for a full-width window: what matters
+must fit the first screen at 804×638 without being cut off.
 
 UI text: every user-visible string goes through i18n (`player/i18n.ts` for the
 player; `lib/i18n.ts` + `useT()` from `components/i18n.tsx` for the admin site),
