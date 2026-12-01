@@ -571,9 +571,20 @@ count are in memory by design.
        synchronously in a tap (tried at load, then on each pointerdown and click), and
        metadata/handlers only after it resolves; set again when another media element
        on the page stops; one element for the page's life. A native pause of the loop
-       counts as a press and is re-played 300 ms later, at most 5 times in 30 s. The
-       stats panel's `car media` lines show what happened (play() result or error
-       name, the loop's events, actions received, the declared state, re-plays).
+       counts as a press and is re-played 300 ms later, at most 5 times in 30 s.
+       Chrome routes a tab's one media session to the *top* page, so in Emby's layer
+       (same origin) the loop and session live in Emby's page: when touching
+       `window.top.document` works (never keyed on a hostname), the element comes from
+       the top's document, its blob: URL from the top's `URL`, metadata from its
+       `MediaMetadata`, and one element is kept on the top window (`__bsfCarLoop`)
+       across hand-offs. Back and `pagehide` `detach()`: pause it, remove our
+       listeners, clear handlers/metadata, state `none` (else the tone plays on under
+       Emby). Emby sets the session for its own player, so ours is set again after
+       play(), on the loop's `play`, 0.5/2/5 s after starting and on each video
+       play/pause. Cross-origin top (hosted player) or a top-level page: all local. The
+       stats panel's `car media` lines show what happened (host top/frame, whose
+       metadata the session holds now, play() result or error name, the loop's events,
+       actions received, the declared state, re-plays).
      - `gesturesdisabled`: a tap never toggles play.
      - Touch taps show and hide the controls (3 s autohide). Hidden controls are
        opacity 0 in Media Chrome, so CSS turns their pointer events off. A tap that

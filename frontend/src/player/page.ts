@@ -261,6 +261,8 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     // report would make the server start transcoding again.
     video.stop()
     reportStopped(true)
+    // Before the layer goes: the loop and session may live in the page under it.
+    carButtons.detach()
     // As a layer over the server's page: inject.js removes us (the page stays as it
     // was). Standalone: navigate back into it.
     if (params.embed && window.parent !== window) window.parent.postMessage({ type: CLOSE_MESSAGE }, params.server ?? window.location.origin)
@@ -610,6 +612,8 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   if (statsOn) showStats(true) // its last line reads carButtons
   video.addEventListener('playing', () => carButtons.sync())
   video.addEventListener('pause', () => carButtons.sync())
+  window.addEventListener('pagehide', () => carButtons.detach())
+  window.addEventListener('pageshow', (e) => e.persisted && carButtons.revive())
 
   // --- text subtitles: extracted in the background ------------------------------------
   // Emby reads the whole file to extract an embedded subtitle (a minute on a big mkv),

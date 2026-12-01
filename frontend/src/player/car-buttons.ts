@@ -16,6 +16,22 @@
  * - The car pausing the loop itself is a press too; the loop is played again 300 ms
  *   later, at most 5 times in 30 s.
  * - One element for the page's life (a new one per piece lost the presses).
+ *
+ * Chrome gives a tab one media session: the top page's. On the Emby car host the player
+ * is an iframe layer over Emby's own page (same origin), and a session set in the
+ * iframe never reached the card. So when the top document is reachable (same origin,
+ * found by touching it, never by hostname), the loop and the session live there: the
+ * element made with the top's document and URL (a blob: URL dies with the document
+ * that made it), metadata with its MediaMetadata, and one element kept on the top
+ * window across hand-offs (`__bsfCarLoop`; Emby's page never reloads). A tap in the
+ * iframe activates its ancestors too, so play() inside the tap still works. The
+ * handlers are this page's functions, so `detach()` (Back, pagehide) pauses the
+ * element, removes our listeners and clears the session, or the tone would play on
+ * under Emby's page. Emby's web app sets the session for its own player, so ours is
+ * set again after play(), on the element's 'play', 0.5, 2 and 5 s after it started
+ * and on every video play/pause.
+ * Cross-origin top (the hosted player) or a top-level page: all of it stays here.
+ *
  * What happened is kept in `diag` for the stats panel: we can't see the car's side. */
 
 const KEY = 'backseatfin:car-buttons'
@@ -27,6 +43,9 @@ const SEEK_S = 10
 const REPLAY_DELAY_MS = 300
 const REPLAY_MAX = 5
 const REPLAY_WINDOW_MS = 30_000
+const REASSERT_MS = [500, 2000, 5000]
+/** The top window's property holding the loop across hand-offs. */
+export const TOP_LOOP_KEY = '__bsfCarLoop'
 
 export function loadCarButtons(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): boolean {
   try {
@@ -45,8 +64,8 @@ export function saveCarButtons(on: boolean, storage: Pick<Storage, 'setItem' | '
   }
 }
 
-/** The loop as a 16-bit mono WAV. */
-export function toneWav(): Blob {
+/** The loop's bytes: a 16-bit mono WAV. */
+function toneBytes(): ArrayBuffer {
   const samples = RATE * SECONDS
   const buf = new ArrayBuffer(44 + samples * 2)
   const v = new DataView(buf)
@@ -65,7 +84,12 @@ export function toneWav(): Blob {
   text(36, 'data')
   v.setUint32(40, samples * 2, true)
   for (let i = 0; i < samples; i++) v.setInt16(44 + i * 2, Math.round(AMPLITUDE * Math.sin((2 * Math.PI * HZ * i) / RATE)), true)
-  return new Blob([buf], { type: 'audio/wav' })
+  return buf
+}
+
+/** The loop as a WAV blob. */
+export function toneWav(): Blob {
+  return new Blob([toneBytes()], { type: 'audio/wav' })
 }
 
 const dataUrl = (blob: Blob) =>
@@ -75,6 +99,52 @@ const dataUrl = (blob: Blob) =>
     r.onerror = () => reject(r.error)
     r.readAsDataURL(blob)
   })
+
+/** Where the loop element and the Media Session live: the top page when it's ours to
+ * touch (same origin), else this page. */
+export interface CarMediaHost {
+  where: 'top' | 'frame'
+  /** The window the element is kept on across pages (top only). */
+  win: Window | null
+  document: Document
+  session: MediaSession | undefined
+  Metadata: typeof MediaMetadata | undefined
+  url: Pick<typeof URL, 'createObjectURL'>
+  Blob: typeof Blob
+}
+
+type HostWindow = Window & typeof globalThis
+
+/** Same-origin access to `top`, tried (a cross-origin top throws). */
+export function carMediaHost(self: Pick<Window, 'top' | 'self'> = globalThis as unknown as Window): CarMediaHost {
+  const local = (): CarMediaHost => ({
+    where: 'frame',
+    win: null,
+    document: globalThis.document,
+    session: globalThis.navigator?.mediaSession,
+    Metadata: globalThis.MediaMetadata,
+    url: URL,
+    Blob,
+  })
+  try {
+    const top = self.top as HostWindow | null
+    if (!top || top === self.self) return local()
+    const doc = top.document
+    const nav = top.navigator
+    if (!doc || !nav || typeof doc.createElement !== 'function') return local()
+    return {
+      where: 'top',
+      win: top,
+      document: doc,
+      session: nav.mediaSession,
+      Metadata: top.MediaMetadata,
+      url: top.URL,
+      Blob: top.Blob ?? Blob,
+    }
+  } catch {
+    return local()
+  }
+}
 
 export interface CarButtonsPlayer {
   title: string
@@ -92,10 +162,16 @@ export interface CarButtonsPlayer {
  * car. No credentials: names, states, counts and times only. */
 export interface CarMediaDiag {
   on: boolean
-  /** navigator.mediaSession exists. */
+  /** navigator.mediaSession exists (in the host page). */
   session: boolean
   /** The page runs inside another page (Emby's layer). */
   framed: boolean
+  /** Where the loop and session live: the top page (same origin) or this frame. */
+  host: 'top' | 'frame'
+  /** Whose metadata the session holds right now (read live): ours, someone else's (Emby's
+   * own player: its title in `otherTitle`), or none. */
+  metadata: 'ours' | 'other' | 'none'
+  otherTitle?: string
   /** The last play(): not tried yet, waiting, resolved, or the rejection's error name. */
   play: 'none' | 'pending' | 'ok' | string
   tries: number
@@ -114,23 +190,49 @@ export interface CarMediaDiag {
   replays: number
 }
 
-export function createCarButtons(player: CarButtonsPlayer, now: () => number = Date.now) {
-  const session = globalThis.navigator?.mediaSession
+/** Kept on the top window: the element, and the listeners the last page added to it (so
+ * a page that died without detaching can't keep driving it). */
+interface TopLoop {
+  el: HTMLAudioElement
+  listeners: [string, EventListener][]
+}
+
+export interface CarButtonsOptions {
+  now?: () => number
+  /** The page's window, for tests (its `top` decides the host). */
+  self?: Pick<Window, 'top' | 'self'>
+}
+
+export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptions = {}) {
+  const now = opts.now ?? Date.now
+  const host = carMediaHost(opts.self)
+  const session = host.session
   let el: HTMLAudioElement | null = null
+  let listeners: [string, EventListener][] = []
   let on = false
-  let ours = false // a pause we asked for (switching off), not the car's
+  let ours = false // a pause we asked for (switching off, leaving), not the car's
+  let detached = false // left the page (Back, pagehide): hands off everything
   let replayTimer: ReturnType<typeof setTimeout> | undefined
+  let reassertTimers: ReturnType<typeof setTimeout>[] = []
+  let art: Promise<string | null> | undefined
+  let artSrc: string | null | undefined // art, once it's there
+  let localLoop: TopLoop | undefined
+  const topStore = host.win as unknown as Record<string, TopLoop | undefined> | null
+  const kept = () => (topStore ? topStore[TOP_LOOP_KEY] : localLoop)
+  const keep = (loop: TopLoop) => (topStore ? (topStore[TOP_LOOP_KEY] = loop) : (localLoop = loop))
   const replayTimes: number[] = []
-  const diag: CarMediaDiag = {
+  const diag: Omit<CarMediaDiag, 'metadata'> = {
     on: false,
     session: !!session,
     framed: (() => {
       try {
-        return globalThis.top !== globalThis.self
+        const self = opts.self ?? globalThis
+        return self.top !== self.self
       } catch {
         return true
       }
     })(),
+    host: host.where,
     play: 'none',
     tries: 0,
     actions: {},
@@ -141,22 +243,39 @@ export function createCarButtons(player: CarButtonsPlayer, now: () => number = D
 
   const toggle = () => (player.paused() ? player.play() : player.pause())
 
+  function listen(type: string, fn: EventListener) {
+    el!.addEventListener(type, fn)
+    listeners.push([type, fn])
+  }
+
   function element() {
     if (el) return el
-    el = document.createElement('audio')
-    el.loop = true
-    el.volume = 1
-    el.muted = false
-    el.src = URL.createObjectURL(toneWav())
-    el.addEventListener('play', () => (diag.lastPlayAt = now()))
-    el.addEventListener('pause', () => {
+    const loop = kept()
+    if (loop) {
+      el = loop.el
+      // A layer that died without detaching left its listeners: they'd call a dead page.
+      for (const [type, fn] of loop.listeners) el.removeEventListener(type, fn)
+    } else {
+      el = host.document.createElement('audio')
+      el.loop = true
+      el.volume = 1
+      el.muted = false
+      el.src = host.url.createObjectURL(new host.Blob([toneBytes()], { type: 'audio/wav' }))
+    }
+    listeners = []
+    listen('play', () => {
+      diag.lastPlayAt = now()
+      assert() // Emby's page may have taken the session meanwhile
+    })
+    listen('pause', () => {
       diag.lastPauseAt = now()
-      if (ours || !on) return
+      if (ours || !on || detached) return
       // The car pausing the element itself is a press of its button too.
       diag.carPauses++
       toggle()
       replayLater()
     })
+    keep({ el, listeners })
     return el
   }
 
@@ -167,20 +286,30 @@ export function createCarButtons(player: CarButtonsPlayer, now: () => number = D
     replayTimes.push(t)
     replayTimer = setTimeout(() => {
       replayTimer = undefined
-      if (!on || !el?.paused) return
+      if (!on || detached || !el?.paused) return
       diag.replays++
       play()
     }, REPLAY_DELAY_MS)
   }
 
+  function artwork() {
+    // Fetched once: describe() runs on every re-assert.
+    art ??= (async () => {
+      const blob = await player.artwork?.().catch(() => null)
+      // A data: URL: the browser loads it by itself, and no token goes into a URL.
+      artSrc = (blob && (await dataUrl(blob).catch(() => null))) || null
+      return artSrc
+    })()
+    return art
+  }
+
   async function describe() {
-    if (!session) return
+    if (!session || !host.Metadata) return
     const info = { title: player.title, artist: player.artist, album: player.album ?? '' }
-    session.metadata = new MediaMetadata(info)
-    const blob = await player.artwork?.().catch(() => null)
-    // A data: URL: the browser loads it by itself, and no token goes into a URL.
-    const art = blob && (await dataUrl(blob).catch(() => null))
-    if (art && on) session.metadata = new MediaMetadata({ ...info, artwork: [{ src: art }] })
+    session.metadata = new host.Metadata(artSrc ? { ...info, artwork: [{ src: artSrc }] } : info)
+    if (artSrc !== undefined) return
+    const src = await artwork()
+    if (src && on && !detached) session.metadata = new host.Metadata({ ...info, artwork: [{ src }] })
   }
 
   function action(name: string, run: () => void): MediaSessionActionHandler {
@@ -218,10 +347,17 @@ export function createCarButtons(player: CarButtonsPlayer, now: () => number = D
 
   /** Metadata, handlers and 'playing', once the loop plays. */
   function assert() {
-    if (!on || !el || el.paused || diag.play !== 'ok') return
+    if (!on || detached || !el || el.paused || diag.play !== 'ok') return
     handlers(true)
     declare('playing')
     void describe()
+  }
+
+  function clearTimers() {
+    clearTimeout(replayTimer)
+    replayTimer = undefined
+    reassertTimers.forEach(clearTimeout)
+    reassertTimers = []
   }
 
   /** play(), synchronously: inside a tap, the call must not wait for anything first. */
@@ -239,12 +375,14 @@ export function createCarButtons(player: CarButtonsPlayer, now: () => number = D
     return Promise.resolve(p).then(
       () => {
         diag.play = 'ok'
-        if (!on) {
+        if (!on || detached) {
           ours = true
           audio.pause()
           return
         }
         assert()
+        // Emby's held playback may still set the session after us.
+        if (!reassertTimers.length) reassertTimers = REASSERT_MS.map((ms) => setTimeout(assert, ms))
       },
       (e: unknown) => {
         diag.play = (e as Error)?.name || 'Error'
@@ -252,34 +390,56 @@ export function createCarButtons(player: CarButtonsPlayer, now: () => number = D
     )
   }
 
-  // Another media element on the page stopping may have taken the session: take it back.
+  // Another media element stopping may have taken the session: take it back. In the
+  // top page too (Emby's own player), when that's where the session is.
   const reclaim = (e: Event) => {
-    if (e.target !== el && e.target instanceof HTMLMediaElement) assert()
+    const t = e.target as Element | null
+    if (t !== el && (t?.localName === 'video' || t?.localName === 'audio')) assert()
   }
-  globalThis.document?.addEventListener('ended', reclaim, true)
-  globalThis.document?.addEventListener('pause', reclaim, true)
+  const watched = [...new Set([globalThis.document, host.document].filter(Boolean))]
+  for (const doc of watched) {
+    doc.addEventListener('ended', reclaim, true)
+    doc.addEventListener('pause', reclaim, true)
+  }
+
+  function metadataNow(): Pick<CarMediaDiag, 'metadata' | 'otherTitle'> {
+    try {
+      const m = session?.metadata
+      if (!m) return { metadata: 'none' }
+      if (m.title === player.title && m.album === (player.album ?? '')) return { metadata: 'ours' }
+      return { metadata: 'other', otherTitle: m.title.slice(0, 40) }
+    } catch {
+      return { metadata: 'none' }
+    }
+  }
 
   return {
     get on() {
       return on
     },
     diag(): Readonly<CarMediaDiag> {
-      return { ...diag, on, elPaused: el?.paused, actions: { ...diag.actions } }
+      return { ...diag, ...metadataNow(), on, elPaused: el?.paused, actions: { ...diag.actions } }
     },
     /** Starts the loop. Without a tap on the page yet, the browser refuses: call again
      * from a tap (synchronously in its handler). Returns once play() settled. */
     start(): Promise<void> {
       on = true
+      if (detached) return Promise.resolve()
       ours = false
       const audio = element()
-      if (!audio.paused || diag.play === 'pending') return Promise.resolve()
+      if (diag.play === 'pending') return Promise.resolve()
+      if (!audio.paused) {
+        // Kept playing from before (another layer): ours from now on.
+        diag.play = 'ok'
+        assert()
+        return Promise.resolve()
+      }
       return play()
     },
     stop() {
       on = false
       ours = true
-      clearTimeout(replayTimer)
-      replayTimer = undefined
+      clearTimers()
       el?.pause()
       handlers(false)
       if (session) session.metadata = null
@@ -289,6 +449,45 @@ export function createCarButtons(player: CarButtonsPlayer, now: () => number = D
      * controls only for a playing session), so this only sets everything again. */
     sync() {
       assert()
+    },
+    /** Leaving (Back, pagehide): pause the loop, take our listeners off it, clear the
+     * session. Our functions die with this page; the element and session may not.
+     * Idempotent. */
+    detach() {
+      if (detached) return
+      detached = true
+      ours = true
+      clearTimers()
+      try {
+        el?.pause()
+        for (const [type, fn] of listeners) el?.removeEventListener(type, fn)
+        const loop = kept()
+        if (loop?.listeners === listeners) loop.listeners = []
+        listeners = []
+        for (const doc of watched) {
+          doc.removeEventListener('ended', reclaim, true)
+          doc.removeEventListener('pause', reclaim, true)
+        }
+        handlers(false)
+        if (session) {
+          session.metadata = null
+          session.playbackState = 'none'
+        }
+      } catch {
+        // the top page went first
+      }
+      diag.state = 'none'
+      el = null
+    },
+    /** Back from the back/forward cache: the next start() (a tap) picks up again. */
+    revive() {
+      if (!detached) return
+      detached = false
+      for (const doc of watched) {
+        doc.addEventListener('ended', reclaim, true)
+        doc.addEventListener('pause', reclaim, true)
+      }
+      if (on) void this.start()
     },
   }
 }
