@@ -563,11 +563,17 @@ count are in memory by design.
        So it loops a hidden 10 s 25 Hz tone at −60 dBFS (generated WAV; all-zero counts
        as silent) and sets the Media Session on it: title, server, artwork as a data:
        URL (Emby/Jellyfin `Images/Primary` of the series or item with the auth header;
-       YouTube's thumbnail through `/api/tube/image`), playbackState from the player.
-       Tested by muxtower in a Tesla: the card's button only ever sends `play`, so
-       `play` toggles; prev/next are greyed for web pages; the loop needs a tap first
-       (tried at load, then on each tap); one element for the page's life. A native
-       pause of the loop counts as a press. Handlers are set once the loop plays.
+       YouTube's thumbnail through `/api/tube/image`), album "BackseatFin". muxtower's
+       recipe (works in a Tesla): playbackState stays `playing` the whole time the switch
+       is on, whatever the video does (Chrome offers controls only for a playing
+       session); every handler is set (play, pause, stop, prev/next greyed), and `play`
+       and `pause` both toggle (the card only ever sends `play`); play() is called
+       synchronously in a tap (tried at load, then on each pointerdown and click), and
+       metadata/handlers only after it resolves; set again when another media element
+       on the page stops; one element for the page's life. A native pause of the loop
+       counts as a press and is re-played 300 ms later, at most 5 times in 30 s. The
+       stats panel's `car media` lines show what happened (play() result or error
+       name, the loop's events, actions received, the declared state, re-plays).
      - `gesturesdisabled`: a tap never toggles play.
      - Touch taps show and hide the controls (3 s autohide). Hidden controls are
        opacity 0 in Media Chrome, so CSS turns their pointer events off. A tap that

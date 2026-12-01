@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { diagnose, type PlayerState } from './diagnose'
+import { carMediaLine, diagnose, type PlayerState } from './diagnose'
 
 const playing = (stats: PlayerState['stats'] = { framesDrawn: 100 }): PlayerState => ({ paused: false, retrying: false, started: true, stats })
 
@@ -37,4 +37,14 @@ it('an empty buffer is the network, not the decoder, even with the picture behin
     key: 'statsSlowData',
     vars: { rate: '1.7', need: '3.5' },
   })
+})
+
+it('words the car media line from the diagnostics, nothing secret in it', () => {
+  const line = carMediaLine(
+    { on: true, session: true, framed: true, play: 'NotAllowedError', tries: 3, elPaused: true, lastPauseAt: 1000, actions: { play: 2 }, lastAction: { name: 'play', at: 4000 }, state: 'unset', carPauses: 0, replays: 0 },
+    10_000,
+  )
+  expect(line).toContain('car media on · mediaSession yes · in iframe')
+  expect(line).toContain('play() NotAllowedError (3 tries) · loop paused · el play – / pause 9s ago · state unset')
+  expect(line).toContain('actions play×2 (last play 6s ago) · car pauses 0 · replays 0')
 })
