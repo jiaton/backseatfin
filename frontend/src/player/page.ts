@@ -530,7 +530,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     const section = group(
       t('carKick'),
       KICK_PRESETS.map((p) => ({
-        label: p === 'loop' ? t('carKickLoop') : p === 'clip' ? t('carKickClip') : t('carKickSeconds', { n: p }),
+        label: p === 'loop' ? t('carKickLoop') : p === 'clip' ? t('carKickClip') : p === 'mic-2s' ? t('carKickMic2s') : p === 'mic-hold' ? t('carKickMicHold') : t('carKickSeconds', { n: p }),
         selected: p === kickPreset,
         pick: () => {
           kickPreset = p
@@ -631,8 +631,8 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   // Needs a tap before it may play: tried now, then on every tap until it runs. start()
   // calls play() synchronously, inside the event. A touch's pointerdown comes before the
   // browser counts the tap as one (that's pointerup/touchend), so click tries too.
-  if (loadCarButtons()) void carButtons.start()
-  const retryCarButtons = () => carButtons.on && void carButtons.start()
+  if (loadCarButtons()) void carButtons.start() // not a tap: never opens the microphone
+  const retryCarButtons = () => carButtons.on && void carButtons.start({ tap: true })
   document.addEventListener('pointerdown', retryCarButtons, { capture: true })
   document.addEventListener('click', retryCarButtons, { capture: true })
   if (statsOn) showStats(true) // its last line reads carButtons

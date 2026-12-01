@@ -617,6 +617,26 @@ count are in memory by design.
        tap; not loaded yet = counted (`× early`) and tried at the next tap. Its own
        element beside the loop, torn down with the kicks. Stats: `real clip played yes
        12s ago` / `no (not loaded | refused <Error> | pending | not tried)`.
+       **Experiment (really the last; if both fail, the feature is parked and the
+       experiments cleaned up): the microphone.** 1.2.5's real clip brought no card
+       either, and muxtower's card shows only in its Live mode, which holds the mic. So
+       the picker's "Mic (2 s)" and "Mic (hold)" also open the microphone
+       (`player/car-mic.ts: holdMic()/releaseMic()`): `getUserMedia({audio: true})`
+       synchronously in the unlocking tap (once per page; "hold" again on switching on;
+       never at page load, which isn't a tap) and on every explicit pick unless the
+       permission reads `denied`. **The stream is only opened and its tracks stopped:
+       never read, attached (`srcObject`), piped to an AudioContext, MediaRecorder or
+       WebRTC, processed or sent; `car-mic.ts` has no network code** (a test checks its
+       source). "2 s" stops every track 2 s after the grant; "hold" on switch-off,
+       `stop()`, Back/`pagehide` (`detach()`), and another pick. Called in the host
+       realm: under Emby's layer `top.navigator.mediaDevices` (where the session is;
+       the tracks live there, so `detach()` stops them before the layer goes), else
+       locally. In Chromium a same-origin iframe without `allow="microphone"` is
+       *allowed* (the policy's default is `self`); one with the mic blocked gets
+       `NotAllowedError`. A failure is recorded by name (`unavailable` = no
+       mediaDevices, i.e. not a secure context) and never retried on taps. Stats line 4:
+       `kick mic hold · mic perm granted · gUM ok · open 3s` / `closed 8s ago`. The
+       switch's note says it may briefly open the microphone, never to record.
      - `gesturesdisabled`: a tap never toggles play.
      - Touch taps show and hide the controls (3 s autohide). Hidden controls are
        opacity 0 in Media Chrome, so CSS turns their pointer events off. A tap that
@@ -881,6 +901,8 @@ English first, then Chinese. A test checks the Chinese table has every key.
 - Hand-written FE types for API shapes; the frontend calling Emby's API directly.
 - Raw hex / Tailwind palette colors outside the token files.
 - Hard-coded UI strings outside the i18n tables.
+- Reading the microphone in any way: `car-mic.ts` opens it and stops its tracks, nothing
+  else (no element, AudioContext, MediaRecorder, WebRTC, processing or network).
 - A long blocking call (yt-dlp) on the event loop: `asyncio.to_thread`. And a sync
   route (run in a thread) must not start event-loop tasks: make it `async`.
 - YouTube cookies anywhere in this repo or its env.

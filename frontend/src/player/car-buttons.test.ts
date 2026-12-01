@@ -931,7 +931,7 @@ test('leaving pauses the clip, takes its listeners off and revokes its URL; a la
 })
 
 test('the picker offers the real clip; it is remembered like the lengths, 0.4 s still the default', () => {
-  expect(KICK_PRESETS).toEqual(['0.4', '1', '2', '3', '5', 'loop', 'clip'])
+  expect(KICK_PRESETS).toEqual(['0.4', '1', '2', '3', '5', 'loop', 'clip', 'mic-2s', 'mic-hold'])
   const store = new Map<string, string>()
   const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) }
   expect(loadKick(storage)).toBe('0.4')
