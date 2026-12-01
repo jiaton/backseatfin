@@ -79,7 +79,7 @@ const en = {
   qualityAdviceUp: 'The network is better: back to {name}',
   cancel: 'Cancel',
   carButtons: 'Car media buttons',
-  carButtonsNote: "Pause and play from the car's media card. Plays a tone you can't hear to show it.",
+  carButtonsNote: "Pause and play from the car's media card. Starts with a short soft tone, then plays one you can't hear to show it.",
 }
 export type StringKey = keyof typeof en
 /** Every key (for tests). */
@@ -156,7 +156,7 @@ const zh: Record<StringKey, string> = {
   qualityAdviceUp: '网络好转：恢复到{name}',
   cancel: '取消',
   carButtons: '车机媒体按键',
-  carButtonsNote: '用车机的媒体卡片暂停和播放。会放一段听不见的声音来显示卡片。',
+  carButtonsNote: '用车机的媒体卡片暂停和播放。开启时会响一声短促轻柔的提示音，之后放一段听不见的声音来显示卡片。',
 }
 
 const es: Record<StringKey, string> = {
@@ -230,7 +230,7 @@ const es: Record<StringKey, string> = {
   qualityAdviceUp: 'La red va mejor: volver a {name}',
   cancel: 'Cancelar',
   carButtons: 'Botones multimedia del coche',
-  carButtonsNote: 'Pausa y reproduce desde la tarjeta multimedia del coche. Reproduce un tono inaudible para mostrarla.',
+  carButtonsNote: 'Pausa y reproduce desde la tarjeta multimedia del coche. Empieza con un tono breve y suave y luego reproduce uno inaudible para mostrarla.',
 }
 
 const ja: Record<StringKey, string> = {
@@ -304,7 +304,7 @@ const ja: Record<StringKey, string> = {
   qualityAdviceUp: '回線が回復しました：{name}に戻す',
   cancel: 'キャンセル',
   carButtons: '車のメディアボタン',
-  carButtonsNote: '車のメディアカードから一時停止・再生できます。表示のため聞こえない音を流します。',
+  carButtonsNote: '車のメディアカードから一時停止・再生できます。始めに短く小さな音が鳴り、その後は表示のため聞こえない音を流します。',
 }
 
 const ko: Record<StringKey, string> = {
@@ -378,7 +378,7 @@ const ko: Record<StringKey, string> = {
   qualityAdviceUp: '네트워크가 좋아졌습니다: {name}(으)로 복귀',
   cancel: '취소',
   carButtons: '차량 미디어 버튼',
-  carButtonsNote: '차량 미디어 카드에서 일시정지·재생합니다. 카드를 표시하려고 들리지 않는 소리를 재생합니다.',
+  carButtonsNote: '차량 미디어 카드에서 일시정지·재생합니다. 처음에 짧고 작은 소리가 나고, 이후 카드를 표시하려고 들리지 않는 소리를 재생합니다.',
 }
 
 const de: Record<StringKey, string> = {
@@ -452,7 +452,7 @@ const de: Record<StringKey, string> = {
   qualityAdviceUp: 'Das Netz ist besser: zurück zu {name}',
   cancel: 'Abbrechen',
   carButtons: 'Medientasten des Autos',
-  carButtonsNote: 'Pause und Wiedergabe über die Medienkarte des Autos. Spielt dafür einen unhörbaren Ton.',
+  carButtonsNote: 'Pause und Wiedergabe über die Medienkarte des Autos. Beginnt mit einem kurzen leisen Ton und spielt dann einen unhörbaren Ton.',
 }
 
 const TABLES: Record<Lang, Record<StringKey, string>> = { en, zh, es, ja, ko, de }

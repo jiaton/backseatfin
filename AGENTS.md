@@ -584,7 +584,15 @@ count are in memory by design.
        play/pause. Cross-origin top (hosted player) or a top-level page: all local. The
        stats panel's `car media` lines show what happened (host top/frame, whose
        metadata the session holds now, play() result or error name, the loop's events,
-       actions received, the declared state, re-plays).
+       actions received, the declared state, re-plays; the host page as `standalone`
+       app or `tab`, its `userActivation.hasBeenActive`, the kick).
+       **Experiment (may go): the audible kick.** muxtower's working card always began
+       with a real audible clip; ours only with the −60 dBFS loop. So a second element
+       (same realm as the loop, one per page, never the loop re-pointed) plays 0.4 s of
+       523 Hz at −20 dBFS peak with 40 ms fades, its play() right after the loop's in
+       the same tap: when the switch is turned on, and with the loop's start after each
+       page load or hand-off until one kick has played (`createCarButtons(…, { kick:
+       true })`, `start({ switched })`). `stop()`/`detach()` pause it.
      - `gesturesdisabled`: a tap never toggles play.
      - Touch taps show and hide the controls (3 s autohide). Hidden controls are
        opacity 0 in Media Chrome, so CSS turns their pointer events off. A tap that

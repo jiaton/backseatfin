@@ -514,7 +514,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     carSwitch.addEventListener('click', () => {
       saveCarButtons(!carButtons.on)
       if (carButtons.on) carButtons.stop()
-      else void carButtons.start()
+      else void carButtons.start({ switched: true }) // a deliberate tap: the audible kick
       renderSheet()
     })
     sheet.replaceChildren(...groups, carSwitch)
@@ -601,7 +601,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     play: () => void video.play(),
     pause: () => video.pause(),
     seekBy: (s) => (video.currentTime += s),
-  })
+  }, { kick: true }) // experiment: a short audible tone first (car-buttons.ts header)
   // Needs a tap before it may play: tried now, then on every tap until it runs. start()
   // calls play() synchronously, inside the event. A touch's pointerdown comes before the
   // browser counts the tap as one (that's pointerup/touchend), so click tries too.

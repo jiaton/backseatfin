@@ -55,3 +55,12 @@ it('says where the session lives and whose metadata it holds', () => {
   expect(carMediaLine({ ...base, host: 'top', metadata: 'other', otherTitle: 'Some Film' }, 0)).toContain('host top · metadata other ("Some Film")')
   expect(carMediaLine({ ...base, framed: false, host: 'frame', metadata: 'none' }, 0)).toContain('top page · host frame · metadata none')
 })
+
+it('shows app or tab, user activation and the kick in one short line', () => {
+  const base = { on: true, session: true, framed: false, host: 'frame' as const, metadata: 'ours' as const, play: 'ok', tries: 1, actions: {}, state: 'playing' as const, carPauses: 0, replays: 0 }
+  const last = (d: Parameters<typeof carMediaLine>[0]) => carMediaLine(d, 10_000).split('\n').at(-1)!.trim()
+  expect(last({ ...base, standalone: false, activated: true, kick: 'ok', kicks: 2, kickAt: 7000 })).toBe('page tab · activated yes · kick ok 3s ago (2×)')
+  expect(last({ ...base, standalone: true, activated: false, kick: 'NotAllowedError', kicks: 1 })).toBe('page standalone · activated no · kick NotAllowedError (1×)')
+  expect(last({ ...base, kick: 'never', kicks: 0 })).toBe('page ? · activated ? · kick never')
+  expect(last({ ...base, kick: 'pending', kicks: 1 })).toBe('page ? · activated ? · kick pending (1×)')
+})
