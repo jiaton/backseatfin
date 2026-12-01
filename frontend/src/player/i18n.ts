@@ -84,6 +84,7 @@ const en = {
   carKickNote: 'Debug, shown while Stats is on: plays this sound now, alongside the silent one, to find what brings up the car’s media card.',
   carKickSeconds: '{n} s',
   carKickLoop: 'Audible loop',
+  carKickClip: 'Real clip',
 }
 export type StringKey = keyof typeof en
 /** Every key (for tests). */
@@ -165,6 +166,7 @@ const zh: Record<StringKey, string> = {
   carKickNote: '调试用，打开统计信息时显示：点选后立即在静音循环之外播放这段声音，用来找出车机媒体卡片需要什么。',
   carKickSeconds: '{n} 秒',
   carKickLoop: '可听循环',
+  carKickClip: '真实音频片段',
 }
 
 const es: Record<StringKey, string> = {
@@ -243,6 +245,7 @@ const es: Record<StringKey, string> = {
   carKickNote: 'Depuración, visible con Estadísticas activadas: reproduce este sonido ya, junto al silencioso, para ver qué hace aparecer la tarjeta multimedia del coche.',
   carKickSeconds: '{n} s',
   carKickLoop: 'Bucle audible',
+  carKickClip: 'Clip real',
 }
 
 const ja: Record<StringKey, string> = {
@@ -321,6 +324,7 @@ const ja: Record<StringKey, string> = {
   carKickNote: 'デバッグ用、統計表示中のみ：選ぶとすぐ無音の音と並べて再生し、車のメディアカードが出る条件を探します。',
   carKickSeconds: '{n} 秒',
   carKickLoop: '可聴ループ',
+  carKickClip: '実音声クリップ',
 }
 
 const ko: Record<StringKey, string> = {
@@ -399,6 +403,7 @@ const ko: Record<StringKey, string> = {
   carKickNote: '디버그용, 통계를 켰을 때만 표시: 고르면 바로 무음 소리와 함께 재생해 차량 미디어 카드가 뜨는 조건을 찾습니다.',
   carKickSeconds: '{n}초',
   carKickLoop: '들리는 반복음',
+  carKickClip: '실제 오디오 클립',
 }
 
 const de: Record<StringKey, string> = {
@@ -477,6 +482,7 @@ const de: Record<StringKey, string> = {
   carKickNote: 'Debug, nur bei eingeschalteter Statistik: spielt diesen Ton sofort neben dem unhörbaren, um herauszufinden, was die Medienkarte des Autos anzeigt.',
   carKickSeconds: '{n} s',
   carKickLoop: 'Hörbare Schleife',
+  carKickClip: 'Echter Clip',
 }
 
 const TABLES: Record<Lang, Record<StringKey, string>> = { en, zh, es, ja, ko, de }

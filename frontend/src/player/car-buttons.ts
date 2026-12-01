@@ -1,3 +1,5 @@
+import defaultClipUrl from './assets/car-clip.mp3'
+
 /** Optional (off by default, a switch in the settings sheet): the car's media card and its
  * play/pause button. The player has no media element (canvas + Web Audio), and a car
  * browser shows its media card only for an <audio> that is audibly playing. So this
@@ -54,6 +56,18 @@
  * the triggers above use the chosen one. Leaving "loop", switching off or leaving the
  * page silences it.
  *
+ * EXPERIMENT, the real clip (preset `clip`): even 5 s of WAV and the audible loop brought
+ * no card (1.2.4). muxtower's card only ever came in a page where a real encoded mp3 (a
+ * few seconds of speech) had played at least once, not necessarily still playing. So
+ * this preset plays `assets/car-clip.mp3` (a 3 s chime made with ffmpeg + libmp3lame, see
+ * assets/README.md), once per page: on the tap that unlocks the loop and on switching on,
+ * beside the −60 dBFS loop, on its own element in the loop's realm. An explicit pick in
+ * the settings sheet always plays it again. Its bytes are fetched ahead (start(), or at
+ * creation with the preset chosen) and wrapped in the host realm's Blob and URL, so the
+ * element has its src before the tap: play() stays synchronous in the gesture. Not loaded
+ * yet at a tap = counted (`clipEarly`) and tried again on the next tap. After it, the
+ * loop, metadata and handlers behave as before.
+ *
  * What happened is kept in `diag` for the stats panel: we can't see the car's side. */
 
 const KEY = 'backseatfin:car-buttons'
@@ -79,10 +93,12 @@ const AUDIBLE_HZ = 262
 const AUDIBLE_DBFS = -36
 /** The kick's length presets, in seconds, or the audible loop. Debug: picked in the
  * settings sheet while Stats is on, to find what the car's media card needs. */
-export const KICK_PRESETS = ['0.4', '1', '2', '3', '5', 'loop'] as const
+export const KICK_PRESETS = ['0.4', '1', '2', '3', '5', 'loop', 'clip'] as const
 export type KickPreset = (typeof KICK_PRESETS)[number]
 export const DEFAULT_KICK: KickPreset = '0.4'
 const KICK_KEY = 'backseatfin:car-kick'
+/** The real clip's type: an encoded mp3, never a generated WAV. */
+export const CLIP_TYPE = 'audio/mpeg'
 /** The top window's property holding the loop across hand-offs. */
 export const TOP_LOOP_KEY = '__bsfCarLoop'
 
@@ -314,6 +330,15 @@ export interface CarMediaDiag {
   kicks?: number
   /** When the last kick's play() resolved (ms, Date.now()). */
   kickAt?: number
+  /** The real clip (experiment): its bytes not asked for yet, loading, ready, or failed. */
+  clipLoad?: 'none' | 'loading' | 'ready' | 'failed'
+  /** Its last play(): not tried, waiting, played, or the rejection's error name. */
+  clipPlay?: 'none' | 'pending' | 'ok' | string
+  /** When its play() resolved (ms, Date.now()). */
+  clipAt?: number
+  /** Times it was due (a tap, or the load's try) before it was loaded; the next tap
+   * tries again. */
+  clipEarly?: number
 }
 
 export type PauseIgnored = 'ours' | 'off' | 'detached'
@@ -333,6 +358,15 @@ export interface CarButtonsOptions {
   kick?: boolean
   /** The kick's length, or the audible loop (debug; `loadKick()`). Default 0.4 s. */
   kickPreset?: KickPreset
+  /** The real clip's URL (the bundled mp3) and how its bytes are fetched; for tests. */
+  clipUrl?: string
+  fetchClip?: (url: string) => Promise<ArrayBuffer>
+}
+
+const fetchBytes = async (url: string) => {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return r.arrayBuffer()
 }
 
 export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptions = {}) {
@@ -355,6 +389,9 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
   let kickListeners: [HTMLAudioElement, string, EventListener][] = []
   let kicked = false // a kick played on this page (load or hand-off)
   let resumeAfterKick = false // a kick paused the loop: play it again once the kick ends
+  let clipLoading: Promise<void> | undefined
+  let clipDone = false // the real clip played on this page
+  let clipWanted = false // a trigger came before its bytes: play it at the next tap
   const topStore = host.win as unknown as Record<string, TopLoop | undefined> | null
   const kept = () => (topStore ? topStore[TOP_LOOP_KEY] : localLoop)
   const keep = (loop: TopLoop) => (topStore ? (topStore[TOP_LOOP_KEY] = loop) : (localLoop = loop))
@@ -384,9 +421,11 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     loopPauses: 0,
     ignoredPauses: {},
     pausedByKick: 0,
+    ...(opts.kick ? { clipLoad: 'none' as const, clipPlay: 'none', clipEarly: 0 } : {}),
   }
 
   const toggle = () => (player.paused() ? player.play() : player.pause())
+  if (preset === 'clip') loadClip() // ready before the first tap
 
   function listen(type: string, fn: EventListener) {
     el!.addEventListener(type, fn)
@@ -440,16 +479,23 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
 
   /** A kick of this length's element (or the audible loop's): in the loop's realm, one
    * per length per page, made at its first kick. */
-  function clipElement(p: KickPreset) {
+  function clipElement(p: Exclude<KickPreset, 'clip'>) {
     const made = clips.get(p)
     if (made) return made
-    const audio = host.document.createElement('audio')
     const loops = p === 'loop'
+    const bytes = loops ? audibleBytes() : kickBytes(Number(p))
+    return clipOf(p, bytes, 'audio/wav', loops)
+  }
+
+  /** An element for these bytes in the loop's realm (its Blob and URL: a blob: URL dies
+   * with the document that made it), told to us when it ends or pauses. */
+  function clipOf(p: KickPreset, bytes: ArrayBuffer, type: string, loops = false) {
+    const audio = host.document.createElement('audio')
     audio.loop = loops
     audio.volume = 1
     audio.muted = false
-    const bytes = loops ? audibleBytes() : kickBytes(Number(p))
-    audio.src = host.url.createObjectURL(new host.Blob([bytes], { type: 'audio/wav' }))
+    audio.preload = 'auto'
+    audio.src = host.url.createObjectURL(new host.Blob([bytes], { type }))
     // Over: the loop is the session's only sound again; say so, and play it again if the
     // kick took the sound from it.
     const over: EventListener = () => {
@@ -475,8 +521,9 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
 
   /** The audible kick's play(), synchronously (called in the same tap as the loop's). It
    * plays alongside the loop, never instead of it. Another preset's sound stops first. */
-  function kick() {
+  function kick(explicit = false) {
     for (const [p, other] of clips) if (p !== preset) other.pause()
+    if (preset === 'clip') return playClip(explicit)
     const audio = clipElement(preset)
     diag.kicks!++
     diag.kick = 'pending'
@@ -498,6 +545,71 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
         diag.kick = (e as Error)?.name || 'Error'
       },
     )
+  }
+
+  /** Fetches the real clip's bytes once and gives them an element in the loop's realm. */
+  function loadClip() {
+    if (!opts.kick || clipLoading || clips.has('clip')) return
+    diag.clipLoad = 'loading'
+    const load = (opts.fetchClip ?? fetchBytes)(opts.clipUrl ?? defaultClipUrl)
+    clipLoading = load.then(
+      (bytes) => {
+        clipLoading = undefined
+        if (detached) {
+          diag.clipLoad = 'none' // left meanwhile; a revive asks again
+          return
+        }
+        clipOf('clip', bytes, CLIP_TYPE)
+        diag.clipLoad = 'ready'
+      },
+      () => {
+        clipLoading = undefined
+        diag.clipLoad = 'failed'
+      },
+    )
+  }
+
+  /** The real clip's play(), synchronously in the tap. Not loaded yet: counted, and the
+   * next tap tries again (`clipWanted`). */
+  function playClip(explicit: boolean) {
+    const audio = clips.get('clip')
+    if (!audio) {
+      clipWanted = true
+      diag.clipEarly!++
+      loadClip() // a failed load gets another go
+      return
+    }
+    clipWanted = false
+    if (!explicit && !audio.paused) return // playing already (pointerdown, then click)
+    diag.clipPlay = 'pending'
+    let p: Promise<void> | undefined
+    try {
+      if (!audio.paused) audio.pause() // an explicit pick while it plays: from the start
+      audio.currentTime = 0
+      p = audio.play()
+    } catch (e) {
+      diag.clipPlay = (e as Error)?.name || 'Error'
+      return
+    }
+    void Promise.resolve(p).then(
+      () => {
+        diag.clipPlay = 'ok'
+        diag.clipAt = now()
+        clipDone = true
+        if (!on || detached) audio.pause()
+      },
+      (e: unknown) => {
+        diag.clipPlay = (e as Error)?.name || 'Error'
+      },
+    )
+  }
+
+  /** Whether start() kicks: the real clip until it has played once on this page (or a
+   * tap found it unloaded); the WAV kicks on switching on and until one played. */
+  function kickDue(switched: boolean) {
+    if (!opts.kick) return false
+    if (preset === 'clip') return (!clipDone || clipWanted) && diag.clipPlay !== 'pending'
+    return switched || !kicked
   }
 
   function silenceClips() {
@@ -667,12 +779,14 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       if (detached) return Promise.resolve()
       ours = false
       const audio = element()
-      const kickNow = opts.kick && (switched || !kicked)
+      loadClip()
+      const kickNow = kickDue(switched)
       if (diag.play === 'pending') return Promise.resolve()
       if (!audio.paused) {
-        // Kept playing from before (another layer): ours from now on.
+        // Kept playing from before (another layer): ours from now on. The real clip is
+        // due at every tap until it played; the WAV kicks only on switching on.
         diag.play = 'ok'
-        if (kickNow && switched) kick()
+        if (kickNow && (switched || preset === 'clip')) kick()
         assert()
         return Promise.resolve()
       }
@@ -700,11 +814,12 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       preset = p
       diag.kickLen = p
       if (p !== 'loop') clips.get('loop')?.pause() // leaving the audible loop: silent again
+      if (p === 'clip') loadClip()
       if (!opts.kick || !on || detached) return
       ours = false
       const audio = element()
       if (audio.paused && diag.play !== 'pending') void play()
-      kick()
+      kick(true) // a pick always plays it, even after it played on this page
     },
     /** The video started or paused: the card keeps saying 'playing' (Chrome shows
      * controls only for a playing session), so this only sets everything again. */
@@ -727,6 +842,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
         for (const audio of clips.values()) host.url.revokeObjectURL?.(audio.src)
         kickListeners = []
         clips = new Map()
+        if (diag.clipLoad === 'ready') diag.clipLoad = 'none' // its URL is gone
         const loop = kept()
         if (loop?.listeners === listeners) loop.listeners = []
         listeners = []
@@ -753,6 +869,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
         doc.addEventListener('ended', reclaim, true)
         doc.addEventListener('pause', reclaim, true)
       }
+      if (preset === 'clip' && !clipDone) loadClip()
       if (on) void this.start()
     },
   }

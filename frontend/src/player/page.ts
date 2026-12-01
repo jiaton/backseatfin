@@ -530,7 +530,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     const section = group(
       t('carKick'),
       KICK_PRESETS.map((p) => ({
-        label: p === 'loop' ? t('carKickLoop') : t('carKickSeconds', { n: p }),
+        label: p === 'loop' ? t('carKickLoop') : p === 'clip' ? t('carKickClip') : t('carKickSeconds', { n: p }),
         selected: p === kickPreset,
         pick: () => {
           kickPreset = p
