@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { createCarButtons, loadCarButtons, saveCarButtons, toneWav } from './car-buttons'
+import { createCarButtons, kickWav, loadCarButtons, saveCarButtons, toneWav } from './car-buttons'
 
 const handlers = new Map<string, MediaSessionActionHandler | null>()
 const session = {
@@ -352,4 +352,140 @@ test('set again after Emby overwrites the session: 0.5/2/5 s after start, on pla
   } finally {
     vi.useRealTimers()
   }
+})
+
+// --- Experiment: the audible kick ------------------------------------------------------
+
+type Played = { mock: { contexts: HTMLMediaElement[] } }
+const played = () => (HTMLMediaElement.prototype.play as unknown as Played).mock.contexts
+const kicksPlayed = () => played().filter((el) => !el.loop)
+
+test('the kick is 0.4 s of an audible tone at −20 dBFS, fading in and out', async () => {
+  const wav = new DataView(await kickWav().arrayBuffer())
+  expect(wav.getUint32(24, true)).toBe(16000)
+  expect(wav.byteLength).toBe(44 + 6400 * 2)
+  const samples = Array.from({ length: 6400 }, (_, i) => wav.getInt16(44 + i * 2, true))
+  expect(Math.max(...samples.map(Math.abs))).toBeGreaterThan(3200) // −20 dBFS = 3277
+  expect(Math.max(...samples.map(Math.abs))).toBeLessThanOrEqual(3277)
+  expect(Math.abs(samples[0])).toBe(0) // no click at either end
+  expect(Math.abs(samples[6399])).toBeLessThan(5)
+  expect(Math.max(...samples.slice(0, 20).map(Math.abs))).toBeLessThan(100)
+})
+
+test('switching on: the kick plays synchronously in the tap, right after the loop', async () => {
+  fakeAudio()
+  const buttons = createCarButtons(fakePlayer(), { kick: true })
+  const started = buttons.start({ switched: true })
+  expect(played().map((el) => el.loop)).toEqual([true, false]) // both, no await between
+  expect(kicksPlayed()[0].ownerDocument).toBe(document)
+  expect(buttons.diag()).toMatchObject({ kick: 'pending', kicks: 1 })
+  await started
+  await Promise.resolve()
+  expect(buttons.diag()).toMatchObject({ kick: 'ok', kicks: 1, play: 'ok' })
+  expect(buttons.diag().kickAt).toBeTypeOf('number')
+  buttons.stop()
+})
+
+test('the tap that unlocks the loop kicks once; later taps and restarts do not, switching on does', async () => {
+  const audio = fakeAudio()
+  audio.reject = 'NotAllowedError'
+  const buttons = createCarButtons(fakePlayer(), { kick: true })
+  await buttons.start() // page load, no tap yet: both refused
+  await Promise.resolve()
+  expect(buttons.diag()).toMatchObject({ play: 'NotAllowedError', kick: 'NotAllowedError', kicks: 1 })
+  audio.reject = null
+  const tap = buttons.start() // the first tap
+  expect(played().map((el) => el.loop)).toEqual([true, false, true, false])
+  await tap
+  await Promise.resolve()
+  expect(buttons.diag()).toMatchObject({ play: 'ok', kick: 'ok', kicks: 2 })
+  await buttons.start() // more taps while it plays
+  await buttons.start()
+  buttons.stop()
+  await buttons.start() // on again without the switch (e.g. back from the bfcache)
+  expect(kicksPlayed()).toHaveLength(2)
+  buttons.stop()
+  await buttons.start({ switched: true }) // the switch: a deliberate tap
+  expect(kicksPlayed()).toHaveLength(3)
+  expect(new Set(kicksPlayed()).size).toBe(1) // one kick element per page
+  buttons.stop()
+})
+
+test('without the experiment there is no kick', async () => {
+  fakeAudio()
+  const buttons = createCarButtons(fakePlayer())
+  await buttons.start({ switched: true })
+  expect(kicksPlayed()).toHaveLength(0)
+  expect(buttons.diag()).toMatchObject({ kick: 'never', kicks: 0 })
+  buttons.stop()
+})
+
+test('a kick that throws synchronously is recorded too', async () => {
+  fakeAudio()
+  const buttons = createCarButtons(fakePlayer(), { kick: true })
+  const play = HTMLMediaElement.prototype.play as unknown as { getMockImplementation(): (this: HTMLMediaElement) => Promise<void>; mockImplementation(f: (this: HTMLMediaElement) => Promise<void>): void }
+  const real = play.getMockImplementation()
+  play.mockImplementation(function (this: HTMLMediaElement) {
+    if (!this.loop) throw new DOMException('no', 'NotSupportedError')
+    return real.call(this)
+  })
+  await buttons.start({ switched: true })
+  expect(buttons.diag()).toMatchObject({ play: 'ok', kick: 'NotSupportedError', kicks: 1 })
+  buttons.stop()
+})
+
+test("framed and same-origin: the kick plays in the top page's realm; cross-origin: here", async () => {
+  fakeAudio()
+  const { frame, top, loop } = fakeTop()
+  const revoke = vi.fn()
+  Object.assign(top.URL, { revokeObjectURL: revoke })
+  const buttons = createCarButtons(fakePlayer(), { self: frame, kick: true })
+  await buttons.start({ switched: true })
+  const kickEl = kicksPlayed()[0]
+  expect(kickEl.ownerDocument).toBe(top.document)
+  expect(top.URL.createObjectURL).toHaveBeenCalledTimes(2) // the loop's and the kick's
+  expect(kickEl).not.toBe(loop()) // the loop element is never re-pointed
+  expect(loop()!.loop).toBe(true)
+  buttons.detach()
+  expect(revoke).toHaveBeenCalledWith(kickEl.src)
+
+  const hostile = {
+    get document(): Document {
+      throw new DOMException('Blocked a frame', 'SecurityError')
+    },
+  }
+  const hosted = createCarButtons(fakePlayer(), { self: asWindow({ top: hostile, self: null }), kick: true })
+  await hosted.start({ switched: true })
+  expect(kicksPlayed()[1].ownerDocument).toBe(document)
+  hosted.detach()
+})
+
+test('leaving pauses the kick and takes its listener off; a kick resolving late is paused', async () => {
+  fakeAudio()
+  const { frame } = fakeTop()
+  const buttons = createCarButtons(fakePlayer(), { self: frame, kick: true })
+  void buttons.start({ switched: true })
+  const kickEl = kicksPlayed()[0]
+  const paused = vi.spyOn(kickEl, 'pause')
+  const removed = vi.spyOn(kickEl, 'removeEventListener')
+  buttons.detach() // before play() resolved
+  expect(paused).toHaveBeenCalled()
+  expect(removed.mock.calls.map(([type]) => type)).toEqual(['ended'])
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(paused.mock.calls.length).toBeGreaterThanOrEqual(2) // and again once it resolved
+})
+
+test('the host page as an app or a tab, and its user activation, read live', () => {
+  const { frame, top } = fakeTop()
+  const activation = { hasBeenActive: false }
+  let standalone = true
+  Object.assign(top, { matchMedia: (q: string) => ({ matches: q === '(display-mode: standalone)' && standalone }) })
+  Object.assign(top.navigator, { userActivation: activation })
+  const buttons = createCarButtons(fakePlayer(), { self: frame, kick: true })
+  expect(buttons.diag()).toMatchObject({ standalone: true, activated: false, kick: 'never' })
+  standalone = false
+  activation.hasBeenActive = true
+  expect(buttons.diag()).toMatchObject({ standalone: false, activated: true })
+  buttons.detach()
 })

@@ -32,6 +32,15 @@
  * and on every video play/pause.
  * Cross-origin top (the hosted player) or a top-level page: all of it stays here.
  *
+ * EXPERIMENT, the audible kick (`kick: true`): muxtower's card sessions all began with a
+ * real, audible clip on a media element, ours only ever with the −60 dBFS loop. So a
+ * short soft chime (0.4 s, 523 Hz, −20 dBFS peak, 40 ms fades) plays on a second
+ * element in the same realm as the loop: when the switch is turned on, and with the
+ * loop's first play() after each page load or hand-off until one kick has played. Its
+ * play() goes right after the loop's, both synchronously in the tap. A second element
+ * (one per page, never re-pointed) rather than swapping the loop's src: the loop stays
+ * the one element the session has always seen (#11: a new loop element lost presses).
+ *
  * What happened is kept in `diag` for the stats panel: we can't see the car's side. */
 
 const KEY = 'backseatfin:car-buttons'
@@ -44,6 +53,14 @@ const REPLAY_DELAY_MS = 300
 const REPLAY_MAX = 5
 const REPLAY_WINDOW_MS = 30_000
 const REASSERT_MS = [500, 2000, 5000]
+// The kick: audible on purpose, short and soft.
+const KICK_RATE = 16000
+const KICK_S = 0.4
+const KICK_HZ = 523.25 // C5
+const KICK_FADE_S = 0.04
+/** −20 dBFS peak (≈ −23 dBFS RMS): clearly heard, well under the film's own level. */
+const KICK_DBFS = -20
+const KICK_AMPLITUDE = Math.round(32767 * 10 ** (KICK_DBFS / 20))
 /** The top window's property holding the loop across hand-offs. */
 export const TOP_LOOP_KEY = '__bsfCarLoop'
 
@@ -64,9 +81,8 @@ export function saveCarButtons(on: boolean, storage: Pick<Storage, 'setItem' | '
   }
 }
 
-/** The loop's bytes: a 16-bit mono WAV. */
-function toneBytes(): ArrayBuffer {
-  const samples = RATE * SECONDS
+/** A 16-bit mono WAV of `sample(i)`. */
+function wavBytes(rate: number, samples: number, sample: (i: number) => number): ArrayBuffer {
   const buf = new ArrayBuffer(44 + samples * 2)
   const v = new DataView(buf)
   const text = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)))
@@ -77,14 +93,35 @@ function toneBytes(): ArrayBuffer {
   v.setUint32(16, 16, true)
   v.setUint16(20, 1, true) // PCM
   v.setUint16(22, 1, true) // mono
-  v.setUint32(24, RATE, true)
-  v.setUint32(28, RATE * 2, true)
+  v.setUint32(24, rate, true)
+  v.setUint32(28, rate * 2, true)
   v.setUint16(32, 2, true)
   v.setUint16(34, 16, true)
   text(36, 'data')
   v.setUint32(40, samples * 2, true)
-  for (let i = 0; i < samples; i++) v.setInt16(44 + i * 2, Math.round(AMPLITUDE * Math.sin((2 * Math.PI * HZ * i) / RATE)), true)
+  for (let i = 0; i < samples; i++) v.setInt16(44 + i * 2, Math.round(sample(i)), true)
   return buf
+}
+
+/** The loop's bytes. */
+function toneBytes(): ArrayBuffer {
+  return wavBytes(RATE, RATE * SECONDS, (i) => AMPLITUDE * Math.sin((2 * Math.PI * HZ * i) / RATE))
+}
+
+/** The kick's bytes: a sine with raised-cosine fades in and out (no click). */
+function kickBytes(): ArrayBuffer {
+  const n = Math.round(KICK_RATE * KICK_S)
+  const fade = Math.round(KICK_RATE * KICK_FADE_S)
+  return wavBytes(KICK_RATE, n, (i) => {
+    const edge = Math.min(i, n - 1 - i)
+    const gain = edge >= fade ? 1 : 0.5 - 0.5 * Math.cos((Math.PI * edge) / fade)
+    return KICK_AMPLITUDE * gain * Math.sin((2 * Math.PI * KICK_HZ * i) / KICK_RATE)
+  })
+}
+
+/** The kick as a WAV blob. */
+export function kickWav(): Blob {
+  return new Blob([kickBytes()], { type: 'audio/wav' })
 }
 
 /** The loop as a WAV blob. */
@@ -109,8 +146,11 @@ export interface CarMediaHost {
   document: Document
   session: MediaSession | undefined
   Metadata: typeof MediaMetadata | undefined
-  url: Pick<typeof URL, 'createObjectURL'>
+  url: Pick<typeof URL, 'createObjectURL'> & Partial<Pick<typeof URL, 'revokeObjectURL'>>
   Blob: typeof Blob
+  /** The host page's navigator and matchMedia, read live for the stats. */
+  navigator: Navigator | undefined
+  matchMedia: ((query: string) => MediaQueryList) | undefined
 }
 
 type HostWindow = Window & typeof globalThis
@@ -125,6 +165,8 @@ export function carMediaHost(self: Pick<Window, 'top' | 'self'> = globalThis as 
     Metadata: globalThis.MediaMetadata,
     url: URL,
     Blob,
+    navigator: globalThis.navigator,
+    matchMedia: typeof globalThis.matchMedia === 'function' ? (q) => globalThis.matchMedia(q) : undefined,
   })
   try {
     const top = self.top as HostWindow | null
@@ -140,6 +182,8 @@ export function carMediaHost(self: Pick<Window, 'top' | 'self'> = globalThis as 
       Metadata: top.MediaMetadata,
       url: top.URL,
       Blob: top.Blob ?? Blob,
+      navigator: nav,
+      matchMedia: typeof top.matchMedia === 'function' ? (q) => top.matchMedia(q) : undefined,
     }
   } catch {
     return local()
@@ -188,6 +232,17 @@ export interface CarMediaDiag {
   /** Unasked pauses of the loop, and the re-plays they got. */
   carPauses: number
   replays: number
+  /** The host page runs as an installed app (display-mode: standalone), or in a tab;
+   * undefined when it can't tell. Read live. */
+  standalone?: boolean
+  /** navigator.userActivation.hasBeenActive of the host page, read live (undefined: no
+   * such API). */
+  activated?: boolean
+  /** The audible kick (experiment): never tried, waiting, played, or the error name. */
+  kick?: 'never' | 'pending' | 'ok' | string
+  kicks?: number
+  /** When the last kick's play() resolved (ms, Date.now()). */
+  kickAt?: number
 }
 
 /** Kept on the top window: the element, and the listeners the last page added to it (so
@@ -201,6 +256,8 @@ export interface CarButtonsOptions {
   now?: () => number
   /** The page's window, for tests (its `top` decides the host). */
   self?: Pick<Window, 'top' | 'self'>
+  /** Experiment: play the audible kick (see the header). Off unless asked. */
+  kick?: boolean
 }
 
 export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptions = {}) {
@@ -217,6 +274,9 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
   let art: Promise<string | null> | undefined
   let artSrc: string | null | undefined // art, once it's there
   let localLoop: TopLoop | undefined
+  let kickEl: HTMLAudioElement | null = null
+  let kickListeners: [string, EventListener][] = []
+  let kicked = false // a kick played on this page (load or hand-off)
   const topStore = host.win as unknown as Record<string, TopLoop | undefined> | null
   const kept = () => (topStore ? topStore[TOP_LOOP_KEY] : localLoop)
   const keep = (loop: TopLoop) => (topStore ? (topStore[TOP_LOOP_KEY] = loop) : (localLoop = loop))
@@ -239,6 +299,8 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     state: 'unset',
     carPauses: 0,
     replays: 0,
+    kick: 'never',
+    kicks: 0,
   }
 
   const toggle = () => (player.paused() ? player.play() : player.pause())
@@ -277,6 +339,46 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     })
     keep({ el, listeners })
     return el
+  }
+
+  /** The kick's element: in the loop's realm, one per page, made in the first kick. */
+  function kickElement() {
+    if (kickEl) return kickEl
+    kickEl = host.document.createElement('audio')
+    kickEl.loop = false
+    kickEl.volume = 1
+    kickEl.muted = false
+    kickEl.src = host.url.createObjectURL(new host.Blob([kickBytes()], { type: 'audio/wav' }))
+    // Ended: the loop is the session's only sound again; say so.
+    const ended: EventListener = () => assert()
+    kickEl.addEventListener('ended', ended)
+    kickListeners = [['ended', ended]]
+    return kickEl
+  }
+
+  /** The audible kick's play(), synchronously (called in the same tap as the loop's). */
+  function kick() {
+    const audio = kickElement()
+    diag.kicks++
+    diag.kick = 'pending'
+    let p: Promise<void> | undefined
+    try {
+      p = audio.play()
+    } catch (e) {
+      diag.kick = (e as Error)?.name || 'Error'
+      return
+    }
+    void Promise.resolve(p).then(
+      () => {
+        diag.kick = 'ok'
+        diag.kickAt = now()
+        kicked = true
+        if (!on || detached) audio.pause()
+      },
+      (e: unknown) => {
+        diag.kick = (e as Error)?.name || 'Error'
+      },
+    )
   }
 
   function replayLater() {
@@ -413,34 +515,55 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     }
   }
 
+  function pageNow(): Pick<CarMediaDiag, 'standalone' | 'activated'> {
+    const read = <T>(f: () => T): T | undefined => {
+      try {
+        return f()
+      } catch {
+        return undefined
+      }
+    }
+    return {
+      standalone: read(() => host.matchMedia?.('(display-mode: standalone)').matches),
+      activated: read(() => host.navigator?.userActivation?.hasBeenActive),
+    }
+  }
+
   return {
     get on() {
       return on
     },
     diag(): Readonly<CarMediaDiag> {
-      return { ...diag, ...metadataNow(), on, elPaused: el?.paused, actions: { ...diag.actions } }
+      return { ...diag, ...metadataNow(), ...pageNow(), on, elPaused: el?.paused, actions: { ...diag.actions } }
     },
     /** Starts the loop. Without a tap on the page yet, the browser refuses: call again
-     * from a tap (synchronously in its handler). Returns once play() settled. */
-    start(): Promise<void> {
+     * from a tap (synchronously in its handler). Returns once play() settled.
+     * `switched`: the viewer just turned the switch on (a kick, with `kick` set). */
+    start({ switched = false }: { switched?: boolean } = {}): Promise<void> {
       on = true
       if (detached) return Promise.resolve()
       ours = false
       const audio = element()
+      const kickNow = opts.kick && (switched || !kicked)
       if (diag.play === 'pending') return Promise.resolve()
       if (!audio.paused) {
         // Kept playing from before (another layer): ours from now on.
         diag.play = 'ok'
+        if (kickNow && switched) kick()
         assert()
         return Promise.resolve()
       }
-      return play()
+      // Both play()s in this tap, the loop's first: nothing awaited before either.
+      const started = play()
+      if (kickNow) kick()
+      return started
     },
     stop() {
       on = false
       ours = true
       clearTimers()
       el?.pause()
+      kickEl?.pause()
       handlers(false)
       if (session) session.metadata = null
       declare('none')
@@ -461,6 +584,13 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       try {
         el?.pause()
         for (const [type, fn] of listeners) el?.removeEventListener(type, fn)
+        if (kickEl) {
+          kickEl.pause()
+          for (const [type, fn] of kickListeners) kickEl.removeEventListener(type, fn)
+          host.url.revokeObjectURL?.(kickEl.src)
+        }
+        kickListeners = []
+        kickEl = null
         const loop = kept()
         if (loop?.listeners === listeners) loop.listeners = []
         listeners = []

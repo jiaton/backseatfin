@@ -45,6 +45,15 @@ export function diagnose({ paused, retrying, started, stats: s }: PlayerState): 
 
 const ago = (at: number | undefined, now: number) => (at == null ? '–' : `${Math.max(0, Math.round((now - at) / 1000))}s ago`)
 
+const yesNo = (v: boolean | undefined, yes: string, no: string) => (v == null ? '?' : v ? yes : no)
+
+/** The audible kick: never, pending, "ok 3s ago", or the error name; and how many. */
+function kickText(d: Readonly<CarMediaDiag>, now: number) {
+  if (!d.kick || d.kick === 'never') return 'never'
+  const what = d.kick === 'ok' ? `ok ${ago(d.kickAt, now)}` : d.kick
+  return `${what} (${d.kicks ?? 0}×)`
+}
+
 /** The stats panel's "car media" line: why the car does or doesn't show its media card,
  * readable from one photo. Technical English like the panel's other lines. */
 export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
@@ -53,5 +62,6 @@ export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
     `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'} · host ${d.host} · metadata ${d.metadata}${d.otherTitle ? ` ("${d.otherTitle}")` : ''}`,
     `          play() ${d.play}${d.tries ? ` (${d.tries} tries)` : ''} · loop ${d.elPaused === false ? 'playing' : 'paused'} · el play ${ago(d.lastPlayAt, now)} / pause ${ago(d.lastPauseAt, now)} · state ${d.state}`,
     `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}`,
+    `          page ${yesNo(d.standalone, 'standalone', 'tab')} · activated ${yesNo(d.activated, 'yes', 'no')} · kick ${kickText(d, now)}`,
   ].join('\n')
 }
