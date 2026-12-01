@@ -605,6 +605,18 @@ count are in memory by design.
        re-pointed). A pick plays it in that tap (`establish()`) and is remembered
        (`backseatfin:car-kick`); the kick triggers above use it. If even 5 s and the
        audible loop bring no card, a page-made media element is likely a dead end there.
+       **Experiment (last one; if it fails too, the feature is parked): "Real clip".**
+       1.2.4's lengths and loop brought no card. muxtower's card only came in a page where
+       a real encoded mp3 had played once. So the picker's "Real clip" plays
+       `player/assets/car-clip.mp3` (a 3 s chime we made with ffmpeg + libmp3lame, ~−21
+       dBFS peak, 18.5 KB; command in `assets/README.md`; a Vite asset, so it works
+       under `/car/` and in the Jellyfin build): once per page, on the unlocking tap and on
+       switching on, and again on every explicit pick. Its bytes are fetched ahead
+       (`start()`, or at creation with the preset chosen) and wrapped in the loop's
+       realm's `Blob`/`URL` (the top page under Emby), so play() stays synchronous in the
+       tap; not loaded yet = counted (`× early`) and tried at the next tap. Its own
+       element beside the loop, torn down with the kicks. Stats: `real clip played yes
+       12s ago` / `no (not loaded | refused <Error> | pending | not tried)`.
      - `gesturesdisabled`: a tap never toggles play.
      - Touch taps show and hide the controls (3 s autohide). Hidden controls are
        opacity 0 in Media Chrome, so CSS turns their pointer events off. A tap that

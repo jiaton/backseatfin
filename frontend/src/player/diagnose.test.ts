@@ -78,3 +78,16 @@ it('counts the loop\'s play and pause events, why pauses were let pass, and the 
   expect(loop[2]).toBe('actions none · car pauses 0 · replays 0 · ignored off×1 detached×3 · paused-by-kick 2')
   expect(loop[3]).toBe('page ? · activated ? · kick loop NotAllowedError (1×)')
 })
+
+it('says whether the real clip played, compactly, on the fourth line', () => {
+  const base = { on: true, session: true, framed: false, host: 'frame', metadata: 'ours', play: 'ok', tries: 1, actions: {}, state: 'playing', carPauses: 0, replays: 0 } as const
+  const last = (d: Parameters<typeof carMediaLine>[0]) => carMediaLine(d, 20_000).split('\n').at(-1)!.trim()
+  const clip = { ...base, kickLen: 'clip', kick: 'never', clipLoad: 'ready', clipPlay: 'none', clipEarly: 0 } as const
+  expect(last({ ...clip, clipPlay: 'ok', clipAt: 8000 })).toBe('page ? · activated ? · kick real clip · real clip played yes 12s ago')
+  expect(last({ ...clip, clipLoad: 'loading', clipEarly: 1 })).toBe('page ? · activated ? · kick real clip · real clip played no (not loaded, 1× early)')
+  expect(last({ ...clip, clipLoad: 'failed', clipEarly: 2 })).toBe('page ? · activated ? · kick real clip · real clip played no (not loaded: failed, 2× early)')
+  expect(last({ ...clip, clipPlay: 'NotAllowedError' })).toBe('page ? · activated ? · kick real clip · real clip played no (refused NotAllowedError)')
+  expect(last({ ...clip, clipPlay: 'pending' })).toBe('page ? · activated ? · kick real clip · real clip played no (pending)')
+  expect(last(clip)).toBe('page ? · activated ? · kick real clip · real clip played no (not tried)')
+  expect(last({ ...base, kick: 'never' })).toBe('page ? · activated ? · kick never') // no experiment: no field
+})

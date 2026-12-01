@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { audibleWav, createCarButtons, DEFAULT_KICK, kickChoiceShown, kickWav, loadCarButtons, loadKick, saveCarButtons, saveKick, toneWav } from './car-buttons'
+import { readFileSync } from 'node:fs'
+
+import clipAsset from './assets/car-clip.mp3'
+import { audibleWav, CLIP_TYPE, createCarButtons, DEFAULT_KICK, KICK_PRESETS, kickChoiceShown, kickWav, loadCarButtons, loadKick, saveCarButtons, saveKick, toneWav } from './car-buttons'
 
 const handlers = new Map<string, MediaSessionActionHandler | null>()
 const session = {
@@ -688,4 +691,277 @@ test('the choice shows only with the switch on and Stats open', () => {
   expect(kickChoiceShown({ experiment: true, carButtons: false, stats: true })).toBe(false)
   expect(kickChoiceShown({ experiment: true, carButtons: true, stats: false })).toBe(false)
   expect(kickChoiceShown({ experiment: false, carButtons: true, stats: true })).toBe(false)
+})
+
+// --- Experiment: the real clip (an encoded mp3, once per page) ---------------------------
+
+const CLIP_FILE = `${import.meta.dirname}/assets/car-clip.mp3`
+
+test('the real clip is a small encoded mp3, not a generated WAV', () => {
+  expect(clipAsset).toMatch(/car-clip.*\.mp3$/)
+  expect(CLIP_TYPE).toBe('audio/mpeg')
+  const bytes = readFileSync(CLIP_FILE)
+  expect(bytes.byteLength).toBeLessThan(50_000)
+  expect(bytes.byteLength).toBeGreaterThan(5_000)
+  expect(bytes.subarray(0, 4).toString('latin1')).not.toBe('RIFF')
+  // An MPEG audio frame header: 11 sync bits, then layer III.
+  expect(bytes[0]).toBe(0xff)
+  expect(bytes[1] & 0xe0).toBe(0xe0)
+  expect((bytes[1] >> 1) & 0x3).toBe(0x1) // layer III
+})
+
+/** A clip fetch the test settles by hand; the element's blob URL records its Blob. */
+function clipFetch() {
+  let resolve!: (b: ArrayBuffer) => void
+  let reject!: (e: unknown) => void
+  const urls: string[] = []
+  const fetchClip = vi.fn((url: string) => {
+    urls.push(url)
+    return new Promise<ArrayBuffer>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+  })
+  const bytes = new Uint8Array([0xff, 0xf3, 0x70, 0xc0, 1, 2, 3]).buffer
+  return { fetchClip, urls, bytes, resolve: () => resolve(bytes), reject: (e: unknown) => reject(e) }
+}
+
+const flush = async () => {
+  for (let i = 0; i < 4; i++) await Promise.resolve()
+}
+const clipsPlayed = () => played().filter((el) => !el.loop && (el.getAttribute('src') ?? '').startsWith('blob:mp3'))
+
+/** createObjectURL that names mp3 blobs `blob:mp3…`, and keeps every blob. */
+function mp3Urls(url: { createObjectURL: unknown } = URL) {
+  const blobs = new Map<string, Blob>()
+  const make = (b: Blob) => {
+    const u = `blob:${b.type === CLIP_TYPE ? 'mp3' : 'wav'}${blobs.size}`
+    blobs.set(u, b)
+    return u
+  }
+  if (url === URL) vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: make }))
+  else Object.assign(url, { createObjectURL: vi.fn(make) })
+  return blobs
+}
+
+test('prefetched at mount; the tap plays the mp3 synchronously, beside the loop, once per page', async () => {
+  const audio = fakeElements()
+  const blobs = mp3Urls()
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, kickPreset: 'clip', clipUrl: 'assets/car-clip-x.mp3', fetchClip: f.fetchClip })
+  expect(f.urls).toEqual(['assets/car-clip-x.mp3']) // at mount, before any tap
+  expect(buttons.diag()).toMatchObject({ clipLoad: 'loading', clipPlay: 'none' })
+  f.resolve()
+  await flush()
+  expect(buttons.diag().clipLoad).toBe('ready')
+  const tap = buttons.start() // the unlocking tap
+  expect(played()).toHaveLength(2) // the loop and the clip, no await between
+  const [loopEl, clipEl] = played()
+  expect(loopEl.loop).toBe(true)
+  expect(clipEl.loop).toBe(false)
+  expect(buttons.diag().clipPlay).toBe('pending')
+  const blob = blobs.get(clipEl.getAttribute('src')!)!
+  expect(blob.type).toBe('audio/mpeg') // the fetched mp3, not a WAV
+  expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array(f.bytes))
+  await tap
+  await flush()
+  expect(buttons.diag()).toMatchObject({ clipPlay: 'ok', play: 'ok', state: 'playing' })
+  expect(buttons.diag().clipAt).toBeTypeOf('number')
+  expect(audio.isPaused(loopEl)).toBe(false)
+  audio.end(clipEl)
+  expect(audio.isPaused(loopEl)).toBe(false) // the loop plays on
+  await buttons.start() // later taps
+  await buttons.start()
+  buttons.stop()
+  await buttons.start({ switched: true }) // switching on again: once per page, so no
+  expect(clipsPlayed()).toHaveLength(1)
+  expect(f.fetchClip).toHaveBeenCalledTimes(1)
+  buttons.establish('clip') // an explicit pick always plays it
+  expect(clipsPlayed()).toHaveLength(2)
+  expect(new Set(clipsPlayed()).size).toBe(1) // one element per page
+  buttons.stop()
+})
+
+test('switching on with the clip chosen plays it in that tap', async () => {
+  fakeElements()
+  mp3Urls()
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, kickPreset: 'clip', fetchClip: f.fetchClip })
+  f.resolve()
+  await flush()
+  void buttons.start({ switched: true })
+  expect(clipsPlayed()).toHaveLength(1)
+  buttons.stop()
+})
+
+test('refused at load (no tap yet): the next tap tries again', async () => {
+  fakeElements()
+  const play = HTMLMediaElement.prototype.play as unknown as { getMockImplementation(): (this: HTMLMediaElement) => Promise<void>; mockImplementation(f: (this: HTMLMediaElement) => Promise<void>): void }
+  const real = play.getMockImplementation()
+  let refuse = true
+  play.mockImplementation(function (this: HTMLMediaElement) {
+    return refuse ? Promise.reject(new DOMException('no tap', 'NotAllowedError')) : real.call(this)
+  })
+  mp3Urls()
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, kickPreset: 'clip', fetchClip: f.fetchClip })
+  f.resolve()
+  await flush()
+  await buttons.start()
+  await flush()
+  expect(buttons.diag()).toMatchObject({ play: 'NotAllowedError', clipPlay: 'NotAllowedError' })
+  refuse = false
+  await buttons.start()
+  await flush()
+  expect(buttons.diag()).toMatchObject({ play: 'ok', clipPlay: 'ok' })
+  expect(clipsPlayed()).toHaveLength(2)
+  buttons.stop()
+})
+
+test('not loaded at the tap: counted, and played on the next tap', async () => {
+  fakeElements()
+  mp3Urls()
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, kickPreset: 'clip', fetchClip: f.fetchClip })
+  await buttons.start() // the tap: the loop plays, the clip isn't there yet
+  expect(clipsPlayed()).toHaveLength(0)
+  expect(buttons.diag()).toMatchObject({ play: 'ok', clipLoad: 'loading', clipPlay: 'none', clipEarly: 1 })
+  f.resolve()
+  await flush()
+  buttons.start() // the next tap (the loop plays already)
+  expect(clipsPlayed()).toHaveLength(1)
+  await flush()
+  expect(buttons.diag()).toMatchObject({ clipPlay: 'ok', clipEarly: 1 })
+  buttons.start()
+  expect(clipsPlayed()).toHaveLength(1)
+  buttons.stop()
+})
+
+test('a failed fetch is recorded and asked again at the next tap', async () => {
+  fakeElements()
+  mp3Urls()
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, kickPreset: 'clip', fetchClip: f.fetchClip })
+  f.reject(new Error('offline'))
+  await flush()
+  expect(buttons.diag().clipLoad).toBe('failed')
+  await buttons.start()
+  expect(f.fetchClip).toHaveBeenCalledTimes(2)
+  expect(buttons.diag()).toMatchObject({ clipLoad: 'loading', clipEarly: 1 })
+  buttons.stop()
+})
+
+test('a pointerdown and its click while the clip starts play it once', async () => {
+  fakeElements()
+  mp3Urls()
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, kickPreset: 'clip', fetchClip: f.fetchClip })
+  f.resolve()
+  await flush()
+  void buttons.start() // pointerdown
+  void buttons.start() // its click, before play() resolved
+  expect(clipsPlayed()).toHaveLength(1)
+  buttons.stop()
+})
+
+test("framed and same-origin: the mp3 is wrapped in the top page's Blob and URL and plays there; cross-origin: here", async () => {
+  fakeElements()
+  const { frame, top, loop } = fakeTop()
+  class TopBlob extends Blob {}
+  Object.assign(top, { Blob: TopBlob })
+  const blobs = mp3Urls(top.URL)
+  const revoke = vi.fn()
+  Object.assign(top.URL, { revokeObjectURL: revoke })
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { self: frame, kick: true, kickPreset: 'clip', fetchClip: f.fetchClip })
+  f.resolve()
+  await flush()
+  await buttons.start({ switched: true })
+  const clipEl = clipsPlayed()[0]
+  expect(clipEl.ownerDocument).toBe(top.document)
+  expect(clipEl).not.toBe(loop())
+  const blob = blobs.get(clipEl.getAttribute('src')!)!
+  expect(blob).toBeInstanceOf(TopBlob)
+  expect(blob.type).toBe(CLIP_TYPE)
+
+  const hostile = {
+    get document(): Document {
+      throw new DOMException('Blocked a frame', 'SecurityError')
+    },
+  }
+  mp3Urls()
+  const g = clipFetch()
+  const hosted = createCarButtons(fakePlayer(), { self: asWindow({ top: hostile, self: null }), kick: true, kickPreset: 'clip', fetchClip: g.fetchClip })
+  g.resolve()
+  await flush()
+  await hosted.start({ switched: true })
+  expect(clipsPlayed()[1].ownerDocument).toBe(document)
+  hosted.detach()
+  buttons.detach()
+  expect(revoke).toHaveBeenCalledWith(clipEl.src)
+})
+
+test('leaving pauses the clip, takes its listeners off and revokes its URL; a late fetch makes nothing', async () => {
+  const audio = fakeElements()
+  mp3Urls()
+  const revoke = vi.fn()
+  Object.assign(URL, { revokeObjectURL: revoke })
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, kickPreset: 'clip', fetchClip: f.fetchClip })
+  f.resolve()
+  await flush()
+  await buttons.start()
+  const clipEl = clipsPlayed()[0]
+  const removed = vi.spyOn(clipEl, 'removeEventListener')
+  expect(audio.isPaused(clipEl)).toBe(false)
+  buttons.stop() // the switch off: silenced
+  expect(audio.isPaused(clipEl)).toBe(true)
+  buttons.detach()
+  expect(removed.mock.calls.map(([type]) => type)).toEqual(['ended', 'pause'])
+  expect(revoke).toHaveBeenCalledWith(clipEl.src)
+
+  const g = clipFetch()
+  const late = createCarButtons(fakePlayer(), { kick: true, kickPreset: 'clip', fetchClip: g.fetchClip })
+  late.detach()
+  const made = vi.spyOn(document, 'createElement')
+  g.resolve()
+  await flush()
+  expect(made).not.toHaveBeenCalled()
+  expect(late.diag().clipLoad).toBe('none')
+})
+
+test('the picker offers the real clip; it is remembered like the lengths, 0.4 s still the default', () => {
+  expect(KICK_PRESETS).toEqual(['0.4', '1', '2', '3', '5', 'loop', 'clip'])
+  const store = new Map<string, string>()
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) }
+  expect(loadKick(storage)).toBe('0.4')
+  saveKick('clip', storage)
+  expect(store.get('backseatfin:car-kick')).toBe('clip')
+  expect(loadKick(storage)).toBe('clip')
+})
+
+test('picking the real clip before it loaded: fetched then, played at the next tap', async () => {
+  fakeElements()
+  mp3Urls()
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, fetchClip: f.fetchClip })
+  await buttons.start() // 0.4 s preset; the clip is prefetched by start() anyway
+  expect(f.fetchClip).toHaveBeenCalledTimes(1)
+  buttons.establish('clip')
+  expect(buttons.diag()).toMatchObject({ kickLen: 'clip', clipEarly: 1 })
+  f.resolve()
+  await flush()
+  buttons.start()
+  expect(clipsPlayed()).toHaveLength(1)
+  buttons.stop()
+})
+
+test('without the experiment the clip is never fetched', async () => {
+  fakeElements()
+  const f = clipFetch()
+  const buttons = createCarButtons(fakePlayer(), { kickPreset: 'clip', fetchClip: f.fetchClip })
+  await buttons.start({ switched: true })
+  expect(f.fetchClip).not.toHaveBeenCalled()
+  expect(buttons.diag().clipLoad).toBeUndefined()
+  buttons.stop()
 })
