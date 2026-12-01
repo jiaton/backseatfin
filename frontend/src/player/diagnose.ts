@@ -50,7 +50,7 @@ const ago = (at: number | undefined, now: number) => (at == null ? '–' : `${Ma
 export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
   const actions = Object.entries(d.actions).map(([name, n]) => `${name}×${n}`).join(' ') || 'none'
   return [
-    `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'}`,
+    `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'} · host ${d.host} · metadata ${d.metadata}${d.otherTitle ? ` ("${d.otherTitle}")` : ''}`,
     `          play() ${d.play}${d.tries ? ` (${d.tries} tries)` : ''} · loop ${d.elPaused === false ? 'playing' : 'paused'} · el play ${ago(d.lastPlayAt, now)} / pause ${ago(d.lastPauseAt, now)} · state ${d.state}`,
     `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}`,
   ].join('\n')

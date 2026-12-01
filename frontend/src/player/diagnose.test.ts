@@ -41,10 +41,17 @@ it('an empty buffer is the network, not the decoder, even with the picture behin
 
 it('words the car media line from the diagnostics, nothing secret in it', () => {
   const line = carMediaLine(
-    { on: true, session: true, framed: true, play: 'NotAllowedError', tries: 3, elPaused: true, lastPauseAt: 1000, actions: { play: 2 }, lastAction: { name: 'play', at: 4000 }, state: 'unset', carPauses: 0, replays: 0 },
+    { on: true, session: true, framed: true, host: 'frame', metadata: 'none', play: 'NotAllowedError', tries: 3, elPaused: true, lastPauseAt: 1000, actions: { play: 2 }, lastAction: { name: 'play', at: 4000 }, state: 'unset', carPauses: 0, replays: 0 },
     10_000,
   )
-  expect(line).toContain('car media on · mediaSession yes · in iframe')
+  expect(line).toContain('car media on · mediaSession yes · in iframe · host frame · metadata none')
   expect(line).toContain('play() NotAllowedError (3 tries) · loop paused · el play – / pause 9s ago · state unset')
   expect(line).toContain('actions play×2 (last play 6s ago) · car pauses 0 · replays 0')
+})
+
+it('says where the session lives and whose metadata it holds', () => {
+  const base = { on: true, session: true, framed: true, play: 'ok', tries: 1, elPaused: false, actions: {}, state: 'playing' as const, carPauses: 0, replays: 0 }
+  expect(carMediaLine({ ...base, host: 'top', metadata: 'ours' }, 0)).toContain('in iframe · host top · metadata ours')
+  expect(carMediaLine({ ...base, host: 'top', metadata: 'other', otherTitle: 'Some Film' }, 0)).toContain('host top · metadata other ("Some Film")')
+  expect(carMediaLine({ ...base, framed: false, host: 'frame', metadata: 'none' }, 0)).toContain('top page · host frame · metadata none')
 })
