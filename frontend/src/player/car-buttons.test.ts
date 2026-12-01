@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { createCarButtons, kickWav, loadCarButtons, saveCarButtons, toneWav } from './car-buttons'
+import { audibleWav, createCarButtons, DEFAULT_KICK, kickChoiceShown, kickWav, loadCarButtons, loadKick, saveCarButtons, saveKick, toneWav } from './car-buttons'
 
 const handlers = new Map<string, MediaSessionActionHandler | null>()
 const session = {
@@ -470,7 +470,7 @@ test('leaving pauses the kick and takes its listener off; a kick resolving late 
   const removed = vi.spyOn(kickEl, 'removeEventListener')
   buttons.detach() // before play() resolved
   expect(paused).toHaveBeenCalled()
-  expect(removed.mock.calls.map(([type]) => type)).toEqual(['ended'])
+  expect(removed.mock.calls.map(([type]) => type)).toEqual(['ended', 'pause'])
   await Promise.resolve()
   await Promise.resolve()
   expect(paused.mock.calls.length).toBeGreaterThanOrEqual(2) // and again once it resolved
@@ -488,4 +488,204 @@ test('the host page as an app or a tab, and its user activation, read live', () 
   activation.hasBeenActive = true
   expect(buttons.diag()).toMatchObject({ standalone: false, activated: true })
   buttons.detach()
+})
+
+// --- Debug: the audible start's length, and the audible loop ----------------------------
+
+/** A fake <audio> with its own paused state per element (the kick and the loop are two
+ * elements); play() resolves at once, pause() fires 'pause'. */
+function fakeElements() {
+  const paused = new WeakMap<HTMLMediaElement, boolean>()
+  const isPaused = (el: HTMLMediaElement) => paused.get(el) ?? true
+  vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (this: HTMLMediaElement) {
+    return isPaused(this)
+  })
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+    if (isPaused(this)) {
+      paused.set(this, false)
+      this.dispatchEvent(new Event('play'))
+    }
+    return Promise.resolve()
+  })
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+    if (isPaused(this)) return
+    paused.set(this, true)
+    this.dispatchEvent(new Event('pause'))
+  })
+  /** The clip ran out: paused, 'pause' then 'ended' (the spec's order). */
+  const end = (el: HTMLMediaElement) => {
+    paused.set(el, true)
+    el.dispatchEvent(new Event('pause'))
+    el.dispatchEvent(new Event('ended'))
+  }
+  /** Something else (the browser) paused it. */
+  const pauseBy = (el: HTMLMediaElement) => {
+    paused.set(el, true)
+    el.dispatchEvent(new Event('pause'))
+  }
+  return { isPaused, end, pauseBy }
+}
+
+/** createObjectURL records each blob, so a test can read the WAV an element plays. */
+function blobUrls() {
+  const blobs = new Map<string, Blob>()
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { const u = `blob:${blobs.size}`; blobs.set(u, b); return u } }))
+  return async (el: HTMLMediaElement) => new DataView(await blobs.get(el.getAttribute('src') ?? el.src)!.arrayBuffer())
+}
+
+const wavSeconds = (wav: DataView) => wav.getUint32(40, true) / (wav.getUint32(24, true) * 2)
+const wavPeak = (wav: DataView) => {
+  let peak = 0
+  for (let i = 44; i < wav.byteLength; i += 2) peak = Math.max(peak, Math.abs(wav.getInt16(i, true)))
+  return peak
+}
+
+test('a kick plays alongside the loop and never pauses it', async () => {
+  const audio = fakeElements()
+  const player = fakePlayer()
+  const buttons = createCarButtons(player, { kick: true })
+  await buttons.start({ switched: true })
+  await Promise.resolve()
+  const [loopEl, kickEl] = played()
+  expect(loopEl.loop).toBe(true)
+  expect(audio.isPaused(loopEl)).toBe(false)
+  expect(audio.isPaused(kickEl)).toBe(false) // both at once
+  audio.end(kickEl)
+  expect(audio.isPaused(loopEl)).toBe(false)
+  expect(buttons.diag()).toMatchObject({ loopPlays: 1, loopPauses: 0, pausedByKick: 0, carPauses: 0 })
+  buttons.stop()
+})
+
+test('a browser that pauses the loop for the kick: counted, not a press, the loop plays on after', async () => {
+  const audio = fakeElements()
+  const player = fakePlayer()
+  const buttons = createCarButtons(player, { kick: true })
+  await buttons.start({ switched: true })
+  await Promise.resolve()
+  const [loopEl, kickEl] = played()
+  audio.pauseBy(loopEl) // while the kick plays
+  expect(player.pause).not.toHaveBeenCalled()
+  expect(buttons.diag()).toMatchObject({ pausedByKick: 1, carPauses: 0, loopPauses: 1 })
+  audio.end(kickEl)
+  expect(audio.isPaused(loopEl)).toBe(false) // played again once the kick is over
+  expect(buttons.diag()).toMatchObject({ loopPlays: 2, pausedByKick: 1, carPauses: 0 })
+  buttons.stop()
+})
+
+test('a pause the listener lets pass says why', async () => {
+  fakeElements()
+  const buttons = createCarButtons(fakePlayer(), { kick: true })
+  await buttons.start({ switched: true })
+  buttons.stop() // switching off: our own pause
+  expect(buttons.diag()).toMatchObject({ loopPauses: 1, ignoredPauses: { ours: 1 }, carPauses: 0 })
+})
+
+test('picking a length plays that clip synchronously in the tap, alongside the loop', async () => {
+  const audio = fakeElements()
+  const wavOf = blobUrls()
+  const buttons = createCarButtons(fakePlayer(), { kick: true })
+  await buttons.start({ switched: true })
+  await Promise.resolve()
+  const [loopEl, shortEl] = played()
+  expect(wavSeconds(await wavOf(shortEl))).toBeCloseTo(0.4)
+  audio.end(shortEl)
+  buttons.establish('3')
+  expect(played()).toHaveLength(3) // no await: inside the tap
+  const longEl = played()[2]
+  expect(longEl).not.toBe(loopEl)
+  expect(longEl.loop).toBe(false)
+  expect(buttons.diag()).toMatchObject({ kickLen: '3', kick: 'pending', kicks: 2 })
+  const wav = await wavOf(longEl)
+  expect(wavSeconds(wav)).toBe(3)
+  expect(wavPeak(wav)).toBeLessThanOrEqual(1642) // −26 dBFS: softer for seconds of it
+  expect(wavPeak(wav)).toBeGreaterThan(1600)
+  expect(Math.abs(wav.getInt16(44, true))).toBe(0)
+  await Promise.resolve()
+  expect(buttons.diag()).toMatchObject({ kick: 'ok', kicks: 2 })
+  expect(audio.isPaused(loopEl)).toBe(false)
+  for (const s of [1, 2, 5]) expect(wavSeconds(new DataView(await kickWav(s).arrayBuffer()))).toBe(s)
+  buttons.stop()
+})
+
+test('picking a length before the loop runs starts the loop too, both in the tap', async () => {
+  fakeElements()
+  const buttons = createCarButtons(fakePlayer(), { kick: true, kickPreset: '2' })
+  void buttons.start()
+  await Promise.resolve()
+  expect(buttons.diag().kickLen).toBe('2')
+  buttons.stop()
+  buttons.establish('5') // switched off: only remembered
+  expect(played()).toHaveLength(2)
+  expect(buttons.diag().kickLen).toBe('5')
+})
+
+test('the audible loop: a second looping element beside the silent one, silenced by leaving it, off and Back', async () => {
+  const audio = fakeElements()
+  const wavOf = blobUrls()
+  const buttons = createCarButtons(fakePlayer(), { kick: true })
+  await buttons.start()
+  await Promise.resolve()
+  const loopEl = played()[0]
+  buttons.establish('loop')
+  const audible = played().at(-1)!
+  expect(audible).not.toBe(loopEl) // the silent loop is never re-pointed or turned up
+  expect(audible.loop).toBe(true)
+  expect(loopEl.volume).toBe(1)
+  const wav = await wavOf(audible)
+  expect(wavSeconds(wav)).toBe(10)
+  expect(wavPeak(wav)).toBeGreaterThan(500) // −36 dBFS = 519: soft, but heard
+  expect(wavPeak(wav)).toBeLessThanOrEqual(519)
+  await Promise.resolve()
+  expect(buttons.diag()).toMatchObject({ kickLen: 'loop', kick: 'ok' })
+  expect(audio.isPaused(audible)).toBe(false)
+  expect(audio.isPaused(loopEl)).toBe(false)
+  expect(buttons.diag().carPauses).toBe(0)
+
+  buttons.establish('1') // leaving the option: silent again
+  expect(audio.isPaused(audible)).toBe(true)
+  expect(audio.isPaused(loopEl)).toBe(false)
+
+  buttons.establish('loop')
+  expect(audio.isPaused(audible)).toBe(false)
+  buttons.stop() // the switch off
+  expect(audio.isPaused(audible)).toBe(true)
+
+  await buttons.start({ switched: true }) // on again: the chosen sound again
+  expect(audio.isPaused(audible)).toBe(false)
+  const revoke = vi.fn()
+  Object.assign(URL, { revokeObjectURL: revoke })
+  buttons.detach() // Back / pagehide
+  expect(audio.isPaused(audible)).toBe(true)
+  expect(audio.isPaused(loopEl)).toBe(true)
+  expect(revoke).toHaveBeenCalledWith(audible.src)
+})
+
+test('the audible loop wav is 10 s of a soft low tone', async () => {
+  const wav = new DataView(await audibleWav().arrayBuffer())
+  expect(wavSeconds(wav)).toBe(10)
+  expect(Math.abs(wav.getInt16(44, true))).toBe(0)
+})
+
+test('the length is remembered per browser; 0.4 s by default', () => {
+  const store = new Map<string, string>()
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) }
+  expect(loadKick(storage)).toBe('0.4')
+  expect(DEFAULT_KICK).toBe('0.4')
+  saveKick('3', storage)
+  expect(store.get('backseatfin:car-kick')).toBe('3')
+  expect(loadKick(storage)).toBe('3')
+  saveKick('loop', storage)
+  expect(loadKick(storage)).toBe('loop')
+  saveKick('0.4', storage)
+  expect(store.has('backseatfin:car-kick')).toBe(false)
+  store.set('backseatfin:car-kick', '7')
+  expect(loadKick(storage)).toBe('0.4') // not a preset
+  expect(loadKick(undefined)).toBe('0.4')
+})
+
+test('the choice shows only with the switch on and Stats open', () => {
+  expect(kickChoiceShown({ experiment: true, carButtons: true, stats: true })).toBe(true)
+  expect(kickChoiceShown({ experiment: true, carButtons: false, stats: true })).toBe(false)
+  expect(kickChoiceShown({ experiment: true, carButtons: true, stats: false })).toBe(false)
+  expect(kickChoiceShown({ experiment: false, carButtons: true, stats: true })).toBe(false)
 })

@@ -40,6 +40,19 @@
  * play() goes right after the loop's, both synchronously in the tap. A second element
  * (one per page, never re-pointed) rather than swapping the loop's src: the loop stays
  * the one element the session has always seen (#11: a new loop element lost presses).
+ * The kick plays alongside the loop, never instead: a pause of the loop while a kick is
+ * pending or playing is counted (`pausedByKick`), not taken as a press, and the loop is
+ * played again once the kick is over.
+ *
+ * The kick was heard in the car and the card still didn't come (1.2.3). Chromium gives
+ * media controls only to sound of at least 5 s (kMinimumDurationForContent), so the
+ * length is a debug preset (`establish()`, the settings sheet while Stats is on): 0.4 s
+ * as before (−20 dBFS, 40 ms fades), 1/2/3/5 s (−26 dBFS, 250 ms fades), or the audible
+ * loop: the silent loop goes on and a second looping element plays a low C4 (262 Hz,
+ * −36 dBFS) beside it, rather than turning up or re-pointing the loop itself (a src swap
+ * fires pause/play, which count as presses; #11). Picking a preset plays it in that tap;
+ * the triggers above use the chosen one. Leaving "loop", switching off or leaving the
+ * page silences it.
  *
  * What happened is kept in `diag` for the stats panel: we can't see the car's side. */
 
@@ -53,14 +66,23 @@ const REPLAY_DELAY_MS = 300
 const REPLAY_MAX = 5
 const REPLAY_WINDOW_MS = 30_000
 const REASSERT_MS = [500, 2000, 5000]
-// The kick: audible on purpose, short and soft.
+// The kick: audible on purpose, soft. Its length is a debug preset (see loadKick).
 const KICK_RATE = 16000
-const KICK_S = 0.4
 const KICK_HZ = 523.25 // C5
-const KICK_FADE_S = 0.04
-/** −20 dBFS peak (≈ −23 dBFS RMS): clearly heard, well under the film's own level. */
-const KICK_DBFS = -20
-const KICK_AMPLITUDE = Math.round(32767 * 10 ** (KICK_DBFS / 20))
+/** The 0.4 s kick (#13): −20 dBFS peak (≈ −23 dBFS RMS), 40 ms fades. */
+const KICK_SHORT = { dbfs: -20, fadeS: 0.04 }
+/** 1 s and longer: 6 dB softer and slower fades, so seconds of it aren't harsh. */
+const KICK_LONG = { dbfs: -26, fadeS: 0.25 }
+/** The audible loop (last resort): a low C4 at −36 dBFS, 10 s of whole periods (262 Hz
+ * × 10 s), so it joins without a click and needs no fades. */
+const AUDIBLE_HZ = 262
+const AUDIBLE_DBFS = -36
+/** The kick's length presets, in seconds, or the audible loop. Debug: picked in the
+ * settings sheet while Stats is on, to find what the car's media card needs. */
+export const KICK_PRESETS = ['0.4', '1', '2', '3', '5', 'loop'] as const
+export type KickPreset = (typeof KICK_PRESETS)[number]
+export const DEFAULT_KICK: KickPreset = '0.4'
+const KICK_KEY = 'backseatfin:car-kick'
 /** The top window's property holding the loop across hand-offs. */
 export const TOP_LOOP_KEY = '__bsfCarLoop'
 
@@ -108,20 +130,59 @@ function toneBytes(): ArrayBuffer {
   return wavBytes(RATE, RATE * SECONDS, (i) => AMPLITUDE * Math.sin((2 * Math.PI * HZ * i) / RATE))
 }
 
-/** The kick's bytes: a sine with raised-cosine fades in and out (no click). */
-function kickBytes(): ArrayBuffer {
-  const n = Math.round(KICK_RATE * KICK_S)
-  const fade = Math.round(KICK_RATE * KICK_FADE_S)
+const amplitude = (dbfs: number) => Math.round(32767 * 10 ** (dbfs / 20))
+
+/** A kick's bytes: a sine with raised-cosine fades in and out (no click). */
+function kickBytes(seconds: number): ArrayBuffer {
+  const { dbfs, fadeS } = seconds < 1 ? KICK_SHORT : KICK_LONG
+  const peak = amplitude(dbfs)
+  const n = Math.round(KICK_RATE * seconds)
+  const fade = Math.round(KICK_RATE * fadeS)
   return wavBytes(KICK_RATE, n, (i) => {
     const edge = Math.min(i, n - 1 - i)
     const gain = edge >= fade ? 1 : 0.5 - 0.5 * Math.cos((Math.PI * edge) / fade)
-    return KICK_AMPLITUDE * gain * Math.sin((2 * Math.PI * KICK_HZ * i) / KICK_RATE)
+    return peak * gain * Math.sin((2 * Math.PI * KICK_HZ * i) / KICK_RATE)
   })
 }
 
-/** The kick as a WAV blob. */
-export function kickWav(): Blob {
-  return new Blob([kickBytes()], { type: 'audio/wav' })
+/** The audible loop's bytes. */
+function audibleBytes(): ArrayBuffer {
+  const peak = amplitude(AUDIBLE_DBFS)
+  return wavBytes(KICK_RATE, KICK_RATE * SECONDS, (i) => peak * Math.sin((2 * Math.PI * AUDIBLE_HZ * i) / KICK_RATE))
+}
+
+/** A kick as a WAV blob. */
+export function kickWav(seconds = 0.4): Blob {
+  return new Blob([kickBytes(seconds)], { type: 'audio/wav' })
+}
+
+/** The audible loop as a WAV blob. */
+export function audibleWav(): Blob {
+  return new Blob([audibleBytes()], { type: 'audio/wav' })
+}
+
+/** The audible-start choice is debug: shown only with the experiment on, the switch on
+ * and Stats open (the nerd switch, whose car media line shows what a pick did). */
+export function kickChoiceShown({ experiment, carButtons, stats }: { experiment: boolean; carButtons: boolean; stats: boolean }) {
+  return experiment && carButtons && stats
+}
+
+export function loadKick(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): KickPreset {
+  try {
+    const v = storage?.getItem(KICK_KEY)
+    return KICK_PRESETS.includes(v as KickPreset) ? (v as KickPreset) : DEFAULT_KICK
+  } catch {
+    return DEFAULT_KICK
+  }
+}
+
+export function saveKick(v: KickPreset, storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = globalThis.localStorage) {
+  try {
+    if (v === DEFAULT_KICK) storage?.removeItem(KICK_KEY)
+    else storage?.setItem(KICK_KEY, v)
+  } catch {
+    // remembered for this page only
+  }
 }
 
 /** The loop as a WAV blob. */
@@ -221,9 +282,17 @@ export interface CarMediaDiag {
   tries: number
   /** The loop element's paused state (undefined before it exists). */
   elPaused?: boolean
-  /** The element's own play/pause events (ms, Date.now()). */
+  /** The element's own play/pause events (ms, Date.now()), and how many of each. */
   lastPlayAt?: number
   lastPauseAt?: number
+  loopPlays?: number
+  loopPauses?: number
+  /** Pauses of the loop not taken as a car press, by why: our own pause (switching off,
+   * leaving), the switch off, the page left. */
+  ignoredPauses?: Partial<Record<PauseIgnored, number>>
+  /** Pauses of the loop while a kick was pending or playing (the kick must never pause
+   * it; one that does is played again once the kick is over, not taken as a press). */
+  pausedByKick?: number
   /** Media Session actions received: count per action, and the last one. */
   actions: Record<string, number>
   lastAction?: { name: string; at: number }
@@ -238,12 +307,16 @@ export interface CarMediaDiag {
   /** navigator.userActivation.hasBeenActive of the host page, read live (undefined: no
    * such API). */
   activated?: boolean
+  /** The audible start's preset: its length in seconds, or the audible loop. */
+  kickLen?: KickPreset
   /** The audible kick (experiment): never tried, waiting, played, or the error name. */
   kick?: 'never' | 'pending' | 'ok' | string
   kicks?: number
   /** When the last kick's play() resolved (ms, Date.now()). */
   kickAt?: number
 }
+
+export type PauseIgnored = 'ours' | 'off' | 'detached'
 
 /** Kept on the top window: the element, and the listeners the last page added to it (so
  * a page that died without detaching can't keep driving it). */
@@ -258,6 +331,8 @@ export interface CarButtonsOptions {
   self?: Pick<Window, 'top' | 'self'>
   /** Experiment: play the audible kick (see the header). Off unless asked. */
   kick?: boolean
+  /** The kick's length, or the audible loop (debug; `loadKick()`). Default 0.4 s. */
+  kickPreset?: KickPreset
 }
 
 export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptions = {}) {
@@ -274,9 +349,12 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
   let art: Promise<string | null> | undefined
   let artSrc: string | null | undefined // art, once it's there
   let localLoop: TopLoop | undefined
-  let kickEl: HTMLAudioElement | null = null
-  let kickListeners: [string, EventListener][] = []
+  let preset: KickPreset = opts.kickPreset ?? DEFAULT_KICK
+  // One element per length, made at its first kick, never re-pointed; and the audible loop.
+  let clips = new Map<KickPreset, HTMLAudioElement>()
+  let kickListeners: [HTMLAudioElement, string, EventListener][] = []
   let kicked = false // a kick played on this page (load or hand-off)
+  let resumeAfterKick = false // a kick paused the loop: play it again once the kick ends
   const topStore = host.win as unknown as Record<string, TopLoop | undefined> | null
   const kept = () => (topStore ? topStore[TOP_LOOP_KEY] : localLoop)
   const keep = (loop: TopLoop) => (topStore ? (topStore[TOP_LOOP_KEY] = loop) : (localLoop = loop))
@@ -301,6 +379,11 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     replays: 0,
     kick: 'never',
     kicks: 0,
+    kickLen: preset,
+    loopPlays: 0,
+    loopPauses: 0,
+    ignoredPauses: {},
+    pausedByKick: 0,
   }
 
   const toggle = () => (player.paused() ? player.play() : player.pause())
@@ -327,11 +410,25 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     listeners = []
     listen('play', () => {
       diag.lastPlayAt = now()
+      diag.loopPlays!++
       assert() // Emby's page may have taken the session meanwhile
     })
     listen('pause', () => {
       diag.lastPauseAt = now()
-      if (ours || !on || detached) return
+      diag.loopPauses!++
+      const byKick = kickActive()
+      if (byKick) diag.pausedByKick!++
+      const why: PauseIgnored | null = ours ? 'ours' : !on ? 'off' : detached ? 'detached' : null
+      if (why) {
+        diag.ignoredPauses![why] = (diag.ignoredPauses![why] ?? 0) + 1
+        return
+      }
+      if (byKick) {
+        // Not the car's button: the browser gave the kick the sound. The loop goes on
+        // when the kick is over.
+        resumeAfterKick = true
+        return
+      }
       // The car pausing the element itself is a press of its button too.
       diag.carPauses++
       toggle()
@@ -341,25 +438,47 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     return el
   }
 
-  /** The kick's element: in the loop's realm, one per page, made in the first kick. */
-  function kickElement() {
-    if (kickEl) return kickEl
-    kickEl = host.document.createElement('audio')
-    kickEl.loop = false
-    kickEl.volume = 1
-    kickEl.muted = false
-    kickEl.src = host.url.createObjectURL(new host.Blob([kickBytes()], { type: 'audio/wav' }))
-    // Ended: the loop is the session's only sound again; say so.
-    const ended: EventListener = () => assert()
-    kickEl.addEventListener('ended', ended)
-    kickListeners = [['ended', ended]]
-    return kickEl
+  /** A kick of this length's element (or the audible loop's): in the loop's realm, one
+   * per length per page, made at its first kick. */
+  function clipElement(p: KickPreset) {
+    const made = clips.get(p)
+    if (made) return made
+    const audio = host.document.createElement('audio')
+    const loops = p === 'loop'
+    audio.loop = loops
+    audio.volume = 1
+    audio.muted = false
+    const bytes = loops ? audibleBytes() : kickBytes(Number(p))
+    audio.src = host.url.createObjectURL(new host.Blob([bytes], { type: 'audio/wav' }))
+    // Over: the loop is the session's only sound again; say so, and play it again if the
+    // kick took the sound from it.
+    const over: EventListener = () => {
+      if (resumeAfterKick && on && !detached && el?.paused) void play()
+      resumeAfterKick = false
+      assert()
+    }
+    const types = loops ? ['pause'] : ['ended', 'pause']
+    for (const type of types) {
+      audio.addEventListener(type, over)
+      kickListeners.push([audio, type, over])
+    }
+    clips.set(p, audio)
+    return audio
   }
 
-  /** The audible kick's play(), synchronously (called in the same tap as the loop's). */
+  /** A kick (not the audible loop) is waiting for play() or playing. */
+  function kickActive() {
+    if (diag.kick === 'pending') return true
+    for (const [p, audio] of clips) if (p !== 'loop' && !audio.paused) return true
+    return false
+  }
+
+  /** The audible kick's play(), synchronously (called in the same tap as the loop's). It
+   * plays alongside the loop, never instead of it. Another preset's sound stops first. */
   function kick() {
-    const audio = kickElement()
-    diag.kicks++
+    for (const [p, other] of clips) if (p !== preset) other.pause()
+    const audio = clipElement(preset)
+    diag.kicks!++
     diag.kick = 'pending'
     let p: Promise<void> | undefined
     try {
@@ -379,6 +498,10 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
         diag.kick = (e as Error)?.name || 'Error'
       },
     )
+  }
+
+  function silenceClips() {
+    for (const audio of clips.values()) audio.pause()
   }
 
   function replayLater() {
@@ -563,10 +686,25 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       ours = true
       clearTimers()
       el?.pause()
-      kickEl?.pause()
+      silenceClips()
+      resumeAfterKick = false
       handlers(false)
       if (session) session.metadata = null
       declare('none')
+    },
+    /** Debug (the settings sheet, Stats on): a new kick length, or the audible loop.
+     * Plays it at once, synchronously in the tap that picked it, alongside the loop
+     * (started too if it isn't playing yet). Without the experiment or switched off, it
+     * is only remembered for later. */
+    establish(p: KickPreset) {
+      preset = p
+      diag.kickLen = p
+      if (p !== 'loop') clips.get('loop')?.pause() // leaving the audible loop: silent again
+      if (!opts.kick || !on || detached) return
+      ours = false
+      const audio = element()
+      if (audio.paused && diag.play !== 'pending') void play()
+      kick()
     },
     /** The video started or paused: the card keeps saying 'playing' (Chrome shows
      * controls only for a playing session), so this only sets everything again. */
@@ -584,13 +722,11 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       try {
         el?.pause()
         for (const [type, fn] of listeners) el?.removeEventListener(type, fn)
-        if (kickEl) {
-          kickEl.pause()
-          for (const [type, fn] of kickListeners) kickEl.removeEventListener(type, fn)
-          host.url.revokeObjectURL?.(kickEl.src)
-        }
+        silenceClips()
+        for (const [audio, type, fn] of kickListeners) audio.removeEventListener(type, fn)
+        for (const audio of clips.values()) host.url.revokeObjectURL?.(audio.src)
         kickListeners = []
-        kickEl = null
+        clips = new Map()
         const loop = kept()
         if (loop?.listeners === listeners) loop.listeners = []
         listeners = []

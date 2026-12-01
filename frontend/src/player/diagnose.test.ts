@@ -64,3 +64,17 @@ it('shows app or tab, user activation and the kick in one short line', () => {
   expect(last({ ...base, kick: 'never', kicks: 0 })).toBe('page ? · activated ? · kick never')
   expect(last({ ...base, kick: 'pending', kicks: 1 })).toBe('page ? · activated ? · kick pending (1×)')
 })
+
+it('counts the loop\'s play and pause events, why pauses were let pass, and the kick\'s length', () => {
+  const base = { on: true, session: true, framed: false, host: 'frame' as const, metadata: 'ours' as const, play: 'ok', tries: 2, actions: {}, state: 'playing' as const, carPauses: 0, replays: 0 }
+  const lines = carMediaLine(
+    { ...base, elPaused: false, lastPlayAt: 7000, lastPauseAt: 6000, loopPlays: 2, loopPauses: 1, ignoredPauses: { ours: 1 }, pausedByKick: 0, standalone: false, activated: true, kickLen: '3', kick: 'ok', kicks: 2, kickAt: 7000 },
+    10_000,
+  ).split('\n').map((l) => l.trim())
+  expect(lines[1]).toBe('play() ok (2 tries) · loop playing · el play 2× 3s ago / pause 1× 4s ago · state playing')
+  expect(lines[2]).toBe('actions none · car pauses 0 · replays 0 · ignored ours×1 · paused-by-kick 0')
+  expect(lines[3]).toBe('page tab · activated yes · kick 3 s ok 3s ago (2×)')
+  const loop = carMediaLine({ ...base, kickLen: 'loop', kick: 'NotAllowedError', kicks: 1, pausedByKick: 2, ignoredPauses: { off: 1, detached: 3 } }, 0).split('\n').map((l) => l.trim())
+  expect(loop[2]).toBe('actions none · car pauses 0 · replays 0 · ignored off×1 detached×3 · paused-by-kick 2')
+  expect(loop[3]).toBe('page ? · activated ? · kick loop NotAllowedError (1×)')
+})
