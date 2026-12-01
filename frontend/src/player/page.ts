@@ -16,7 +16,7 @@ import { createCarButtons, loadCarButtons, saveCarButtons } from './car-buttons'
 import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video'
 import { createCaptionLayer, type Cue, loadCaptionLang, saveCaptionLang } from './captions'
 import { createUpNext, offerNext } from './up-next'
-import { diagnose } from './diagnose'
+import { carMediaLine, diagnose } from './diagnose'
 import { loadingLines } from './loading'
 import { detectLang, HTML_LANG, type Lang, type StringKey, type Translate, translator } from './i18n'
 import { CLOSE_MESSAGE, formatClock, type PlayerParams } from './params'
@@ -584,24 +584,30 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       `audio    ${s.audioFormat ?? '–'} · output latency ${ms(s.outputLatencyMs)} · clock ${s.audioClock ?? '–'}${s.audioJumps ? ` · input jumps ${s.audioJumps}` : ''}`,
       `session  ${formatClock(video.currentTime)} · ${t(QUALITY_NAME[state.quality])} (${levelText(state.quality)}) · connects ${s.connects}${s.reconnects ? ` + ${s.reconnects} spliced` : ''}${s.held ? ' · server holding (buffer full)' : ''}${heap ? ` · JS ${(heap / 1048576).toFixed(1)} MB` : ''}`,
     )
+    lines.push(carMediaLine(carButtons.diag(), Date.now()))
     statsText.textContent = lines.join('\n')
   }
   statsButton.addEventListener('click', () => showStats(!statsOn))
-  if (statsOn) showStats(true)
 
   // --- the car's media card (optional, off by default) ----------------------------------
   const carButtons = createCarButtons({
     title: item.title,
     artist: server,
+    album: 'BackseatFin',
     artwork: source.artwork,
     paused: () => video.paused,
     play: () => void video.play(),
     pause: () => video.pause(),
     seekBy: (s) => (video.currentTime += s),
   })
-  // Needs a tap before it may play: tried now, then on every tap until it runs.
+  // Needs a tap before it may play: tried now, then on every tap until it runs. start()
+  // calls play() synchronously, inside the event. A touch's pointerdown comes before the
+  // browser counts the tap as one (that's pointerup/touchend), so click tries too.
   if (loadCarButtons()) void carButtons.start()
-  document.addEventListener('pointerdown', () => carButtons.on && void carButtons.start(), { capture: true })
+  const retryCarButtons = () => carButtons.on && void carButtons.start()
+  document.addEventListener('pointerdown', retryCarButtons, { capture: true })
+  document.addEventListener('click', retryCarButtons, { capture: true })
+  if (statsOn) showStats(true) // its last line reads carButtons
   video.addEventListener('playing', () => carButtons.sync())
   video.addEventListener('pause', () => carButtons.sync())
 

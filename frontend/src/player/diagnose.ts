@@ -1,3 +1,4 @@
+import type { CarMediaDiag } from './car-buttons'
 import type { EngineStats } from './engines/types'
 import type { StringKey } from './i18n'
 
@@ -40,4 +41,17 @@ export function diagnose({ paused, retrying, started, stats: s }: PlayerState): 
   }
   if (!lowBuffer && (s.videoBehindMs ?? 0) > DECODER_BEHIND_MS) return { key: 'statsSlowDecoder', vars: { ms: String(s.videoBehindMs) } }
   return { key: 'statsOk' }
+}
+
+const ago = (at: number | undefined, now: number) => (at == null ? '–' : `${Math.max(0, Math.round((now - at) / 1000))}s ago`)
+
+/** The stats panel's "car media" line: why the car does or doesn't show its media card,
+ * readable from one photo. Technical English like the panel's other lines. */
+export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
+  const actions = Object.entries(d.actions).map(([name, n]) => `${name}×${n}`).join(' ') || 'none'
+  return [
+    `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'}`,
+    `          play() ${d.play}${d.tries ? ` (${d.tries} tries)` : ''} · loop ${d.elPaused === false ? 'playing' : 'paused'} · el play ${ago(d.lastPlayAt, now)} / pause ${ago(d.lastPauseAt, now)} · state ${d.state}`,
+    `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}`,
+  ].join('\n')
 }
