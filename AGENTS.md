@@ -592,7 +592,19 @@ count are in memory by design.
        523 Hz at −20 dBFS peak with 40 ms fades, its play() right after the loop's in
        the same tap: when the switch is turned on, and with the loop's start after each
        page load or hand-off until one kick has played (`createCarButtons(…, { kick:
-       true })`, `start({ switched })`). `stop()`/`detach()` pause it.
+       true })`, `start({ switched })`). `stop()`/`detach()` pause it. It plays
+       *alongside* the loop: a pause of the loop while a kick is pending or playing is
+       counted (`paused-by-kick`), never taken as a press, and the loop is played again
+       when the kick is over. The stats count the loop's play/pause events and why a
+       pause was let pass (`ignored ours/off/detached`).
+       **Experiment, debug: the kick's length** (1.2.3: the 0.4 s kick was heard in the
+       car, still no card; Chromium gives controls only to ≥ 5 s of sound). With the
+       switch on *and Stats open* the sheet offers "Audible start (test)": 0.4 s
+       (default), 1/2/3/5 s (−26 dBFS, 250 ms fades) or an audible loop (a second looping
+       element, 262 Hz at −36 dBFS, beside the silent loop: never the loop turned up or
+       re-pointed). A pick plays it in that tap (`establish()`) and is remembered
+       (`backseatfin:car-kick`); the kick triggers above use it. If even 5 s and the
+       audible loop bring no card, a page-made media element is likely a dead end there.
      - `gesturesdisabled`: a tap never toggles play.
      - Touch taps show and hide the controls (3 s autohide). Hidden controls are
        opacity 0 in Media Chrome, so CSS turns their pointer events off. A tap that

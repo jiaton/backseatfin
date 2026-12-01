@@ -12,7 +12,7 @@ import 'media-chrome/dist/lang/es.js'
 import 'media-chrome/dist/lang/zh-CN.js'
 import { setLanguage } from 'media-chrome/dist/utils/i18n.js'
 
-import { createCarButtons, loadCarButtons, saveCarButtons } from './car-buttons'
+import { createCarButtons, KICK_PRESETS, kickChoiceShown, loadCarButtons, loadKick, saveCarButtons, saveKick, type KickPreset } from './car-buttons'
 import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video'
 import { createCaptionLayer, type Cue, loadCaptionLang, saveCaptionLang } from './captions'
 import { createUpNext, offerNext } from './up-next'
@@ -42,6 +42,8 @@ const ADVICE_SHOWN_MS = 20_000
  * the network caught up, so it was a bad patch, not a slow link. */
 const RECOVERED_AHEAD_S = 15
 const STATS_KEY = 'backseatfin:stats'
+/** The audible kick before the car media loop (experiment, car-buttons.ts header). */
+const KICK_EXPERIMENT = true
 
 /** Media Chrome ships labels for some of our languages only; the rest stay English. */
 const MEDIA_CHROME_LANG: Partial<Record<Lang, string>> = { zh: 'zh-CN', es: 'es', de: 'de' }
@@ -517,7 +519,30 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       else void carButtons.start({ switched: true }) // a deliberate tap: the audible kick
       renderSheet()
     })
-    sheet.replaceChildren(...groups, carSwitch)
+    sheet.replaceChildren(...groups, carSwitch, ...kickGroup())
+  }
+  /** Debug, behind the kick experiment: the audible start's length, shown only while the
+   * switch is on and Stats is open (the nerd switch; its car media line shows what the
+   * pick did). A pick plays it at once, synchronously in the tap. */
+  let kickPreset: KickPreset = loadKick()
+  function kickGroup() {
+    if (!kickChoiceShown({ experiment: KICK_EXPERIMENT, carButtons: carButtons.on, stats: statsOn })) return []
+    const section = group(
+      t('carKick'),
+      KICK_PRESETS.map((p) => ({
+        label: p === 'loop' ? t('carKickLoop') : t('carKickSeconds', { n: p }),
+        selected: p === kickPreset,
+        pick: () => {
+          kickPreset = p
+          saveKick(p)
+          carButtons.establish(p) // first: still synchronously in the tap
+          closeSheet()
+        },
+      })),
+    )
+    section.classList.add('cm-kick')
+    section.append(h('p', { class: 'cm-note' }, t('carKickNote')))
+    return [section]
   }
   function openSheet() {
     renderSheet()
@@ -550,6 +575,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       // remembered for this page only
     }
     statsPanel.hidden = !on
+    if (!sheet.hidden) renderSheet() // the audible-start choice shows with Stats
     statsButton.setAttribute('aria-pressed', String(on))
     window.clearInterval(statsTimer)
     if (on) {
@@ -601,7 +627,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     play: () => void video.play(),
     pause: () => video.pause(),
     seekBy: (s) => (video.currentTime += s),
-  }, { kick: true }) // experiment: a short audible tone first (car-buttons.ts header)
+  }, { kick: KICK_EXPERIMENT, kickPreset }) // experiment: an audible tone first (car-buttons.ts header)
   // Needs a tap before it may play: tried now, then on every tap until it runs. start()
   // calls play() synchronously, inside the event. A touch's pointerdown comes before the
   // browser counts the tap as one (that's pointerup/touchend), so click tries too.

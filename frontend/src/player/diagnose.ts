@@ -47,11 +47,21 @@ const ago = (at: number | undefined, now: number) => (at == null ? '–' : `${Ma
 
 const yesNo = (v: boolean | undefined, yes: string, no: string) => (v == null ? '?' : v ? yes : no)
 
-/** The audible kick: never, pending, "ok 3s ago", or the error name; and how many. */
+/** The audible kick: its preset ("3 s", "loop"), then never, pending, "ok 3s ago", or the
+ * error name; and how many. */
 function kickText(d: Readonly<CarMediaDiag>, now: number) {
-  if (!d.kick || d.kick === 'never') return 'never'
+  const len = d.kickLen ? `${d.kickLen === 'loop' ? 'loop' : `${d.kickLen} s`} ` : ''
+  if (!d.kick || d.kick === 'never') return `${len}never`
   const what = d.kick === 'ok' ? `ok ${ago(d.kickAt, now)}` : d.kick
-  return `${what} (${d.kicks ?? 0}×)`
+  return `${len}${what} (${d.kicks ?? 0}×)`
+}
+
+const count = (n: number | undefined) => (n == null ? '' : ` ${n}×`)
+
+/** Pauses of the loop the listener let pass, by why: " · ignored ours×1 off×2". */
+function ignoredText(d: Readonly<CarMediaDiag>) {
+  const parts = Object.entries(d.ignoredPauses ?? {}).filter(([, n]) => n).map(([why, n]) => `${why}×${n}`)
+  return parts.length ? ` · ignored ${parts.join(' ')}` : ''
 }
 
 /** The stats panel's "car media" line: why the car does or doesn't show its media card,
@@ -60,8 +70,8 @@ export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
   const actions = Object.entries(d.actions).map(([name, n]) => `${name}×${n}`).join(' ') || 'none'
   return [
     `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'} · host ${d.host} · metadata ${d.metadata}${d.otherTitle ? ` ("${d.otherTitle}")` : ''}`,
-    `          play() ${d.play}${d.tries ? ` (${d.tries} tries)` : ''} · loop ${d.elPaused === false ? 'playing' : 'paused'} · el play ${ago(d.lastPlayAt, now)} / pause ${ago(d.lastPauseAt, now)} · state ${d.state}`,
-    `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}`,
+    `          play() ${d.play}${d.tries ? ` (${d.tries} tries)` : ''} · loop ${d.elPaused === false ? 'playing' : 'paused'} · el play${count(d.loopPlays)} ${ago(d.lastPlayAt, now)} / pause${count(d.loopPauses)} ${ago(d.lastPauseAt, now)} · state ${d.state}`,
+    `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}${ignoredText(d)}${d.pausedByKick != null ? ` · paused-by-kick ${d.pausedByKick}` : ''}`,
     `          page ${yesNo(d.standalone, 'standalone', 'tab')} · activated ${yesNo(d.activated, 'yes', 'no')} · kick ${kickText(d, now)}`,
   ].join('\n')
 }
