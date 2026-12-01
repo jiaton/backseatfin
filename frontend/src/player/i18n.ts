@@ -79,12 +79,14 @@ const en = {
   qualityAdviceUp: 'The network is better: back to {name}',
   cancel: 'Cancel',
   carButtons: 'Car media buttons',
-  carButtonsNote: "Pause and play from the car's media card. Starts with a short soft tone, then plays one you can't hear to show it.",
+  carButtonsNote: "Pause and play from the car's media card. Starts with a short soft tone, then plays one you can't hear to show it. The test may briefly open the microphone, only to open it: nothing is ever recorded.",
   carKick: 'Audible start (test)',
   carKickNote: 'Debug, shown while Stats is on: plays this sound now, alongside the silent one, to find what brings up the car’s media card.',
   carKickSeconds: '{n} s',
   carKickLoop: 'Audible loop',
   carKickClip: 'Real clip',
+  carKickMic2s: 'Mic (2 s)',
+  carKickMicHold: 'Mic (hold)',
 }
 export type StringKey = keyof typeof en
 /** Every key (for tests). */
@@ -161,12 +163,14 @@ const zh: Record<StringKey, string> = {
   qualityAdviceUp: '网络好转：恢复到{name}',
   cancel: '取消',
   carButtons: '车机媒体按键',
-  carButtonsNote: '用车机的媒体卡片暂停和播放。开启时会响一声短促轻柔的提示音，之后放一段听不见的声音来显示卡片。',
+  carButtonsNote: '用车机的媒体卡片暂停和播放。开启时会响一声短促轻柔的提示音，之后放一段听不见的声音来显示卡片。测试时可能会短暂打开麦克风，仅打开，绝不录音。',
   carKick: '可听提示音（测试）',
   carKickNote: '调试用，打开统计信息时显示：点选后立即在静音循环之外播放这段声音，用来找出车机媒体卡片需要什么。',
   carKickSeconds: '{n} 秒',
   carKickLoop: '可听循环',
   carKickClip: '真实音频片段',
+  carKickMic2s: '麦克风（2 秒）',
+  carKickMicHold: '麦克风（保持）',
 }
 
 const es: Record<StringKey, string> = {
@@ -240,12 +244,14 @@ const es: Record<StringKey, string> = {
   qualityAdviceUp: 'La red va mejor: volver a {name}',
   cancel: 'Cancelar',
   carButtons: 'Botones multimedia del coche',
-  carButtonsNote: 'Pausa y reproduce desde la tarjeta multimedia del coche. Empieza con un tono breve y suave y luego reproduce uno inaudible para mostrarla.',
+  carButtonsNote: 'Pausa y reproduce desde la tarjeta multimedia del coche. Empieza con un tono breve y suave y luego reproduce uno inaudible para mostrarla. La prueba puede abrir el micrófono un momento, solo abrirlo: nunca graba nada.',
   carKick: 'Inicio audible (prueba)',
   carKickNote: 'Depuración, visible con Estadísticas activadas: reproduce este sonido ya, junto al silencioso, para ver qué hace aparecer la tarjeta multimedia del coche.',
   carKickSeconds: '{n} s',
   carKickLoop: 'Bucle audible',
   carKickClip: 'Clip real',
+  carKickMic2s: 'Micro (2 s)',
+  carKickMicHold: 'Micro (mantener)',
 }
 
 const ja: Record<StringKey, string> = {
@@ -319,12 +325,14 @@ const ja: Record<StringKey, string> = {
   qualityAdviceUp: '回線が回復しました：{name}に戻す',
   cancel: 'キャンセル',
   carButtons: '車のメディアボタン',
-  carButtonsNote: '車のメディアカードから一時停止・再生できます。始めに短く小さな音が鳴り、その後は表示のため聞こえない音を流します。',
+  carButtonsNote: '車のメディアカードから一時停止・再生できます。始めに短く小さな音が鳴り、その後は表示のため聞こえない音を流します。テストでは一時的にマイクを開くことがありますが、開くだけで録音は一切しません。',
   carKick: '可聴の開始音（テスト）',
   carKickNote: 'デバッグ用、統計表示中のみ：選ぶとすぐ無音の音と並べて再生し、車のメディアカードが出る条件を探します。',
   carKickSeconds: '{n} 秒',
   carKickLoop: '可聴ループ',
   carKickClip: '実音声クリップ',
+  carKickMic2s: 'マイク（2 秒）',
+  carKickMicHold: 'マイク（保持）',
 }
 
 const ko: Record<StringKey, string> = {
@@ -398,12 +406,14 @@ const ko: Record<StringKey, string> = {
   qualityAdviceUp: '네트워크가 좋아졌습니다: {name}(으)로 복귀',
   cancel: '취소',
   carButtons: '차량 미디어 버튼',
-  carButtonsNote: '차량 미디어 카드에서 일시정지·재생합니다. 처음에 짧고 작은 소리가 나고, 이후 카드를 표시하려고 들리지 않는 소리를 재생합니다.',
+  carButtonsNote: '차량 미디어 카드에서 일시정지·재생합니다. 처음에 짧고 작은 소리가 나고, 이후 카드를 표시하려고 들리지 않는 소리를 재생합니다. 테스트 중 마이크를 잠깐 열 수 있지만 열기만 할 뿐 절대 녹음하지 않습니다.',
   carKick: '들리는 시작음 (테스트)',
   carKickNote: '디버그용, 통계를 켰을 때만 표시: 고르면 바로 무음 소리와 함께 재생해 차량 미디어 카드가 뜨는 조건을 찾습니다.',
   carKickSeconds: '{n}초',
   carKickLoop: '들리는 반복음',
   carKickClip: '실제 오디오 클립',
+  carKickMic2s: '마이크 (2초)',
+  carKickMicHold: '마이크 (유지)',
 }
 
 const de: Record<StringKey, string> = {
@@ -477,12 +487,14 @@ const de: Record<StringKey, string> = {
   qualityAdviceUp: 'Das Netz ist besser: zurück zu {name}',
   cancel: 'Abbrechen',
   carButtons: 'Medientasten des Autos',
-  carButtonsNote: 'Pause und Wiedergabe über die Medienkarte des Autos. Beginnt mit einem kurzen leisen Ton und spielt dann einen unhörbaren Ton.',
+  carButtonsNote: 'Pause und Wiedergabe über die Medienkarte des Autos. Beginnt mit einem kurzen leisen Ton und spielt dann einen unhörbaren Ton. Der Test kann kurz das Mikrofon öffnen, nur öffnen: Es wird nie etwas aufgenommen.',
   carKick: 'Hörbarer Start (Test)',
   carKickNote: 'Debug, nur bei eingeschalteter Statistik: spielt diesen Ton sofort neben dem unhörbaren, um herauszufinden, was die Medienkarte des Autos anzeigt.',
   carKickSeconds: '{n} s',
   carKickLoop: 'Hörbare Schleife',
   carKickClip: 'Echter Clip',
+  carKickMic2s: 'Mikro (2 s)',
+  carKickMicHold: 'Mikro (halten)',
 }
 
 const TABLES: Record<Lang, Record<StringKey, string>> = { en, zh, es, ja, ko, de }

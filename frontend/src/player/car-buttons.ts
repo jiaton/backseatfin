@@ -1,4 +1,5 @@
 import defaultClipUrl from './assets/car-clip.mp3'
+import { createMicHold, type MicDiag, type MicMode, type MicNavigator } from './car-mic'
 
 /** Optional (off by default, a switch in the settings sheet): the car's media card and its
  * play/pause button. The player has no media element (canvas + Web Audio), and a car
@@ -68,6 +69,14 @@ import defaultClipUrl from './assets/car-clip.mp3'
  * yet at a tap = counted (`clipEarly`) and tried again on the next tap. After it, the
  * loop, metadata and handlers behave as before.
  *
+ * EXPERIMENT, the microphone (presets `mic-2s` and `mic-hold`; car-mic.ts, read its
+ * header): the real clip brought no card either (1.2.5), and muxtower's card shows only
+ * in its Live mode, which holds the microphone. So these presets also OPEN the microphone
+ * in the host page (only opened, then every track stopped: never read, recorded or sent):
+ * for 2 s, or while the switch is on. On the unlocking tap (once per page; 'hold' again on
+ * switching on) and on every explicit pick unless the permission is denied. The loop,
+ * metadata and handlers go on as before, and are set again once it's granted.
+ *
  * What happened is kept in `diag` for the stats panel: we can't see the car's side. */
 
 const KEY = 'backseatfin:car-buttons'
@@ -93,8 +102,11 @@ const AUDIBLE_HZ = 262
 const AUDIBLE_DBFS = -36
 /** The kick's length presets, in seconds, or the audible loop. Debug: picked in the
  * settings sheet while Stats is on, to find what the car's media card needs. */
-export const KICK_PRESETS = ['0.4', '1', '2', '3', '5', 'loop', 'clip'] as const
+export const KICK_PRESETS = ['0.4', '1', '2', '3', '5', 'loop', 'clip', 'mic-2s', 'mic-hold'] as const
 export type KickPreset = (typeof KICK_PRESETS)[number]
+/** The presets that open the microphone (car-mic.ts), and for how long. */
+const MIC_MODE: Partial<Record<KickPreset, MicMode>> = { 'mic-2s': '2s', 'mic-hold': 'hold' }
+type ToneKick = Exclude<KickPreset, 'clip' | 'mic-2s' | 'mic-hold'>
 export const DEFAULT_KICK: KickPreset = '0.4'
 const KICK_KEY = 'backseatfin:car-kick'
 /** The real clip's type: an encoded mp3, never a generated WAV. */
@@ -339,6 +351,12 @@ export interface CarMediaDiag {
   /** Times it was due (a tap, or the load's try) before it was loaded; the next tap
    * tries again. */
   clipEarly?: number
+  /** The microphone (experiment, car-mic.ts): only with `kick`. */
+  micPerm?: MicDiag['micPerm']
+  mic?: MicDiag['mic']
+  micOpen?: boolean
+  micOpenedAt?: number
+  micClosedAt?: number
 }
 
 export type PauseIgnored = 'ours' | 'off' | 'detached'
@@ -424,6 +442,10 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     ...(opts.kick ? { clipLoad: 'none' as const, clipPlay: 'none', clipEarly: 0 } : {}),
   }
 
+  // The microphone, opened (never read) in the page that holds the session: the top page
+  // under Emby's layer (where muxtower holds it too), else this one.
+  const mic = opts.kick ? createMicHold(host.navigator as MicNavigator, { now }) : undefined
+
   const toggle = () => (player.paused() ? player.play() : player.pause())
   if (preset === 'clip') loadClip() // ready before the first tap
 
@@ -479,7 +501,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
 
   /** A kick of this length's element (or the audible loop's): in the loop's realm, one
    * per length per page, made at its first kick. */
-  function clipElement(p: Exclude<KickPreset, 'clip'>) {
+  function clipElement(p: ToneKick) {
     const made = clips.get(p)
     if (made) return made
     const loops = p === 'loop'
@@ -524,7 +546,12 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
   function kick(explicit = false) {
     for (const [p, other] of clips) if (p !== preset) other.pause()
     if (preset === 'clip') return playClip(explicit)
-    const audio = clipElement(preset)
+    const micMode = MIC_MODE[preset]
+    if (micMode) {
+      if (!explicit || mic?.dueOnPick()) mic?.holdMic(micMode, assert) // synchronously, in the tap
+      return
+    }
+    const audio = clipElement(preset as ToneKick)
     diag.kicks!++
     diag.kick = 'pending'
     let p: Promise<void> | undefined
@@ -606,8 +633,9 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
 
   /** Whether start() kicks: the real clip until it has played once on this page (or a
    * tap found it unloaded); the WAV kicks on switching on and until one played. */
-  function kickDue(switched: boolean) {
+  function kickDue(switched: boolean, tap: boolean) {
     if (!opts.kick) return false
+    if (MIC_MODE[preset]) return (tap || switched) && !!mic?.dueOnTap(switched && preset === 'mic-hold')
     if (preset === 'clip') return (!clipDone || clipWanted) && diag.clipPlay !== 'pending'
     return switched || !kicked
   }
@@ -769,24 +797,25 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       return on
     },
     diag(): Readonly<CarMediaDiag> {
-      return { ...diag, ...metadataNow(), ...pageNow(), on, elPaused: el?.paused, actions: { ...diag.actions } }
+      return { ...diag, ...metadataNow(), ...pageNow(), ...mic?.diag(), on, elPaused: el?.paused, actions: { ...diag.actions } }
     },
     /** Starts the loop. Without a tap on the page yet, the browser refuses: call again
      * from a tap (synchronously in its handler). Returns once play() settled.
-     * `switched`: the viewer just turned the switch on (a kick, with `kick` set). */
-    start({ switched = false }: { switched?: boolean } = {}): Promise<void> {
+     * `switched`: the viewer just turned the switch on (a kick, with `kick` set). `tap`:
+     * called in a tap (the microphone presets open it only in one). */
+    start({ switched = false, tap = false }: { switched?: boolean; tap?: boolean } = {}): Promise<void> {
       on = true
       if (detached) return Promise.resolve()
       ours = false
       const audio = element()
-      loadClip()
-      const kickNow = kickDue(switched)
+      if (!MIC_MODE[preset]) loadClip() // ready for a pick; the microphone path fetches nothing
+      const kickNow = kickDue(switched, tap)
       if (diag.play === 'pending') return Promise.resolve()
       if (!audio.paused) {
         // Kept playing from before (another layer): ours from now on. The real clip is
         // due at every tap until it played; the WAV kicks only on switching on.
         diag.play = 'ok'
-        if (kickNow && (switched || preset === 'clip')) kick()
+        if (kickNow && (switched || preset === 'clip' || MIC_MODE[preset])) kick()
         assert()
         return Promise.resolve()
       }
@@ -801,6 +830,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       clearTimers()
       el?.pause()
       silenceClips()
+      mic?.releaseMic()
       resumeAfterKick = false
       handlers(false)
       if (session) session.metadata = null
@@ -813,6 +843,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     establish(p: KickPreset) {
       preset = p
       diag.kickLen = p
+      mic?.releaseMic() // another pick: closed (a microphone pick opens it again below)
       if (p !== 'loop') clips.get('loop')?.pause() // leaving the audible loop: silent again
       if (p === 'clip') loadClip()
       if (!opts.kick || !on || detached) return
@@ -834,6 +865,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       detached = true
       ours = true
       clearTimers()
+      mic?.releaseMic() // its tracks live in the top page: stopped before the layer goes
       try {
         el?.pause()
         for (const [type, fn] of listeners) el?.removeEventListener(type, fn)
