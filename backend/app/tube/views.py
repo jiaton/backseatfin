@@ -1,5 +1,6 @@
 """Mapping stored rows and YouTube cards to API shapes (shared by both routers)."""
 
+import re
 from collections.abc import Iterable
 
 from fastapi import HTTPException, status
@@ -11,6 +12,17 @@ from app.tube.ports import TubeUnavailableError, VideoCard
 from app.tube.schemas import TubeChannelCardOut, TubePlaylistCardOut, TubeVideoCardOut
 from app.tube.service import InvalidIdError
 from app.tube.urls import video_thumbnail
+
+
+# What plays next when a video ends: a YouTube playlist (its order), a followed
+# playlist's home row (newest added first), or "watch later".
+PLAY_LIST = re.compile(r"^(?:(playlist|shelf):([A-Za-z0-9_-]{10,64})|(later))$")
+
+
+def list_playlist(play_list: str | None) -> str | None:
+    """The playlist id of a `list` (playlist:<id> or shelf:<id>), else None."""
+    m = PLAY_LIST.match(play_list or "")
+    return m.group(2) if m else None
 
 
 def http_error(e: Exception) -> HTTPException:

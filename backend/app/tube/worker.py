@@ -1,4 +1,5 @@
-"""Background loop: re-read followed channels and playlists, prune the image cache."""
+"""Background loop: re-read followed channels and playlists, retry playlist removals
+(Google), prune the image cache."""
 
 import asyncio
 import contextlib
@@ -7,6 +8,7 @@ from collections.abc import Callable
 
 from sqlmodel import Session
 
+from app.tube.google_removals import PlaylistRemovals
 from app.tube.library import TubeLibrary
 from app.tube.playlists import PlaylistLibrary
 from app.tube.service import TubeService
@@ -17,8 +19,9 @@ log = logging.getLogger(__name__)
 class FeedRefreshLoop:
     def __init__(
         self, library: TubeLibrary, playlists: PlaylistLibrary, tube: TubeService,
-        session_factory: Callable[[], Session], interval_seconds: int,
+        session_factory: Callable[[], Session], interval_seconds: int, removals: PlaylistRemovals | None = None,
     ) -> None:
+        self._removals = removals
         self._library = library
         self._playlists = playlists
         self._tube = tube
@@ -41,6 +44,8 @@ class FeedRefreshLoop:
                 with self._session_factory() as session:
                     await self._library.refresh_all(session)
                     await self._playlists.refresh_all(session)
+                    if self._removals is not None:  # retries, and what waited for a new quota day
+                        await self._removals.run_pending(session)
                 self._tube.prune_images()
             except Exception:
                 log.exception("feed refresh iteration failed")

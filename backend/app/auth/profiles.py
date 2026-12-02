@@ -71,12 +71,16 @@ class ProfileService:
         session.refresh(profile)
         return profile
 
-    def remove(self, session: Session, profile_id: int) -> None:
-        """A friend's profile with everything in it: its devices are signed out (their
-        rows go, so their cookies are unknown), its invite and its library go."""
+    def check_removable(self, session: Session, profile_id: int) -> Profile:
         profile = self.get(session, profile_id)
         if profile.is_owner:
             raise ProfileConflictError("the owner's profile can't be removed")
+        return profile
+
+    def remove(self, session: Session, profile_id: int) -> None:
+        """A friend's profile with everything in it: its devices are signed out (their
+        rows go, so their cookies are unknown), its invite and its library go."""
+        profile = self.check_removable(session, profile_id)
         session.exec(delete(Device).where(col(Device.profile_id) == profile_id))
         session.exec(delete(Invite).where(col(Invite.profile_id) == profile_id))
         session.delete(profile)

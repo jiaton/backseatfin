@@ -62,6 +62,9 @@ class PlaylistFollow(SQLModel, table=True):
     profile_id: int = Field(primary_key=True)
     playlist_id: str = Field(primary_key=True, index=True)
     followed_at: datetime = Field(default_factory=utcnow)
+    # Remove a video from the playlist on YouTube once this profile has watched it to
+    # the end (only a playlist the profile's Google account owns; google_service.py).
+    remove_after_play: bool = False
 
 
 class PlaylistItem(SQLModel, table=True):
@@ -124,5 +127,53 @@ class ProfileInbox(SQLModel, table=True):
     dismissed_at: datetime | None = None
 
 
-# Rows that belong to one profile (removed with it).
-PER_PROFILE = (ChannelFollow, PlaylistFollow, ProfileWatched, ProfileLater, ProfileSearch, ProfileInbox)
+class GoogleAccount(SQLModel, table=True):
+    """A profile's Google account, connected to edit its own YouTube playlists (the
+    official Data API with OAuth; docs/google.md). The refresh token is stored encrypted
+    (AES-GCM, GOOGLE_TOKEN_KEY); access tokens live in memory only."""
+
+    profile_id: int = Field(primary_key=True)
+    channel_id: str
+    channel_title: str
+    refresh_token_enc: str
+    scopes: str
+    connected_at: datetime = Field(default_factory=utcnow)
+    # Google refused the refresh token (revoked, password changed): connect again.
+    needs_reconnect: bool = False
+    last_error: str | None = None
+
+
+class PlaylistRemoval(SQLModel, table=True):
+    """A video taken out of one of the profile's own playlists on YouTube: after
+    watching it (`auto`) or by hand. A queue (survives restarts and quota days) and
+    the record an Undo puts it back from (same position)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: int = Field(index=True)
+    playlist_id: str
+    video_id: str = Field(index=True)
+    auto: bool = False
+    # pending → done | failed; undone after an Undo.
+    state: str = Field(default="pending", index=True)
+    tries: int = 0
+    last_error: str | None = None
+    # Not before this (a quota day ends at midnight Pacific time).
+    next_try_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    done_at: datetime | None = None
+    # From YouTube, when it was removed: Undo inserts it at the same position.
+    playlist_item_id: str | None = None
+    position: int | None = None
+    # The local playlist row it was (put back by Undo, or when the removal fails).
+    title: str | None = None
+    channel_id: str | None = None
+    channel_name: str | None = None
+    duration_seconds: int | None = None
+    seen_at: datetime | None = None
+
+
+# Rows that belong to one profile (removed with it). A GoogleAccount is revoked at
+# Google before (container.remove_profile); this only makes sure the row goes.
+PER_PROFILE = (
+    ChannelFollow, PlaylistFollow, ProfileWatched, ProfileLater, ProfileSearch, ProfileInbox, PlaylistRemoval, GoogleAccount,
+)

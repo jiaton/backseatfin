@@ -9,7 +9,7 @@ from datetime import timedelta
 from sqlmodel import Session, col, delete, select
 
 from app.tube.library import NotFollowingError
-from app.tube.models import Playlist, PlaylistFollow, PlaylistItem, utcnow
+from app.tube.models import Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, utcnow
 from app.tube.ports import TubeUnavailableError
 from app.tube.service import TubeService
 
@@ -27,6 +27,13 @@ class PlaylistLibrary:
             select(Playlist).join(PlaylistFollow, col(PlaylistFollow.playlist_id) == col(Playlist.playlist_id))
             .where(col(PlaylistFollow.profile_id) == profile_id).order_by(col(PlaylistFollow.followed_at))
         ).all()
+
+    def remove_after_play(self, session: Session, profile_id: int) -> set[str]:
+        """The profile's followed playlists with "remove after play" on."""
+        return set(session.exec(
+            select(PlaylistFollow.playlist_id).where(col(PlaylistFollow.profile_id) == profile_id)
+            .where(col(PlaylistFollow.remove_after_play).is_(True))
+        ).all())
 
     def is_following(self, session: Session, profile_id: int, playlist_id: str) -> bool:
         return session.get(PlaylistFollow, (profile_id, playlist_id)) is not None
@@ -74,8 +81,14 @@ class PlaylistLibrary:
         now = utcnow()
         first_read = playlist.last_checked_at is None
         known = {i.video_id: i for i in session.exec(select(PlaylistItem).where(col(PlaylistItem.playlist_id) == playlist.playlist_id))}
-        ids = [v.id for v in page.videos]
-        for index, video in enumerate(page.videos):
+        # Taken out here, not yet on YouTube (google_removals): stays out meanwhile.
+        leaving = set(session.exec(
+            select(PlaylistRemoval.video_id).where(col(PlaylistRemoval.playlist_id) == playlist.playlist_id)
+            .where(col(PlaylistRemoval.state) == "pending")
+        ).all())
+        videos = [v for v in page.videos if v.id not in leaving]
+        ids = [v.id for v in videos]
+        for index, video in enumerate(videos):
             item = known.get(video.id)
             if item is None:
                 # First read: YouTube lists a playlist oldest-added first, so later = newer.

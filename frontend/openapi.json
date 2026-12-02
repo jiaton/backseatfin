@@ -62,6 +62,161 @@
         "title": "DeviceOut",
         "type": "object"
       },
+      "GoogleAccountStateOut": {
+        "description": "One profile's Google account (Members, the owner's).",
+        "properties": {
+          "available": {
+            "description": "The server has Google set up (docs/google.md); false: hide all of it",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "channel_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Title"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "needs_reconnect": {
+            "default": false,
+            "description": "Google refused the stored sign-in: show \"Reconnect Google\"",
+            "title": "Needs Reconnect",
+            "type": "boolean"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available",
+          "connected",
+          "profile_id"
+        ],
+        "title": "GoogleAccountStateOut",
+        "type": "object"
+      },
+      "GoogleConnectOut": {
+        "properties": {
+          "url": {
+            "description": "Google's consent page: go there (top-level navigation); it comes back to /settings?google=\u2026",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "GoogleConnectOut",
+        "type": "object"
+      },
+      "GoogleErrorDetail": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "not_connected",
+              "reconnect",
+              "not_owned",
+              "not_found",
+              "quota",
+              "unavailable"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "GoogleErrorDetail",
+        "type": "object"
+      },
+      "GoogleErrorOut": {
+        "description": "409 (not_connected, reconnect, not_owned, not_found) or 503 (quota, unavailable).",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/GoogleErrorDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "GoogleErrorOut",
+        "type": "object"
+      },
+      "GoogleStatusOut": {
+        "properties": {
+          "available": {
+            "description": "The server has Google set up (docs/google.md); false: hide all of it",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "channel_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Title"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "needs_reconnect": {
+            "default": false,
+            "description": "Google refused the stored sign-in: show \"Reconnect Google\"",
+            "title": "Needs Reconnect",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "connected"
+        ],
+        "title": "GoogleStatusOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -747,6 +902,69 @@
         "title": "TubeCueOut",
         "type": "object"
       },
+      "TubeFollowedPlaylistOut": {
+        "properties": {
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "owned": {
+            "default": false,
+            "description": "The profile's connected Google account owns it (false: not connected, or someone else's)",
+            "title": "Owned",
+            "type": "boolean"
+          },
+          "remove_after_play": {
+            "default": false,
+            "description": "Videos are removed from it on YouTube once watched (only when owned)",
+            "title": "Remove After Play",
+            "type": "boolean"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "video_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Count"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "TubeFollowedPlaylistOut",
+        "type": "object"
+      },
       "TubeFollowingOut": {
         "properties": {
           "channels": {
@@ -758,7 +976,7 @@
           },
           "playlists": {
             "items": {
-              "$ref": "#/components/schemas/TubePlaylistCardOut"
+              "$ref": "#/components/schemas/TubeFollowedPlaylistOut"
             },
             "title": "Playlists",
             "type": "array"
@@ -1008,6 +1226,93 @@
         "title": "TubeProgressIn",
         "type": "object"
       },
+      "TubeRemovalOut": {
+        "description": "A video taken out of one of the profile's own playlists on YouTube.",
+        "properties": {
+          "auto": {
+            "description": "Removed because it was watched (the playlist's switch), not by hand",
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "description": "For POST /api/tube/removals/{id}/undo",
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last try failed: reconnect, quota, not_owned, unavailable\u2026",
+            "title": "Last Error"
+          },
+          "playlist_id": {
+            "title": "Playlist Id",
+            "type": "string"
+          },
+          "playlist_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playlist Title"
+          },
+          "state": {
+            "description": "pending: queued (retried, or waiting for a new quota day); done: gone on YouTube; failed: given up (it's still in the playlist); undone: put back",
+            "enum": [
+              "pending",
+              "done",
+              "failed",
+              "undone"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "playlist_id",
+          "playlist_title",
+          "video_id",
+          "auto",
+          "state",
+          "last_error",
+          "created_at"
+        ],
+        "title": "TubeRemovalOut",
+        "type": "object"
+      },
+      "TubeRemoveAfterPlayIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "TubeRemoveAfterPlayIn",
+        "type": "object"
+      },
       "TubeSearchOut": {
         "properties": {
           "channels": {
@@ -1187,6 +1492,18 @@
           },
           "later": {
             "title": "Later",
+            "type": "boolean"
+          },
+          "list_owned": {
+            "default": false,
+            "description": "The `list` asked with (playlist:<id> / shelf:<id>) is a playlist the profile's Google account owns: offer \"Remove from playlist\"",
+            "title": "List Owned",
+            "type": "boolean"
+          },
+          "list_remove_after_play": {
+            "default": false,
+            "description": "That playlist removes a video by itself once it's watched (the profile's switch is on)",
+            "title": "List Remove After Play",
             "type": "boolean"
           },
           "video": {
@@ -1729,6 +2046,169 @@
         ]
       }
     },
+    "/api/google/accounts": {
+      "get": {
+        "description": "Every profile's Google account (Members; the owner's only).",
+        "operationId": "google_accounts_api_google_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GoogleAccountStateOut"
+                  },
+                  "title": "Response Google Accounts Api Google Accounts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Accounts",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/google/callback": {
+      "get": {
+        "description": "Where Google sends the browser back (GOOGLE_REDIRECT_URI). No sign-in needed: the\nstate is the credential. Always a redirect to /settings?google=connected|failed|denied,\nnever 401/403 (a stale tab or a stranger can't get anyone banned).",
+        "operationId": "google_callback_api_google_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Callback",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/google/connect": {
+      "post": {
+        "description": "Google's consent page for this profile (valid 10 minutes, once).",
+        "operationId": "google_connect_api_google_connect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Connect",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/google/disconnect": {
+      "post": {
+        "description": "Revoke this profile's Google account at Google and forget it.",
+        "operationId": "google_disconnect_api_google_disconnect_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Disconnect",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/google/status": {
+      "get": {
+        "description": "This profile's Google account (available: false = the server has none set up).",
+        "operationId": "google_status_api_google_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Status",
+        "tags": [
+          "google"
+        ]
+      }
+    },
     "/api/profiles": {
       "get": {
         "description": "The owner's first, then friends' in the order they were added.",
@@ -1796,7 +2276,7 @@
     },
     "/api/profiles/{profile_id}": {
       "delete": {
-        "description": "A friend's profile with its devices (signed out), invite and library.",
+        "description": "A friend's profile with its devices (signed out), invite, library and Google\naccount (revoked at Google).",
         "operationId": "remove_profile_api_profiles__profile_id__delete",
         "parameters": [
           {
@@ -1877,6 +2357,42 @@
         "summary": "Rename Profile",
         "tags": [
           "profiles"
+        ]
+      }
+    },
+    "/api/profiles/{profile_id}/google": {
+      "delete": {
+        "description": "Disconnect a profile's Google account (the owner's only); it connects again itself.",
+        "operationId": "google_disconnect_profile_api_profiles__profile_id__google_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Disconnect Profile",
+        "tags": [
+          "google"
         ]
       }
     },
@@ -2648,6 +3164,214 @@
         ]
       }
     },
+    "/api/tube/playlists/{playlist_id}/items/{video_id}": {
+      "delete": {
+        "description": "Remove the video from the profile's own playlist on YouTube, now (permanent there:\nundo with POST /api/tube/removals/{id}/undo). On an error nothing changed.",
+        "operationId": "remove_from_playlist_api_tube_playlists__playlist_id__items__video_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeRemovalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Remove From Playlist",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/tube/playlists/{playlist_id}/remove-after-play": {
+      "put": {
+        "description": "Remove videos from this followed playlist on YouTube once watched. Turning it on\nchecks the account owns it (409 not_owned / not_connected / reconnect).",
+        "operationId": "set_remove_after_play_api_tube_playlists__playlist_id__remove_after_play_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TubeRemoveAfterPlayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeFollowedPlaylistOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Set Remove After Play",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/tube/removals/{removal_id}/undo": {
+      "post": {
+        "description": "Put a removed video back into its playlist, at the position it had (by hand or\nafter watching). Undoing twice is no error.",
+        "operationId": "undo_removal_api_tube_removals__removal_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "removal_id",
+            "required": true,
+            "schema": {
+              "title": "Removal Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeRemovalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Undo Removal",
+        "tags": [
+          "google"
+        ]
+      }
+    },
     "/api/tube/search": {
       "get": {
         "operationId": "search_api_tube_search_get",
@@ -2745,6 +3469,7 @@
     },
     "/api/tube/videos/{video_id}": {
       "get": {
+        "description": "`list` (as on the player's URL): say whether it's one of the profile's own\nplaylists (`list_owned`), for \"Remove from playlist\".",
         "operationId": "video_api_tube_videos__video_id__get",
         "parameters": [
           {
@@ -2754,6 +3479,23 @@
             "schema": {
               "title": "Video Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "list",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "List"
             }
           }
         ],
@@ -2883,6 +3625,53 @@
         "summary": "Progress",
         "tags": [
           "tube"
+        ]
+      }
+    },
+    "/api/tube/videos/{video_id}/removals": {
+      "get": {
+        "description": "This video's removals from the profile's playlists in the last 6 hours, newest\nfirst (not undone ones). The player asks at the end, after its last progress report,\nto say \"Removed from <playlist>\" with Undo. Empty when Google isn't set up.",
+        "operationId": "video_removals_api_tube_videos__video_id__removals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TubeRemovalOut"
+                  },
+                  "title": "Response Video Removals Api Tube Videos  Video Id  Removals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Video Removals",
+        "tags": [
+          "google"
         ]
       }
     },

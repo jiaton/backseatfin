@@ -17,6 +17,10 @@ from app.emby.subtitles import SubtitleCache
 from app.stream.adapter import FfmpegTranscoder
 from app.stream.service import StreamService
 from app.tube.adapter import YtDlpTube
+from app.tube.google_adapter import HttpYouTubeAccount
+from app.tube.google_crypto import TokenKeyError, parse_key
+from app.tube.google_removals import PlaylistRemovals
+from app.tube.google_service import GoogleService
 from app.tube.history import TubeHistory, delete_profile_rows
 from app.tube.inbox import Inbox
 from app.tube.library import TubeLibrary
@@ -54,8 +58,27 @@ playlist_library = PlaylistLibrary(tube_service)
 tube_history = TubeHistory()
 inbox = Inbox()
 recommender = Recommender(tube_service)
-feed_refresh_loop = FeedRefreshLoop(tube_library, playlist_library, tube_service, _session, settings.feed_refresh_interval_seconds)
 
+
+def _google() -> GoogleService | None:
+    """A profile's Google account (its own playlists), only with all four settings."""
+    if not settings.google_configured:
+        return None
+    try:
+        key = parse_key(settings.google_token_key)
+    except TokenKeyError as e:
+        log.error("Google accounts are off: %s (docs/google.md)", e)
+        return None
+    port = HttpYouTubeAccount(settings.google_client_id, settings.google_client_secret, settings.google_redirect_uri)
+    return GoogleService(port, key)
+
+
+google_service = _google()
+playlist_removals = PlaylistRemovals(google_service, _session) if google_service else None
+feed_refresh_loop = FeedRefreshLoop(
+    tube_library, playlist_library, tube_service, _session, settings.feed_refresh_interval_seconds,
+    removals=playlist_removals,
+)
 
 
 def _forget_profile_library(session: Session, profile_id: int) -> None:
@@ -67,6 +90,21 @@ def _forget_profile_library(session: Session, profile_id: int) -> None:
 
 
 profile_service = ProfileService(_forget_profile_library)
+
+
+async def disconnect_google(session: Session, profile_id: int) -> None:
+    """Revoke the profile's Google account at Google and forget it (and its queue)."""
+    if playlist_removals is not None:
+        playlist_removals.forget_profile(session, profile_id)
+    if google_service is not None:
+        await google_service.disconnect(session, profile_id)
+
+
+async def remove_profile(session: Session, profile_id: int) -> None:
+    """A friend's profile goes: its Google account is revoked first (auth → tube)."""
+    profile_service.check_removable(session, profile_id)
+    await disconnect_google(session, profile_id)
+    profile_service.remove(session, profile_id)
 
 stream_service = StreamService(
     _transcoder(), max_concurrent=settings.max_concurrent_streams,

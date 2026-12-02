@@ -1,19 +1,18 @@
 """A profile's own YouTube library: home, history, watch later, following."""
 
 import asyncio
-import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session
 
 from app.auth.deps import current_profile, require_auth
-from app.container import playlist_library, recommender, tube_history, tube_library, tube_service
+from app.container import google_service, playlist_library, recommender, tube_history, tube_library, tube_service
 from app.core.db import get_session
 from app.tube.library import NotFollowingError
 from app.tube.ports import TubeUnavailableError
-from app.tube.schemas import TubeChannelCardOut, TubeFollowingOut, TubeHomeOut, TubePlaylistCardOut, TubePlaylistShelfOut, TubeVideoCardOut
+from app.tube.schemas import TubeChannelCardOut, TubeFollowedPlaylistOut, TubeFollowingOut, TubeHomeOut, TubePlaylistCardOut, TubePlaylistShelfOut, TubeVideoCardOut
 from app.tube.service import InvalidIdError
-from app.tube.views import cards, channel_card, http_error, playlist_card, stored
+from app.tube.views import PLAY_LIST, cards, channel_card, http_error, playlist_card, stored
 
 router = APIRouter(prefix="/api/tube", tags=["tube"], dependencies=[Depends(require_auth)])
 
@@ -56,11 +55,6 @@ async def home(session: Session = Depends(get_session), profile: int = Depends(c
     )
 
 
-# What plays next when a video ends: a YouTube playlist (its order), a followed
-# playlist's home row (newest added first), or "watch later".
-PLAY_LIST = re.compile(r"^(?:(playlist|shelf):([A-Za-z0-9_-]{10,64})|(later))$")
-
-
 @router.get("/next", response_model=TubeVideoCardOut | None)
 async def next_video(
     play_list: str = Query(alias="list", max_length=80), after: str = Query(max_length=20),
@@ -88,10 +82,20 @@ async def next_video(
 
 
 @router.get("/following", response_model=TubeFollowingOut)
-def following(session: Session = Depends(get_session), profile: int = Depends(current_profile)):
+async def following(session: Session = Depends(get_session), profile: int = Depends(current_profile)):
+    playlists = playlist_library.followed(session, profile)
+    # Which are the profile's own (its Google account's; cached 30 min, one call for all).
+    owned = await google_service.owned(session, profile, [p.playlist_id for p in playlists]) if google_service else set()
+    switches = playlist_library.remove_after_play(session, profile)
     return TubeFollowingOut(
         channels=[channel_card(c) for c in tube_library.followed(session, profile)],
-        playlists=[playlist_card(p) for p in playlist_library.followed(session, profile)],
+        playlists=[
+            TubeFollowedPlaylistOut(
+                **playlist_card(p).model_dump(), owned=p.playlist_id in owned,
+                remove_after_play=p.playlist_id in owned and p.playlist_id in switches,
+            )
+            for p in playlists
+        ],
     )
 
 

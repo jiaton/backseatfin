@@ -247,6 +247,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/google/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Accounts
+         * @description Every profile's Google account (Members; the owner's only).
+         */
+        get: operations["google_accounts_api_google_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Callback
+         * @description Where Google sends the browser back (GOOGLE_REDIRECT_URI). No sign-in needed: the
+         *     state is the credential. Always a redirect to /settings?google=connected|failed|denied,
+         *     never 401/403 (a stale tab or a stranger can't get anyone banned).
+         */
+        get: operations["google_callback_api_google_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Connect
+         * @description Google's consent page for this profile (valid 10 minutes, once).
+         */
+        post: operations["google_connect_api_google_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Disconnect
+         * @description Revoke this profile's Google account at Google and forget it.
+         */
+        post: operations["google_disconnect_api_google_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Status
+         * @description This profile's Google account (available: false = the server has none set up).
+         */
+        get: operations["google_status_api_google_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profiles": {
         parameters: {
             query?: never;
@@ -280,13 +382,34 @@ export interface paths {
         post?: never;
         /**
          * Remove Profile
-         * @description A friend's profile with its devices (signed out), invite and library.
+         * @description A friend's profile with its devices (signed out), invite, library and Google
+         *     account (revoked at Google).
          */
         delete: operations["remove_profile_api_profiles__profile_id__delete"];
         options?: never;
         head?: never;
         /** Rename Profile */
         patch: operations["rename_profile_api_profiles__profile_id__patch"];
+        trace?: never;
+    };
+    "/api/profiles/{profile_id}/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Google Disconnect Profile
+         * @description Disconnect a profile's Google account (the owner's only); it connects again itself.
+         */
+        delete: operations["google_disconnect_profile_api_profiles__profile_id__google_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/profiles/{profile_id}/invites": {
@@ -610,6 +733,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tube/playlists/{playlist_id}/items/{video_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove From Playlist
+         * @description Remove the video from the profile's own playlist on YouTube, now (permanent there:
+         *     undo with POST /api/tube/removals/{id}/undo). On an error nothing changed.
+         */
+        delete: operations["remove_from_playlist_api_tube_playlists__playlist_id__items__video_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tube/playlists/{playlist_id}/remove-after-play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Remove After Play
+         * @description Remove videos from this followed playlist on YouTube once watched. Turning it on
+         *     checks the account owns it (409 not_owned / not_connected / reconnect).
+         */
+        put: operations["set_remove_after_play_api_tube_playlists__playlist_id__remove_after_play_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tube/removals/{removal_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Removal
+         * @description Put a removed video back into its playlist, at the position it had (by hand or
+         *     after watching). Undoing twice is no error.
+         */
+        post: operations["undo_removal_api_tube_removals__removal_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tube/search": {
         parameters: {
             query?: never;
@@ -655,7 +841,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Video */
+        /**
+         * Video
+         * @description `list` (as on the player's URL): say whether it's one of the profile's own
+         *     playlists (`list_owned`), for "Remove from playlist".
+         */
         get: operations["video_api_tube_videos__video_id__get"];
         put?: never;
         post?: never;
@@ -696,6 +886,28 @@ export interface paths {
         put?: never;
         /** Progress */
         post: operations["progress_api_tube_videos__video_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tube/videos/{video_id}/removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Video Removals
+         * @description This video's removals from the profile's playlists in the last 6 hours, newest
+         *     first (not undone ones). The player asks at the end, after its last progress report,
+         *     to say "Removed from <playlist>" with Undo. Empty when Google isn't set up.
+         */
+        get: operations["video_removals_api_tube_videos__video_id__removals_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -748,6 +960,76 @@ export interface components {
             revoked_at: string | null;
             /** User Agent */
             user_agent: string;
+        };
+        /**
+         * GoogleAccountStateOut
+         * @description One profile's Google account (Members, the owner's).
+         */
+        GoogleAccountStateOut: {
+            /**
+             * Available
+             * @description The server has Google set up (docs/google.md); false: hide all of it
+             */
+            available: boolean;
+            /** Channel Title */
+            channel_title?: string | null;
+            /** Connected */
+            connected: boolean;
+            /** Connected At */
+            connected_at?: string | null;
+            /**
+             * Needs Reconnect
+             * @description Google refused the stored sign-in: show "Reconnect Google"
+             * @default false
+             */
+            needs_reconnect: boolean;
+            /** Profile Id */
+            profile_id: number;
+        };
+        /** GoogleConnectOut */
+        GoogleConnectOut: {
+            /**
+             * Url
+             * @description Google's consent page: go there (top-level navigation); it comes back to /settings?google=…
+             */
+            url: string;
+        };
+        /** GoogleErrorDetail */
+        GoogleErrorDetail: {
+            /** Message */
+            message: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_connected" | "reconnect" | "not_owned" | "not_found" | "quota" | "unavailable";
+        };
+        /**
+         * GoogleErrorOut
+         * @description 409 (not_connected, reconnect, not_owned, not_found) or 503 (quota, unavailable).
+         */
+        GoogleErrorOut: {
+            detail: components["schemas"]["GoogleErrorDetail"];
+        };
+        /** GoogleStatusOut */
+        GoogleStatusOut: {
+            /**
+             * Available
+             * @description The server has Google set up (docs/google.md); false: hide all of it
+             */
+            available: boolean;
+            /** Channel Title */
+            channel_title?: string | null;
+            /** Connected */
+            connected: boolean;
+            /** Connected At */
+            connected_at?: string | null;
+            /**
+             * Needs Reconnect
+             * @description Google refused the stored sign-in: show "Reconnect Google"
+             * @default false
+             */
+            needs_reconnect: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1005,12 +1287,37 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** TubeFollowedPlaylistOut */
+        TubeFollowedPlaylistOut: {
+            /** Channel Name */
+            channel_name?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Owned
+             * @description The profile's connected Google account owns it (false: not connected, or someone else's)
+             * @default false
+             */
+            owned: boolean;
+            /**
+             * Remove After Play
+             * @description Videos are removed from it on YouTube once watched (only when owned)
+             * @default false
+             */
+            remove_after_play: boolean;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
+            /** Title */
+            title: string;
+            /** Video Count */
+            video_count?: number | null;
+        };
         /** TubeFollowingOut */
         TubeFollowingOut: {
             /** Channels */
             channels: components["schemas"]["TubeChannelCardOut"][];
             /** Playlists */
-            playlists: components["schemas"]["TubePlaylistCardOut"][];
+            playlists: components["schemas"]["TubeFollowedPlaylistOut"][];
         };
         /** TubeHomeOut */
         TubeHomeOut: {
@@ -1099,6 +1406,49 @@ export interface components {
             /** Position Seconds */
             position_seconds: number;
         };
+        /**
+         * TubeRemovalOut
+         * @description A video taken out of one of the profile's own playlists on YouTube.
+         */
+        TubeRemovalOut: {
+            /**
+             * Auto
+             * @description Removed because it was watched (the playlist's switch), not by hand
+             */
+            auto: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * @description For POST /api/tube/removals/{id}/undo
+             */
+            id: number;
+            /**
+             * Last Error
+             * @description Why the last try failed: reconnect, quota, not_owned, unavailable…
+             */
+            last_error: string | null;
+            /** Playlist Id */
+            playlist_id: string;
+            /** Playlist Title */
+            playlist_title: string | null;
+            /**
+             * State
+             * @description pending: queued (retried, or waiting for a new quota day); done: gone on YouTube; failed: given up (it's still in the playlist); undone: put back
+             * @enum {string}
+             */
+            state: "pending" | "done" | "failed" | "undone";
+            /** Video Id */
+            video_id: string;
+        };
+        /** TubeRemoveAfterPlayIn */
+        TubeRemoveAfterPlayIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** TubeSearchOut */
         TubeSearchOut: {
             /** Channels */
@@ -1156,6 +1506,18 @@ export interface components {
             following: boolean;
             /** Later */
             later: boolean;
+            /**
+             * List Owned
+             * @description The `list` asked with (playlist:<id> / shelf:<id>) is a playlist the profile's Google account owns: offer "Remove from playlist"
+             * @default false
+             */
+            list_owned: boolean;
+            /**
+             * List Remove After Play
+             * @description That playlist removes a video by itself once it's watched (the profile's switch is on)
+             * @default false
+             */
+            list_remove_after_play: boolean;
             video: components["schemas"]["TubeVideoCardOut"];
         };
         /** ValidationError */
@@ -1548,6 +1910,115 @@ export interface operations {
             };
         };
     };
+    google_accounts_api_google_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleAccountStateOut"][];
+                };
+            };
+        };
+    };
+    google_callback_api_google_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_connect_api_google_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleConnectOut"];
+                };
+            };
+        };
+    };
+    google_disconnect_api_google_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    google_status_api_google_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStatusOut"];
+                };
+            };
+        };
+    };
     list_profiles_api_profiles_get: {
         parameters: {
             query?: never;
@@ -1653,6 +2124,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProfileOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_disconnect_profile_api_profiles__profile_id__google_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2258,6 +2758,158 @@ export interface operations {
             };
         };
     };
+    remove_from_playlist_api_tube_playlists__playlist_id__items__video_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeRemovalOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+        };
+    };
+    set_remove_after_play_api_tube_playlists__playlist_id__remove_after_play_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TubeRemoveAfterPlayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeFollowedPlaylistOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+        };
+    };
+    undo_removal_api_tube_removals__removal_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                removal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeRemovalOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+        };
+    };
     search_api_tube_search_get: {
         parameters: {
             query: {
@@ -2325,7 +2977,9 @@ export interface operations {
     };
     video_api_tube_videos__video_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                list?: string | null;
+            };
             header?: never;
             path: {
                 video_id: string;
@@ -2407,6 +3061,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    video_removals_api_tube_videos__video_id__removals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeRemovalOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

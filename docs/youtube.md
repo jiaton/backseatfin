@@ -123,6 +123,8 @@ usually forbid streaming video through them.
   time. (YouTube's machine translations of automatic captions aren't offered: YouTube
   refuses them to servers more often than not.)
 - **Live streams** play from the live edge (and don't go into "Continue watching").
+- **Remove watched videos from your own playlists** (optional): connect a profile's
+  Google account, see [google.md](google.md). Playing stays anonymous either way.
 
 ## When YouTube stops working
 

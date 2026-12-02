@@ -1,0 +1,120 @@
+# Google account: remove watched videos from your own playlists
+
+Optional, and only with the BackseatFin server ([youtube.md](youtube.md)). Each profile
+can connect its own Google account in Settings. Then, for each followed playlist that
+account **owns**, you can turn on **"Remove videos after watching"**, and remove a
+video from the playlist by hand from the video page or the player's "Up next" (with
+Undo).
+
+This uses YouTube's official **Data API v3** with **OAuth 2.0**, with the account owner's
+consent, and only for editing that account's playlists. It isn't a browser cookie and has
+nothing to do with playback: browsing and playing stay anonymous (yt-dlp, no Google
+account), and the stream never sees the token.
+
+Each self-hoster brings their own Google Cloud client (free). It takes about 15 minutes,
+once.
+
+## 1. A Google Cloud project with the YouTube Data API
+
+1. Open <https://console.cloud.google.com/>, sign in, and **create a project** (any name,
+   e.g. "BackseatFin").
+2. **APIs & Services → Library**: search **"YouTube Data API v3"** and **Enable** it.
+
+## 2. The OAuth consent screen
+
+**APIs & Services → OAuth consent screen** (in newer consoles: **Google Auth Platform**):
+
+1. User type **External**.
+2. App name (e.g. "BackseatFin"), your address as the support and developer contact.
+3. **Scopes** (Data access): add `https://www.googleapis.com/auth/youtube.force-ssl`
+   ("See, edit, and permanently delete your YouTube videos, ratings, comments and
+   captions"). It's the narrowest scope that can remove a playlist item; the server asks
+   for nothing else.
+4. **Test users**: add the Google accounts of everyone who'll connect (you, family).
+5. **Publish the app** ("Publishing status: In production" → **Publish app**). Don't skip
+   this: while the app is in "Testing", Google expires its refresh tokens after **7
+   days**, so every profile would have to connect again each week.
+
+You don't need Google's verification. An unverified app in production works for up to
+100 users; each sees "Google hasn't verified this app" once while connecting: **Advanced
+→ Go to BackseatFin (unsafe)** → continue. It's your own app on your own server.
+
+## 3. The OAuth client
+
+**APIs & Services → Credentials → Create credentials → OAuth client ID**:
+
+- Application type: **Web application**.
+- **Authorized redirect URIs**: your BackseatFin **app's** address (the admin site,
+  `APP_PORT` behind your reverse proxy, not the Emby car host) followed by
+  `/api/google/callback`, e.g.
+
+  ```
+  https://bsf.example.com/api/google/callback
+  ```
+
+Create it, and copy the **Client ID** and **Client secret**.
+
+## 4. `.env`
+
+```sh
+GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=...
+# Exactly the redirect URI from step 3.
+GOOGLE_REDIRECT_URI=https://bsf.example.com/api/google/callback
+# Encrypts the stored refresh tokens (32 random bytes, urlsafe base64).
+GOOGLE_TOKEN_KEY=...
+```
+
+Make the key with the image:
+
+```sh
+docker compose run --rm --no-deps backend backseatfin-keygen
+```
+
+or without it:
+
+```sh
+python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
+```
+
+Keep the key: without it the stored tokens can't be read, and every profile has to
+connect again. Then `docker compose up -d`. With all four set, Settings shows **Google
+account**; with any missing (or a key that isn't 32 bytes, which the log says), none of
+this shows.
+
+## Using it
+
+- **Settings → Google account → Connect Google**, best on a phone signed in to the
+  profile (typing a Google password in the car is no fun). Google shows its consent
+  page, then you're back in Settings: "Connected as <channel>".
+- **Settings → Following**: a switch per playlist your account owns. A video watched to
+  the end (within 30 s of it), wherever it was played, is then removed from every
+  followed playlist with the switch on. Playlists of other channels have no switch.
+- **Remove from playlist** shows where a video plays from one of your playlists. Removing
+  is permanent on YouTube; Undo puts it back at the same position.
+- YouTube's own "Watch later" and "Liked videos" can't be edited through the API (Google
+  doesn't allow it); only your real playlists can.
+- **Disconnect** revokes the access at Google and forgets it. The owner can disconnect
+  any profile's account in Members; removing a profile does it too. You can also revoke
+  it yourself at <https://myaccount.google.com/permissions>; the app then says
+  "Reconnect Google".
+
+## Quota
+
+Google gives each Cloud project 10,000 units a day, shared by every profile. Removing a
+video costs about 51 (a lookup, 1, and the delete, 50), Undo 50: roughly 190 removals a
+day, plenty for a household. If it runs out, removals wait for the next day (Google
+resets at midnight Pacific time) and happen then by themselves.
+
+## Security
+
+- The refresh token is stored encrypted (AES-GCM with `GOOGLE_TOKEN_KEY`) in the
+  server's database; access tokens are kept in memory only. Neither is logged, put in an
+  address, or sent to the browser.
+- Connecting is protected by a one-time state (128 random bits, 10 minutes, bound to the
+  profile) and PKCE. The server's and the web image's access logs leave out the code and
+  state on `/api/google/callback`. Your own reverse proxy may log full addresses: the
+  code there is single-use and useless without the client secret and the PKCE verifier,
+  but you can drop query strings for that path if you like.
+- Nothing Google-related ever answers 401/403, so fail2ban rules on those
+  ([reverse-proxy.md](reverse-proxy.md)) never trip over it.
