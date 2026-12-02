@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session
 
 from app.auth.deps import current_profile, require_auth
-from app.container import google_service, playlist_library, recommender, tube_history, tube_library, tube_service
+from app.container import google_service, playlist_library, playlist_removals, recommender, tube_history, tube_library, tube_service
 from app.core.db import get_session
 from app.tube.library import NotFollowingError
 from app.tube.ports import TubeUnavailableError
@@ -65,20 +65,29 @@ async def next_video(
     if m is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "unknown list")
     kind, playlist_id, later = m.groups()
+    seen = None  # a shelf's order (newest first)
     if later:
         order = [stored(session, profile, v) for v in tube_history.later(session, profile)]
     elif kind == "shelf":
-        order = [stored(session, profile, i) for i in playlist_library.shelf(session, profile, playlist_id, 500)]
+        items = playlist_library.shelf(session, profile, playlist_id, 500)
+        order, seen = [stored(session, profile, i) for i in items], [i.seen_at for i in items]
     else:
         try:
             order = cards(session, profile, (await tube_service.playlist(playlist_id)).videos)
         except (InvalidIdError, TubeUnavailableError) as e:
             raise http_error(e) from e
     ids = [v.id for v in order]
-    if after not in ids:
+    if after in ids:
+        start: int | None = ids.index(after) + 1
+    elif playlist_id and playlist_removals is not None:
+        # Taken out of the playlist meanwhile (its switch removes a video once it counts
+        # as watched, before the end): go on from where it was.
+        start = playlist_removals.continue_at(session, profile, playlist_id, after, seen, len(order))
+    else:
+        start = None
+    if start is None:
         return None
-    rest = order[ids.index(after) + 1:]
-    return next((v for v in rest if not v.is_live), None)
+    return next((v for v in order[start:] if not v.is_live), None)
 
 
 @router.get("/following", response_model=TubeFollowingOut)

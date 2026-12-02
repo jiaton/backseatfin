@@ -255,6 +255,23 @@ class PlaylistRemovals:
             .order_by(col(PlaylistRemoval.id).desc())
         ).all()
 
+    def continue_at(
+        self, session: Session, profile_id: int, playlist_id: str, video_id: str,
+        seen: Sequence[datetime | None] | None, length: int,
+    ) -> int | None:
+        """Where a list goes on after a video this profile took out of it (recently, not
+        undone): the index of the video that came after it. `seen`: a shelf's seen times
+        (newest first); None: YouTube's order (the position it had there). None: unknown."""
+        removal = next((r for r in self.recent(session, profile_id, video_id) if r.playlist_id == playlist_id), None)
+        if removal is None:
+            return None
+        if seen is not None:
+            if removal.seen_at is None:
+                return None
+            before = _aware(removal.seen_at)
+            return next((i for i, t in enumerate(seen) if t is not None and _aware(t) < before), length)
+        return removal.position if removal.position is not None and removal.position <= length else None
+
     def forget_profile(self, session: Session, profile_id: int) -> None:
         """Disconnected: nothing queued can run any more."""
         for removal in session.exec(
