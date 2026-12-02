@@ -347,6 +347,47 @@ def test_finishing_a_video_removes_it_only_from_owned_playlists_switched_on(owne
     ]
 
 
+def test_up_next_goes_on_after_the_video_the_switch_took_out(owner_client, google, session_factory):
+    """Regression: the switch takes a video out once it counts as watched (30 s before
+    the end), so at the end /next didn't find it in the list any more and said nothing."""
+    fake, service, removals, clock, spawned = google
+    _connected(owner_client)
+    tube_service._source.playlist_videos = [VideoCard("aaaaaaaaaaa", "First"), VideoCard(VID, "Big Buck Bunny"), VideoCard("ccccccccccc", "Third")]
+    assert owner_client.put(f"/api/tube/playlists/{MINE}/follow").status_code == 200
+    assert owner_client.put(f"/api/tube/playlists/{MINE}/remove-after-play", json={"enabled": True}).status_code == 200
+    fake.items[(MINE, VID)] = [RemoteItem("item-1", VID, 1)]
+
+    def nxt(kind):
+        r = owner_client.get("/api/tube/next", params={"list": f"{kind}:{MINE}", "after": VID})
+        assert r.status_code == 200, r.text
+        return r.json() and r.json()["id"]
+
+    before = {"shelf": nxt("shelf"), "playlist": nxt("playlist")}
+    assert before["shelf"] and before["playlist"] == "ccccccccccc"
+    owner_client.post(f"/api/tube/videos/{VID}/progress", json={"position_seconds": 620, "duration_seconds": 635})
+    with session_factory() as s:
+        assert s.get(PlaylistItem, (MINE, VID)) is None  # off the shelf: the switch did it
+    assert nxt("shelf") == before["shelf"]  # pending: from where it was on the shelf
+
+    asyncio.run(_run_pending(removals, session_factory))
+    # YouTube's own list no longer has it either (read again): its old position.
+    tube_service._source.playlist_videos = [VideoCard("aaaaaaaaaaa", "First"), VideoCard("ccccccccccc", "Third")]
+    tube_service._playlists.drop(MINE)
+    assert nxt("playlist") == "ccccccccccc"
+    assert nxt("shelf") == before["shelf"]
+    # Undone: it's back in the list, so it's found as before; a video never in it: nothing.
+    removal = owner_client.get(f"/api/tube/videos/{VID}/removals").json()[0]
+    owner_client.post(f"/api/tube/removals/{removal['id']}/undo")
+    assert nxt("shelf") == before["shelf"]
+    r = owner_client.get("/api/tube/next", params={"list": f"shelf:{MINE}", "after": "zzzzzzzzzzz"})
+    assert r.status_code == 200 and r.json() is None
+
+
+async def _run_pending(removals, session_factory):
+    with session_factory() as s:
+        await removals.run_pending(s)
+
+
 def test_a_failing_removal_is_retried_then_given_up(owner_client, google, session_factory):
     fake, service, removals, *_ = google
     _ready(owner_client, google, MINE)
