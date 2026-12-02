@@ -38,6 +38,20 @@ class Settings(BaseSettings):
     emby_url: str = "http://emby:8096"
     emby_api_key: str = ""
 
+    # Google account per profile, to remove watched videos from the profile's own YouTube
+    # playlists (docs/google.md). The official YouTube Data API with OAuth; playback and
+    # yt-dlp never see it. All four set = on; otherwise hidden.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # https://<admin host>/api/google/callback, exactly as in the Google Cloud client.
+    google_redirect_uri: str = ""
+    # Encrypts the stored refresh tokens: 32 bytes, urlsafe base64 (backseatfin-keygen).
+    google_token_key: str = ""
+
+    @property
+    def google_configured(self) -> bool:
+        return all((self.google_client_id, self.google_client_secret, self.google_redirect_uri, self.google_token_key))
+
 
 @lru_cache
 def get_settings() -> Settings:

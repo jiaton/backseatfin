@@ -1,0 +1,4 @@
+#!/bin/sh
+# docker compose run --rm --no-deps backend backseatfin-keygen → a GOOGLE_TOKEN_KEY for .env.
+cd /app
+exec python -m app.scripts.keygen

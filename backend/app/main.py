@@ -13,6 +13,7 @@ from app.container import feed_refresh_loop, subtitle_cache
 from app.core.db import engine, init_db
 from app.emby.routes import router as emby_router
 from app.stream.routes import router as stream_router
+from app.tube.google_routes import router as google_router
 from app.tube.inbox_routes import router as tube_inbox_router
 from app.tube.library_routes import router as tube_library_router
 from app.tube.routes import router as tube_router
@@ -24,18 +25,23 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 class _HidePairingIds(logging.Filter):
-    """The access log without the pairing id a car polls with (it collects the car's
-    sign-in): /api/auth/pairings/<id> → /api/auth/pairings/…"""
+    """The access log without credentials in addresses: the pairing id a car polls with
+    (it collects the car's sign-in), /api/auth/pairings/<id> → /api/auth/pairings/…, and
+    Google's code and state on /api/google/callback?… → /api/google/callback?…"""
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
         if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
-            record.args = (*args[:2], hide_pairing_id(args[2]), *args[3:])
+            record.args = (*args[:2], hide_credentials(args[2]), *args[3:])
         return True
 
 
 def hide_pairing_id(path: str) -> str:
     return re.sub(r"(/pairings/)(?!approve\b)[^/?]+", r"\1…", path)
+
+
+def hide_credentials(path: str) -> str:
+    return re.sub(r"(/google/callback\?).*", r"\1…", hide_pairing_id(path))
 
 
 logging.getLogger("uvicorn.access").addFilter(_HidePairingIds())
@@ -71,6 +77,7 @@ app.include_router(tube_router)
 app.include_router(tube_library_router)
 app.include_router(tube_inbox_router)
 app.include_router(emby_router)
+app.include_router(google_router)
 
 
 @app.get("/health")

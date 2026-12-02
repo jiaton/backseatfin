@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlmodel import Session
 
 from app.auth.deps import current_profile, require_auth
-from app.container import playlist_library, recommender, tube_history, tube_library, tube_service
+from app.container import google_service, playlist_library, playlist_removals, recommender, tube_history, tube_library, tube_service
 from app.core.db import get_session
 from app.tube.ports import SearchKind, TubeUnavailableError
 from app.tube.schemas import (
@@ -13,7 +13,7 @@ from app.tube.schemas import (
 )
 from app.tube.service import InvalidIdError
 from app.tube.urls import parse_link
-from app.tube.views import cards, http_error
+from app.tube.views import cards, http_error, list_playlist
 
 router = APIRouter(prefix="/api/tube", tags=["tube"], dependencies=[Depends(require_auth)])
 
@@ -43,12 +43,21 @@ def link(url: str = Query(min_length=1, max_length=500)):
 
 
 @router.get("/videos/{video_id}", response_model=TubeVideoOut)
-async def video(video_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
+async def video(
+    video_id: str, play_list: str | None = Query(None, alias="list", max_length=80),
+    session: Session = Depends(get_session), profile: int = Depends(current_profile),
+):
+    """`list` (as on the player's URL): say whether it's one of the profile's own
+    playlists (`list_owned`), for "Remove from playlist"."""
     try:
         details = await tube_service.video(video_id)
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
     watched = tube_history.watched(session, profile, video_id)
+    playlist_id = list_playlist(play_list)
+    list_owned = bool(
+        playlist_id and google_service and playlist_id in await google_service.owned(session, profile, [playlist_id])
+    )
     return TubeVideoOut(
         video=cards(session, profile, [details.card])[0],
         description=details.description,
@@ -57,6 +66,8 @@ async def video(video_id: str, session: Session = Depends(get_session), profile:
         finished=bool(watched and watched.finished),
         later=tube_history.is_later(session, profile, video_id),
         following=bool(details.card.channel_id and tube_library.is_following(session, profile, details.card.channel_id)),
+        list_owned=list_owned,
+        list_remove_after_play=bool(list_owned and playlist_id in playlist_library.remove_after_play(session, profile)),
     )
 
 
@@ -78,10 +89,14 @@ async def progress(video_id: str, body: TubeProgressIn, session: Session = Depen
         raise http_error(e) from e
     if details.card.is_live:
         return  # nothing to resume in a live stream
-    first_time = tube_history.watched(session, profile, video_id) is None
-    tube_history.record_progress(session, profile, details.card, body.position_seconds, body.duration_seconds)
-    if first_time:
+    before = tube_history.watched(session, profile, video_id)
+    was_finished = bool(before and before.finished)
+    row = tube_history.record_progress(session, profile, details.card, body.position_seconds, body.duration_seconds)
+    if before is None:
         recommender.invalidate(profile)
+    if row.finished and not was_finished and playlist_removals is not None:
+        # Watched to the end: out of the profile's own playlists that remove after play.
+        playlist_removals.after_finished(session, profile, video_id)
 
 
 @router.get("/channels/{channel_id}", response_model=TubeChannelOut)

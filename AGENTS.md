@@ -30,12 +30,15 @@ where the car blocks `<video>` but not `<canvas>`. Built and tested on Tesla (Ch
    - **Profiles** (`docs/profiles.md`): the owner's and up to 10 friends', each
      with its own history, follows, watch later, searches and recommendations; friends
      join by an invite link, cars by pairing from a signed-in phone.
+   - **Google account per profile** (optional, `docs/google.md`): removes watched
+     videos from the profile's own YouTube playlists. See "Google playlist editing".
    - Removed in 0.2: YouTube → Emby downloads (live play made them redundant, and many
      users have no Emby) and the car test page (the player's own messages and stats
      panel cover it). `core/db.py` drops their tables (`REMOVED_TABLES`).
 
 Self-hosted for one household and its friends (profiles). Talks to YouTube (yt-dlp, its RSS feeds and image
-hosts) and Emby (HTTP API, as the viewer or with the server key).
+hosts), Emby (HTTP API, as the viewer or with the server key) and, only when set up,
+Google's OAuth and YouTube Data API (`tube/google_adapter.py`, as a profile's account).
 
 ## Setup / Test / Run
 
@@ -119,7 +122,8 @@ browsing, the local library, followed playlists, recommendations, the
 stream resolver), `stream/` (resolver dispatch + ffmpeg). Per domain: `routes.py` → `service.py` → `ports.py` (Protocol) ←
 `adapter.py` (the only file importing yt_dlp, calling Emby over HTTP, or running
 ffmpeg; `tube/` has two: `adapter.py` = yt-dlp, `web_adapter.py` = httpx for RSS feeds,
-images and stream-URL checks). `tube/worker.py` holds the background loop; `tube/urls.py`,
+images and stream-URL checks; and `google_adapter.py` = httpx for Google's OAuth and
+the YouTube Data API, the only file calling Google with an account). `tube/worker.py` holds the background loop; `tube/urls.py`,
 `tube/formats.py`, `tube/cache.py` and `tube/recommend.py: pick` are pure. `auth/` has
 no external
 adapter of their own (DB session + in-memory stores); `auth/ports.py` declares the
@@ -166,7 +170,8 @@ device cookies (devices re-pair). Pairings, player sessions and the invite failu
 count are in memory by design.
 
 - **Per profile** (`tube/models.py`, key `(profile_id, …)`): `ChannelFollow`,
-  `PlaylistFollow`, `ProfileWatched`, `ProfileLater`, `ProfileSearch`, `ProfileInbox`. **Shared**
+  `PlaylistFollow` (+ `remove_after_play`), `ProfileWatched`, `ProfileLater`, `ProfileSearch`, `ProfileInbox`,
+  `GoogleAccount` (key `profile_id`), `PlaylistRemoval`. **Shared**
   (fetched once, whoever follows): `Channel`/`Playlist` (name, title, refresh state),
   `FeedVideo`, `PlaylistItem`. A profile's feed = `FeedVideo` joined with its
   `ChannelFollow`. Unfollowed by everyone (or the last follower's profile removed) →
@@ -183,7 +188,7 @@ count are in memory by design.
 
 - `tube/worker.py: FeedRefreshLoop`: every `FEED_REFRESH_INTERVAL_SECONDS` re-reads
   every channel and playlist at least one profile follows (each once, however many
-  follow it), then prunes the image cache.
+  follow it), runs the due playlist removals (Google), then prunes the image cache.
 - The container drops to `PUID:PGID` (`backend/entrypoint.sh`, default 1000:1000) after
   updating yt-dlp (`YTDLP_AUTO_UPDATE`).
 - Streams: `-re` paced; the WS route closes the generator with `aclosing` so ffmpeg dies
@@ -305,6 +310,51 @@ count are in memory by design.
   - Video page: a short strip (small picture, title, channel, Follow), the Play /
     Resume / Watch later row, then `VideoTabs` (Chapters first when there are any,
     Description, More from this channel), so all of it fits the car's first screen.
+
+## Google playlist editing
+
+Optional (`docs/google.md`; design and API: `docs/design-google.md`). A profile connects
+its own Google account; for each followed playlist that account owns, "remove after
+play" takes a video out of it on YouTube once watched, and the app can remove one by
+hand, with Undo.
+
+- **The official YouTube Data API v3 with OAuth 2.0, not cookies.** The "no YouTube
+  cookies" rule (Forbidden) still holds. Playback and browsing are unchanged and
+  anonymous: yt-dlp and the stream path never see the token, and nothing Google-account
+  related is ever used to play. `tube/google_adapter.py` is the only file calling Google.
+- On only with all four of `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `GOOGLE_REDIRECT_URI` (`https://<admin host>/api/google/callback`) and
+  `GOOGLE_TOKEN_KEY` (32 bytes urlsafe base64, `backseatfin-keygen`); else
+  `container.google_service` is None, `/api/google/status` says `available: false` and
+  the other routes 404 (a video's `removals` answer `[]`).
+- Code: `google_ports.py` (`YouTubeAccountPort`), `google_adapter.py`,
+  `google_service.py` (connect, tokens, ownership), `google_removals.py` (queue, by hand,
+  Undo), `google_crypto.py`, `google_routes.py`, `google_schemas.py`.
+- Connect: `POST /api/google/connect` → Google's URL, scope `youtube.force-ssl` only,
+  `access_type=offline`, `prompt=consent`, PKCE S256; the state (128 bits) is in memory,
+  10 min, one use, bound to the profile. `GET /api/google/callback` needs no sign-in and
+  always redirects to `/settings?google=connected|failed|denied`: never 401/403.
+- Tokens: the refresh token is in `GoogleAccount.refresh_token_enc` (AES-GCM, random
+  nonce per write, the profile id as associated data); access tokens in memory, refreshed
+  < 60 s before expiry. `invalid_grant` → `needs_reconnect`, nothing retried until the
+  profile reconnects. Google's refusals are 409 (`not_connected`, `reconnect`,
+  `not_owned`, `not_found`) or 503 (`quota`, `unavailable`) with `{detail: {reason,
+  message}}`.
+- Ownership: `playlists.list(id=…)` `snippet.channelId` == the account's channel
+  (`channels.list mine=true` at connect), cached 30 min per (profile, playlist); one call
+  for all of `/following`. A 403 later turns the switch off.
+- Remove after play: a video turning finished (`history.FINISHED_TAIL_S`, false → true,
+  wherever it was played) queues a `PlaylistRemoval` for each of the profile's followed
+  playlists with the switch on that hold it (`PlaylistItem`); the local row goes at once
+  (and a pending removal keeps it out on re-reads). Run at once in a task, retried by
+  `FeedRefreshLoop`; 5 tries; quota → next midnight Pacific. The player learns of it from
+  `GET /api/tube/videos/{id}/removals` (last 6 h) and undoes with
+  `POST /api/tube/removals/{id}/undo` (re-inserted at the kept `position`).
+- By hand: `DELETE /api/tube/playlists/{id}/items/{video_id}`, synchronous; an error
+  changes nothing. `GET /videos/{id}?list=` says `list_owned`.
+- Disconnect (`POST /api/google/disconnect`; the owner: `DELETE
+  /api/profiles/{id}/google`) and profile removal (`container.remove_profile`) revoke at
+  `oauth2.googleapis.com/revoke`, drop the queue, turn the switches off and delete the row.
 
 ## Emby and Jellyfin without a server
 
@@ -801,8 +851,13 @@ all of this true.
 Logs: the backend never logs tokens. ffmpeg gets the Emby token only via `-headers`.
 The pairing id a car polls with (`GET /api/auth/pairings/<id>`) is a credential too:
 uvicorn's access log (`_HidePairingIds` in `main.py`) and the web image's nginx access
-log (`log_format redacted`) write it as `…`/`...`. httpx logs at WARNING only (at INFO
-it logged every signed googlevideo URL).
+log (`log_format redacted`) write it as `…`/`...`; the same two hide the whole query
+of `/api/google/callback` (Google's code and state). httpx logs at WARNING only (at INFO
+it logged every signed googlevideo URL). **Google tokens** (a profile's own Google
+account, `docs/google.md`) are credentials like the rest: the refresh token encrypted at
+rest (`GOOGLE_TOKEN_KEY`), access tokens in memory only, both sent only in the
+`Authorization` header or a POST body, never logged, put in a URL or returned to the
+frontend.
 yt-dlp runs without YouTube cookies by design.
 
 ## Frontend rules
@@ -885,11 +940,14 @@ English first, then Chinese. A test checks the Chinese table has every key.
   else (no element, AudioContext, MediaRecorder, WebRTC, processing or network).
 - A long blocking call (yt-dlp) on the event loop: `asyncio.to_thread`. And a sync
   route (run in a thread) must not start event-loop tasks: make it `async`.
-- YouTube cookies anywhere in this repo or its env.
-- Any credential (API key, device/player cookie, Emby token) in a URL, browser storage
+- YouTube cookies anywhere in this repo or its env. (The Google account of
+  "Google playlist editing" is OAuth for the Data API, never cookies, and never used for
+  playback or by yt-dlp.)
+- Any credential (API key, device/player cookie, Emby token, Google token) in a URL, browser storage
   beyond the tab-scoped hand-off, or a log line (the one exception: the first start's
   one-time setup code).
-- A 401/403 for "not signed in yet" (see the fail2ban contract).
+- A 401/403 for "not signed in yet" (see the fail2ban contract), or for anything Google
+  refused (409/503 with a reason instead).
 - Gating car-only behaviour on the User-Agent (the car's UA has no "Tesla" token).
 - Imports in `src/inject/` beyond `./parse` (it must build to one standalone file).
 - The Jellyfin plugin acting in a browser nobody chose (car hostname or car mode).

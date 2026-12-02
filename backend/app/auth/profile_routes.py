@@ -8,7 +8,7 @@ from app.auth.deps import require_owner
 from app.auth.models import Profile
 from app.auth.profiles import ProfileConflictError, ProfileNotFoundError
 from app.auth.schemas import InviteOut, ProfileIn, ProfileOut
-from app.container import auth_service, profile_service
+from app.container import auth_service, profile_service, remove_profile as remove_profile_everywhere
 from app.core.db import get_session
 
 router = APIRouter(prefix="/api/profiles", tags=["profiles"], dependencies=[Depends(require_owner)])
@@ -50,10 +50,11 @@ def rename_profile(profile_id: int, body: ProfileIn, session: Session = Depends(
 
 
 @router.delete("/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_profile(profile_id: int, session: Session = Depends(get_session)):
-    """A friend's profile with its devices (signed out), invite and library."""
+async def remove_profile(profile_id: int, session: Session = Depends(get_session)):
+    """A friend's profile with its devices (signed out), invite, library and Google
+    account (revoked at Google)."""
     try:
-        profile_service.remove(session, profile_id)
+        await remove_profile_everywhere(session, profile_id)
     except ProfileNotFoundError as e:
         raise _not_found(e) from e
     except ProfileConflictError as e:

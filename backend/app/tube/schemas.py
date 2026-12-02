@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.types import UtcDatetime
@@ -74,6 +76,13 @@ class TubeVideoOut(BaseModel):
     finished: bool
     later: bool
     following: bool
+    list_owned: bool = Field(
+        False, description="The `list` asked with (playlist:<id> / shelf:<id>) is a playlist the profile's Google account "
+        "owns: offer \"Remove from playlist\"",
+    )
+    list_remove_after_play: bool = Field(
+        False, description="That playlist removes a video by itself once it's watched (the profile's switch is on)",
+    )
 
 
 class TubeProgressIn(BaseModel):
@@ -110,9 +119,34 @@ class TubeHomeOut(BaseModel):
     later: list[TubeVideoCardOut]
 
 
+class TubeFollowedPlaylistOut(TubePlaylistCardOut):
+    owned: bool = Field(False, description="The profile's connected Google account owns it (false: not connected, or someone else's)")
+    remove_after_play: bool = Field(False, description="Videos are removed from it on YouTube once watched (only when owned)")
+
+
 class TubeFollowingOut(BaseModel):
     channels: list[TubeChannelCardOut]
-    playlists: list[TubePlaylistCardOut]
+    playlists: list[TubeFollowedPlaylistOut]
+
+
+class TubeRemoveAfterPlayIn(BaseModel):
+    enabled: bool
+
+
+class TubeRemovalOut(BaseModel):
+    """A video taken out of one of the profile's own playlists on YouTube."""
+
+    id: int = Field(description="For POST /api/tube/removals/{id}/undo")
+    playlist_id: str
+    playlist_title: str | None
+    video_id: str
+    auto: bool = Field(description="Removed because it was watched (the playlist's switch), not by hand")
+    state: Literal["pending", "done", "failed", "undone"] = Field(
+        description="pending: queued (retried, or waiting for a new quota day); done: gone on YouTube; failed: given up "
+        "(it's still in the playlist); undone: put back",
+    )
+    last_error: str | None = Field(description="Why the last try failed: reconnect, quota, not_owned, unavailable…")
+    created_at: UtcDatetime
 
 
 class TubeSendIn(BaseModel):
