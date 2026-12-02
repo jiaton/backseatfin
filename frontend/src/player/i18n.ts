@@ -81,6 +81,24 @@ const en = {
   carButtons: 'Car media buttons (uses the microphone — the only way it works)',
   carButtonsNote: "Pause and play from the car's media card.",
   carButtonsMic: 'While on, the microphone stays open as long as the player is open, only so the car shows its media card. It is only opened: nothing is ever recorded, listened to or sent. The browser asks for permission the first time.',
+  // Up next: your own playlist (Google)
+  doneWith: 'Done with “{title}”?',
+  removeAndNext: 'Remove from {playlist} & play next',
+  removeFromList: 'Remove from {playlist}',
+  removedWatched: '✓ Removed from {playlist} (watched)',
+  removedFrom: '✓ Removed from {playlist}',
+  putBack: 'Put back in {playlist}',
+  undo: 'Undo',
+  thePlaylist: 'the playlist',
+  listEnd: 'End of the list',
+  close: 'Close',
+  rmNotOwned: "This playlist isn't yours: it can't be changed.",
+  rmReconnect: 'Google needs reconnecting: open Settings on your phone.',
+  rmNotConnected: 'Connect Google in Settings on your phone first.',
+  rmQuota: "Google's daily limit is used up. Try again tomorrow.",
+  rmNotFound: "It's no longer in the playlist.",
+  rmFailed: "Couldn't change the playlist. Try again later.",
+  upNextHeld: 'Up next',
 }
 export type StringKey = keyof typeof en
 /** Every key (for tests). */
@@ -159,6 +177,24 @@ const zh: Record<StringKey, string> = {
   carButtons: '车机媒体按键（通过麦克风，只能通过麦克风）',
   carButtonsNote: '用车机的媒体卡片暂停和播放。',
   carButtonsMic: '开启后，播放器打开期间麦克风会一直保持打开，仅为了让车机显示媒体卡片。只是打开，绝不录音、收听或发送任何内容。第一次开启时浏览器会请求权限。',
+  // Up next: your own playlist (Google)
+  doneWith: '「{title}」看完了？',
+  removeAndNext: '从 {playlist} 移除并播放下一个',
+  removeFromList: '从 {playlist} 移除',
+  removedWatched: '✓ 已从 {playlist} 移除（已看完）',
+  removedFrom: '✓ 已从 {playlist} 移除',
+  putBack: '已放回 {playlist}',
+  undo: '撤销',
+  thePlaylist: '播放列表',
+  listEnd: '列表已播完',
+  close: '关闭',
+  rmNotOwned: '这个播放列表不是你的，无法修改。',
+  rmReconnect: '需要重新连接 Google：在手机上打开设置。',
+  rmNotConnected: '请先在手机的设置里连接 Google。',
+  rmQuota: 'Google 今天的额度已用完，请明天再试。',
+  rmNotFound: '它已经不在播放列表里了。',
+  rmFailed: '无法修改播放列表，请稍后再试。',
+  upNextHeld: '下一个',
 }
 
 const es: Record<StringKey, string> = {
@@ -234,6 +270,24 @@ const es: Record<StringKey, string> = {
   carButtons: 'Botones multimedia del coche (usa el micrófono: es la única forma de que funcione)',
   carButtonsNote: 'Pausa y reproduce desde la tarjeta multimedia del coche.',
   carButtonsMic: 'Activado, el micrófono permanece abierto mientras el reproductor está abierto, solo para que el coche muestre su tarjeta multimedia. Solo se abre: nunca se graba, escucha ni envía nada. El navegador pide permiso la primera vez.',
+  // Up next: your own playlist (Google)
+  doneWith: '¿Terminaste «{title}»?',
+  removeAndNext: 'Quitar de {playlist} y ver el siguiente',
+  removeFromList: 'Quitar de {playlist}',
+  removedWatched: '✓ Quitado de {playlist} (visto)',
+  removedFrom: '✓ Quitado de {playlist}',
+  putBack: 'Devuelto a {playlist}',
+  undo: 'Deshacer',
+  thePlaylist: 'la lista',
+  listEnd: 'Fin de la lista',
+  close: 'Cerrar',
+  rmNotOwned: 'Esta lista no es tuya: no se puede cambiar.',
+  rmReconnect: 'Hay que reconectar Google: abre Ajustes en tu teléfono.',
+  rmNotConnected: 'Conecta Google primero en Ajustes en tu teléfono.',
+  rmQuota: 'Se agotó el límite diario de Google. Inténtalo mañana.',
+  rmNotFound: 'Ya no está en la lista.',
+  rmFailed: 'No se pudo cambiar la lista. Inténtalo más tarde.',
+  upNextHeld: 'A continuación',
 }
 
 const ja: Record<StringKey, string> = {
@@ -309,6 +363,24 @@ const ja: Record<StringKey, string> = {
   carButtons: '車のメディアボタン（マイクを使用。これが唯一動作する方法です）',
   carButtonsNote: '車のメディアカードから一時停止・再生できます。',
   carButtonsMic: 'オンの間は、プレーヤーを開いている間ずっとマイクを開いたままにします。車にメディアカードを表示させるためだけです。開くだけで、録音・聴取・送信は一切しません。初回はブラウザが許可を求めます。',
+  // Up next: your own playlist (Google)
+  doneWith: '「{title}」を見終わりましたか？',
+  removeAndNext: '{playlist} から削除して次を再生',
+  removeFromList: '{playlist} から削除',
+  removedWatched: '✓ {playlist} から削除しました（視聴済み）',
+  removedFrom: '✓ {playlist} から削除しました',
+  putBack: '{playlist} に戻しました',
+  undo: '元に戻す',
+  thePlaylist: '再生リスト',
+  listEnd: 'リストの最後です',
+  close: '閉じる',
+  rmNotOwned: 'この再生リストはあなたのものではないため、変更できません。',
+  rmReconnect: 'Google の再接続が必要です：スマホで設定を開いてください。',
+  rmNotConnected: '先にスマホの設定で Google を接続してください。',
+  rmQuota: 'Google の 1 日の上限に達しました。明日もう一度お試しください。',
+  rmNotFound: '再生リストにはもうありません。',
+  rmFailed: '再生リストを変更できませんでした。後でもう一度お試しください。',
+  upNextHeld: '次の動画',
 }
 
 const ko: Record<StringKey, string> = {
@@ -384,6 +456,24 @@ const ko: Record<StringKey, string> = {
   carButtons: '차량 미디어 버튼 (마이크 사용 — 이 방법으로만 작동)',
   carButtonsNote: '차량 미디어 카드에서 일시정지·재생합니다.',
   carButtonsMic: '켜 두면 플레이어가 열려 있는 동안 마이크를 열어 둡니다. 차량이 미디어 카드를 표시하게 하려는 목적뿐입니다. 열기만 할 뿐 녹음·청취·전송은 절대 하지 않습니다. 처음에는 브라우저가 권한을 요청합니다.',
+  // Up next: your own playlist (Google)
+  doneWith: '"{title}" 다 보셨나요?',
+  removeAndNext: '{playlist}에서 삭제하고 다음 재생',
+  removeFromList: '{playlist}에서 삭제',
+  removedWatched: '✓ {playlist}에서 삭제됨 (시청함)',
+  removedFrom: '✓ {playlist}에서 삭제됨',
+  putBack: '{playlist}에 다시 넣음',
+  undo: '실행 취소',
+  thePlaylist: '재생목록',
+  listEnd: '목록의 끝입니다',
+  close: '닫기',
+  rmNotOwned: '이 재생목록은 내 것이 아니라서 변경할 수 없습니다.',
+  rmReconnect: 'Google을 다시 연결해야 합니다: 휴대폰에서 설정을 여세요.',
+  rmNotConnected: '먼저 휴대폰의 설정에서 Google을 연결하세요.',
+  rmQuota: 'Google의 하루 한도를 다 썼습니다. 내일 다시 시도하세요.',
+  rmNotFound: '이미 재생목록에 없습니다.',
+  rmFailed: '재생목록을 변경하지 못했습니다. 나중에 다시 시도하세요.',
+  upNextHeld: '다음 동영상',
 }
 
 const de: Record<StringKey, string> = {
@@ -459,6 +549,24 @@ const de: Record<StringKey, string> = {
   carButtons: 'Medientasten des Autos (nutzt das Mikrofon – nur so funktioniert es)',
   carButtonsNote: 'Pause und Wiedergabe über die Medienkarte des Autos.',
   carButtonsMic: 'Eingeschaltet bleibt das Mikrofon offen, solange der Player offen ist, nur damit das Auto seine Medienkarte zeigt. Es wird nur geöffnet: Nichts wird je aufgenommen, abgehört oder gesendet. Der Browser fragt beim ersten Mal nach der Erlaubnis.',
+  // Up next: your own playlist (Google)
+  doneWith: 'Fertig mit „{title}“?',
+  removeAndNext: 'Aus {playlist} entfernen & nächstes abspielen',
+  removeFromList: 'Aus {playlist} entfernen',
+  removedWatched: '✓ Aus {playlist} entfernt (gesehen)',
+  removedFrom: '✓ Aus {playlist} entfernt',
+  putBack: 'Wieder in {playlist}',
+  undo: 'Rückgängig',
+  thePlaylist: 'der Playlist',
+  listEnd: 'Ende der Liste',
+  close: 'Schließen',
+  rmNotOwned: 'Diese Playlist gehört dir nicht: Sie kann nicht geändert werden.',
+  rmReconnect: 'Google muss neu verbunden werden: Öffne die Einstellungen auf deinem Handy.',
+  rmNotConnected: 'Verbinde zuerst Google in den Einstellungen auf deinem Handy.',
+  rmQuota: 'Googles Tageslimit ist aufgebraucht. Versuch es morgen wieder.',
+  rmNotFound: 'Es ist nicht mehr in der Playlist.',
+  rmFailed: 'Die Playlist konnte nicht geändert werden. Versuch es später noch einmal.',
+  upNextHeld: 'Als Nächstes',
 }
 
 const TABLES: Record<Lang, Record<StringKey, string>> = { en, zh, es, ja, ko, de }

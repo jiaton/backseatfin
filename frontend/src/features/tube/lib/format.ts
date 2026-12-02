@@ -35,6 +35,8 @@ export const imageUrl = (url: string) => `${API_PREFIX}/api/tube/image?u=${encod
  * followed playlist's home row, or "later"). */
 export const videoPath = (id: string, list?: string) =>
   `/v/${encodeURIComponent(id)}${list ? `?${new URLSearchParams({ list })}` : ''}`
+/** The playlist a `list` is (playlist:<id> or shelf:<id>), else undefined. */
+export const listPlaylistId = (list: string | undefined) => /^(?:playlist|shelf):(.+)$/.exec(list ?? '')?.[1]
 export const channelPath = (id: string) => `/c/${encodeURIComponent(id)}`
 export const playlistPath = (id: string) => `/p/${encodeURIComponent(id)}`
 

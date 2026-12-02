@@ -7,20 +7,23 @@ import { Avatar } from '@/features/tube/components/avatar'
 import { FollowButton } from '@/features/tube/components/follow-button'
 import { LaterButton } from '@/features/tube/components/later-button'
 import { PlayButtons } from '@/features/tube/components/play-buttons'
+import { RemoveFromPlaylist } from '@/features/tube/components/remove-from-playlist'
 import { Thumbnail } from '@/features/tube/components/thumbnail'
 import { TubePage } from '@/features/tube/components/tube-page'
 import { VideoMeta } from '@/features/tube/components/video-meta'
 import { VideoTabs } from '@/features/tube/components/video-tabs'
-import { channelPath, playerHref, videoPath } from '@/features/tube/lib/format'
+import { channelPath, listPlaylistId, playerHref, videoPath } from '@/features/tube/lib/format'
 import { useTubeT } from '@/features/tube/lib/strings'
 
 /** A video before playing it, made to fit the car's first screen: a short strip (small
- * picture, title, channel and Follow), the buttons in one row, then tabs (chapters,
+ * picture, title, channel and Follow), the buttons in one row (opened from one of the
+ * profile's own playlists: also "Remove from <playlist>"), then tabs (chapters,
  * description, more from the channel). The card the list showed draws at once; the
  * details (and YouTube's streams, so Play starts fast) arrive a few seconds later. */
 export function TubeVideoScreen({ id, list }: { id: string; list?: string }) {
   const { t } = useTubeT()
-  const page = useVideo(id)
+  const page = useVideo(id, list)
+  const ownPlaylist = page.data?.list_owned ? listPlaylistId(list) : undefined
   const seeded = useSeededCard(id)
   const video = page.data?.video ?? seeded
   const channel = useChannel(video?.channel_id)
@@ -62,6 +65,7 @@ export function TubeVideoScreen({ id, list }: { id: string; list?: string }) {
           <div className="flex flex-wrap gap-3">
             <PlayButtons videoId={id} resumeAt={resumeAt} list={list} />
             {page.data && !video.is_live && <LaterButton videoId={id} inLater={page.data.later} />}
+            {ownPlaylist && <RemoveFromPlaylist videoId={id} videoTitle={video.title} playlistId={ownPlaylist} />}
           </div>
         </>
       )}

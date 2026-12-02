@@ -17,11 +17,13 @@ export function useSearch(q: string, kind: SearchKind) {
 }
 
 /** A video's page. `undefined` waits (the send page knows the id only once its link
- * is looked up). */
-export function useVideo(id: string | undefined) {
+ * is looked up). `list`: the list it was opened from (`list_owned` says whether that's
+ * one of the profile's own playlists). */
+export function useVideo(id: string | undefined, list?: string) {
   return useQuery({
-    queryKey: tubeKeys.video(id ?? ''),
-    queryFn: () => unwrap(api.GET('/api/tube/videos/{video_id}', { params: { path: { video_id: id! } } })),
+    queryKey: tubeKeys.video(id ?? '', list),
+    queryFn: () =>
+      unwrap(api.GET('/api/tube/videos/{video_id}', { params: { path: { video_id: id! }, query: list ? { list } : undefined } })),
     enabled: !!id,
     staleTime: 10 * MINUTE,
   })
@@ -46,10 +48,11 @@ export function useChannel(id: string | null | undefined) {
   })
 }
 
-export function usePlaylist(id: string) {
+export function usePlaylist(id: string, enabled = true) {
   return useQuery({
     queryKey: tubeKeys.playlist(id),
     queryFn: () => unwrap(api.GET('/api/tube/playlists/{playlist_id}', { params: { path: { playlist_id: id } } })),
+    enabled,
     staleTime: 30 * MINUTE,
   })
 }

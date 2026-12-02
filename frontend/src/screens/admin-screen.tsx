@@ -9,15 +9,20 @@ import { DevicesCard } from '@/features/auth/components/devices-card'
 import { LogoutButton } from '@/features/auth/components/logout-button'
 import { MembersCard } from '@/features/auth/components/members-card'
 import { ProfileSummaryCard } from '@/features/auth/components/profile-summary-card'
+import { useGoogleStatus } from '@/features/google/api/use-google'
+import { GoogleCard, GoogleReturnBanner } from '@/features/google/components/google-card'
+import { GoogleMemberLine } from '@/features/google/components/google-member'
 import { FollowingCard } from '@/features/tube/components/following-card'
 import { useT } from '@/lib/i18n'
 
-/** Settings: whose profile this is (Switch profile), the members (owner) or this
- * profile's devices (a friend), what you follow, language, sign out. */
+/** Settings: whose profile this is (Switch profile), its Google account (when the server
+ * has Google set up), the members (owner) or this profile's devices (a friend), what
+ * you follow, language, sign out. */
 export function AdminScreen() {
   const { t } = useT()
   const session = useSession().data
   const owner = Boolean(session?.is_owner)
+  const google = useGoogleStatus().data
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <SettingsHeader title={t('settings')} back="/" backLabel={t('home')}>
@@ -26,14 +31,16 @@ export function AdminScreen() {
           <LogoutButton />
         </nav>
       </SettingsHeader>
+      <GoogleReturnBanner />
       <ProfileSummaryCard />
-      {owner && <MembersCard />}
+      <GoogleCard />
+      {owner && <MembersCard extra={(id) => <GoogleMemberLine profileId={id} />} />}
       <DevicesCard
         profileId={session?.profile_id ?? undefined}
         title={t('yourDevices')}
         footer={!owner && <p className="text-sm text-muted-foreground">{t('addCarHint', { host: window.location.host })}</p>}
       />
-      <FollowingCard />
+      <FollowingCard google={google} />
     </main>
   )
 }

@@ -598,3 +598,45 @@ car-video {
   font: 13px/1.5 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   white-space: pre-wrap;
 }
+
+/* Up next's part about the profile's own playlist (Google): under a divider. */
+.cm-upnext-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--cm-line);
+}
+
+.cm-upnext-part {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cm-upnext-part:empty {
+  display: none;
+}
+
+.cm-upnext-done {
+  margin: 0;
+  color: var(--cm-muted);
+  font-size: 16px;
+}
+
+.cm-upnext-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 17px;
+}
+
+.cm-upnext-error {
+  margin: 0;
+  color: var(--cm-bad);
+  font-size: 16px;
+}
+
+.cm-button.cm-wide {
+  width: 100%;
+}

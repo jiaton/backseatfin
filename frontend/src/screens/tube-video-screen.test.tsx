@@ -1,0 +1,117 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
+
+import { UNDO_MS } from '@/features/tube/components/undo-toast'
+import { createWrapper } from '@/test/render'
+
+import { TubeVideoScreen } from './tube-video-screen'
+
+const VIDEO = { id: 'aqz-KE-bpKQ', title: 'Rebuilding a Camper Van', channel_id: null, channel_name: 'Slow Road Garage', duration_seconds: 2710, is_live: false }
+const removal = (state: string) => ({
+  id: 7, playlist_id: 'PLroad', playlist_title: 'Road trip', video_id: VIDEO.id, auto: false, state, last_error: null, created_at: '2026-12-01T10:00:00Z',
+})
+let owned = true
+let refuse: { status: number; reason: string } | null = null
+const calls: string[] = []
+const server = setupServer(
+  http.get('*/api/auth/session', () =>
+    HttpResponse.json({ authenticated: true, via: 'device', device_id: 1, profile_id: 1, profile_name: 'Alex', is_owner: true }),
+  ),
+  http.get('*/api/tube/videos/:id', ({ request }) => {
+    const list = new URL(request.url).searchParams.get('list')
+    calls.push(`video list=${list}`)
+    return HttpResponse.json({
+      video: VIDEO, description: '', chapters: [], captions: [], finished: false, following: false, later: false,
+      list_owned: owned && list === 'playlist:PLroad', list_remove_after_play: false,
+    })
+  }),
+  http.get('*/api/tube/following', () =>
+    HttpResponse.json({ channels: [], playlists: [{ id: 'PLroad', title: 'Road trip', owned: true, remove_after_play: false }] }),
+  ),
+  http.delete('*/api/tube/playlists/:pid/items/:vid', ({ params }) => {
+    calls.push(`remove ${params.pid} ${params.vid}`)
+    if (refuse) return HttpResponse.json({ detail: { reason: refuse.reason, message: 'refused' } }, { status: refuse.status })
+    return HttpResponse.json(removal('done'))
+  }),
+  http.post('*/api/tube/removals/:id/undo', ({ params }) => {
+    calls.push(`undo ${params.id}`)
+    return HttpResponse.json(removal('undone'))
+  }),
+)
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+afterEach(() => {
+  server.resetHandlers()
+  calls.length = 0
+  owned = true
+  refuse = null
+  vi.useRealTimers()
+})
+afterAll(() => server.close())
+
+function show(list?: string) {
+  const Wrapper = createWrapper()
+  render(
+    <Wrapper>
+      <TubeVideoScreen id={VIDEO.id} list={list} />
+    </Wrapper>,
+  )
+}
+
+it('offers "Remove from <playlist>" only from one of the profile’s own playlists', async () => {
+  owned = false
+  show('playlist:PLroad')
+  await screen.findByRole('button', { name: 'Watch later' })
+  expect(screen.queryByRole('button', { name: /Remove from/ })).toBeNull()
+  expect(calls).toContain('video list=playlist:PLroad')
+})
+
+it('asks first, removes, then offers Undo for a few seconds', async () => {
+  show('playlist:PLroad')
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove from Road trip' }))
+  const sheet = screen.getByRole('dialog', { name: 'Remove from Road trip?' })
+  expect(sheet.textContent).toContain('“Rebuilding a Camper Van” is removed from the playlist on YouTube too.')
+  expect(calls.filter((c) => c.startsWith('remove'))).toEqual([]) // nothing before the confirm
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Remove' }))
+  const toast = await screen.findByRole('status')
+  expect(toast.textContent).toContain('Removed from Road trip')
+  expect(calls).toContain(`remove PLroad ${VIDEO.id}`)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Remove from Road trip' })).toBeNull()
+
+  fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }))
+  await waitFor(() => expect(calls).toContain('undo 7'))
+  expect(await screen.findByRole('button', { name: 'Remove from Road trip' })).toBeTruthy()
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
+it('the Undo goes away after a few seconds; the video stays removed', async () => {
+  show('playlist:PLroad')
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove from Road trip' }))
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  await screen.findByRole('status')
+  act(() => vi.advanceTimersByTime(UNDO_MS + 10))
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Remove from Road trip' })).toBeNull()
+})
+
+it.each([
+  [409, 'not_owned', "This playlist isn't your Google account's: it can't be changed.", false],
+  [409, 'reconnect', 'Google needs reconnecting: open Settings → Google account.', true],
+  [409, 'not_connected', 'Connect Google in Settings first.', true],
+  [409, 'not_found', "It's no longer in this playlist.", false],
+  [503, 'quota', "Google's daily limit for changes is used up. Try again tomorrow.", false],
+  [503, 'unavailable', "Couldn't reach Google. Try again in a moment.", false],
+])('a %i %s is worded, and nothing is removed', async (status, reason, text, settings) => {
+  refuse = { status, reason }
+  show('playlist:PLroad')
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove from Road trip' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain(text)
+  expect(Boolean(within(alert).queryByRole('link', { name: 'Open Settings' }))).toBe(settings)
+  expect(screen.queryByRole('status')).toBeNull()
+})

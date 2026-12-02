@@ -9,6 +9,7 @@ import { requestSession } from './hosted'
 import { createServerSource, type MediaServer, ServerError, serverRoot } from './sources/mediaserver'
 import { createYoutubeSource } from './sources/youtube'
 import { loadTranscoder, saveTranscoder, prefersBackseatfin } from './transcoder'
+import { listEnd } from './own-playlist'
 import { offerNext } from './up-next'
 
 const BACKEND_PROBE_MS = 2000
@@ -87,7 +88,9 @@ export async function startTube() {
       }
     : undefined
   try {
-    mountPlayer(await createYoutubeSource(params.item, await pickEngine()), params, { upNext })
+    // Asked with the list: the answer says whether it's one of the profile's own playlists.
+    const source = await createYoutubeSource(params.item, await pickEngine(), list)
+    mountPlayer(source, params, { upNext, listEnd: listEnd(list, source.page) })
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 0
     if (status === 401) return showMessage('signedOut', server, {}, '/')

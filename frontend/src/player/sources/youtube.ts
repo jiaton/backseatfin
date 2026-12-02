@@ -2,15 +2,18 @@ import { fetchTubeCaptions, fetchTubeVideo, reportTubeProgress } from '../api'
 import { ENGINE_FORMAT, type EngineKind } from '../engines/types'
 import { API_PREFIX, wsUrl } from '../net'
 import { SERVER_LEVELS, YOUTUBE_LEVELS } from '../quality'
+import type { TubeVideo } from '../api'
 import type { PlaybackSource } from '../source'
 
 /** A YouTube video through our server: it extracts YouTube's streams and passes the
  * H.264 through untouched (sound re-encoded to AAC) over the stream WebSocket, or
  * transcodes to MPEG-1 for JSMpeg. Progress is kept by our server, not YouTube. */
-export async function createYoutubeSource(videoId: string, engine: EngineKind): Promise<PlaybackSource> {
-  const { video, captions } = await fetchTubeVideo(videoId)
+export async function createYoutubeSource(videoId: string, engine: EngineKind, list?: string): Promise<PlaybackSource & { page: TubeVideo }> {
+  const page = await fetchTubeVideo(videoId, list)
+  const { video, captions } = page
   const duration = video.duration_seconds ?? Number.NaN
   return {
+    page,
     server: 'YouTube',
     item: {
       id: video.id,

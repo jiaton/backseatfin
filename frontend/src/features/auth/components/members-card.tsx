@@ -1,5 +1,5 @@
 import { ChevronRight, UserPlus } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 
 import { ProfileAvatar } from '@/components/profile-avatar'
 import { Button } from '@/components/ui/button'
@@ -17,8 +17,9 @@ import { useCreateProfile, useProfiles } from '../api/use-profiles'
 export const memberPath = (id: number) => `/settings/members/${id}`
 
 /** Owner's Settings: one line per profile (its devices, an open invite), each leading to
- * its page; "Add" makes a profile. */
-export function MembersCard() {
+ * its page; "Add" makes a profile. `extra`: a further line per profile, from another
+ * feature (its Google account). */
+export function MembersCard({ extra }: { extra?: (profileId: number) => ReactNode }) {
   const { t } = useT()
   const profiles = useProfiles()
   const devices = useDevices()
@@ -49,6 +50,7 @@ export function MembersCard() {
                           {p.is_owner && <span className="ml-2 text-xs text-muted-foreground">{t('ownerLabel')}</span>}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">{detail.filter(Boolean).join(' · ')}</span>
+                        {extra?.(p.id)}
                       </span>
                       <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
                     </Link>
