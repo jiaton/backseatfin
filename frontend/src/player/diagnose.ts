@@ -45,53 +45,15 @@ export function diagnose({ paused, retrying, started, stats: s }: PlayerState): 
 
 const ago = (at: number | undefined, now: number) => (at == null ? '–' : `${Math.max(0, Math.round((now - at) / 1000))}s ago`)
 
-const yesNo = (v: boolean | undefined, yes: string, no: string) => (v == null ? '?' : v ? yes : no)
-
-/** The audible kick: its preset ("3 s", "loop"), then never, pending, "ok 3s ago", or the
- * error name; and how many. */
-function kickText(d: Readonly<CarMediaDiag>, now: number) {
-  if (d.kickLen === 'clip') return 'real clip' // its own field says what happened
-  if (d.kickLen === 'mic-2s') return 'mic 2 s'
-  if (d.kickLen === 'mic-hold') return 'mic hold'
-  const len = d.kickLen ? `${d.kickLen === 'loop' ? 'loop' : `${d.kickLen} s`} ` : ''
-  if (!d.kick || d.kick === 'never') return `${len}never`
-  const what = d.kick === 'ok' ? `ok ${ago(d.kickAt, now)}` : d.kick
-  return `${len}${what} (${d.kicks ?? 0}×)`
-}
-
-/** The real clip (experiment): "played yes 12s ago", or "no (not loaded | refused
- * NotAllowedError | pending | not tried)", and how often it was due before it loaded. Empty
- * without the experiment. */
-function clipText(d: Readonly<CarMediaDiag>, now: number) {
-  if (!d.clipLoad) return ''
-  if (d.kickLen?.startsWith('mic') && (!d.clipPlay || d.clipPlay === 'none')) return '' // room for the mic's
-  const early = d.clipEarly ? `, ${d.clipEarly}× early` : ''
-  let what: string
-  if (d.clipPlay === 'ok') what = `yes ${ago(d.clipAt, now)}`
-  else if (d.clipPlay === 'pending') what = 'no (pending)'
-  else if (d.clipPlay && d.clipPlay !== 'none') what = `no (refused ${d.clipPlay}${early})`
-  else if (d.clipLoad !== 'ready') what = `no (not loaded${d.clipLoad === 'failed' ? ': failed' : ''}${early})`
-  else what = `no (not tried${early})`
-  return ` · real clip played ${what}`
-}
-
-/** The microphone (experiment, car-mic.ts): " · mic perm granted · gUM ok · open 3s", or
- * "… · closed 8s ago" / "… · never opened". gUM: ok, the error name, unavailable, pending
- * or not tried. Only with a microphone choice, or once it was asked. */
+/** The microphone (car-mic.ts): "mic perm granted · gUM ok · open 3s", or "… · closed 8s
+ * ago" / "… · never opened". gUM: ok, the error name, unavailable, pending or not tried.
+ * "mic –" before the switch was ever on (nothing about the microphone touched). */
 function micText(d: Readonly<CarMediaDiag>, now: number) {
-  if (!d.micPerm || (!d.kickLen?.startsWith('mic') && (!d.mic || d.mic === 'none'))) return ''
+  if (!d.micPerm) return 'mic –'
   const gum = !d.mic || d.mic === 'none' ? 'not tried' : d.mic
-  const since = (at: number | undefined) => (at == null ? '' : ` ${Math.max(0, Math.round((now - at) / 1000))}s`)
-  const state = d.micOpen ? `open${since(d.micOpenedAt)}` : d.micClosedAt != null ? `closed ${ago(d.micClosedAt, now)}` : 'never opened'
-  return ` · mic perm ${d.micPerm} · gUM ${gum} · ${state}`
-}
-
-const count = (n: number | undefined) => (n == null ? '' : ` ${n}×`)
-
-/** Pauses of the loop the listener let pass, by why: " · ignored ours×1 off×2". */
-function ignoredText(d: Readonly<CarMediaDiag>) {
-  const parts = Object.entries(d.ignoredPauses ?? {}).filter(([, n]) => n).map(([why, n]) => `${why}×${n}`)
-  return parts.length ? ` · ignored ${parts.join(' ')}` : ''
+  const since = d.micOpenedAt == null ? '' : ` ${Math.max(0, Math.round((now - d.micOpenedAt) / 1000))}s`
+  const state = d.micOpen ? `open${since}` : d.micClosedAt != null ? `closed ${ago(d.micClosedAt, now)}` : 'never opened'
+  return `mic perm ${d.micPerm} · gUM ${gum} · ${state}`
 }
 
 /** The stats panel's "car media" line: why the car does or doesn't show its media card,
@@ -100,8 +62,7 @@ export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
   const actions = Object.entries(d.actions).map(([name, n]) => `${name}×${n}`).join(' ') || 'none'
   return [
     `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'} · host ${d.host} · metadata ${d.metadata}${d.otherTitle ? ` ("${d.otherTitle}")` : ''}`,
-    `          play() ${d.play}${d.tries ? ` (${d.tries} tries)` : ''} · loop ${d.elPaused === false ? 'playing' : 'paused'} · el play${count(d.loopPlays)} ${ago(d.lastPlayAt, now)} / pause${count(d.loopPauses)} ${ago(d.lastPauseAt, now)} · state ${d.state}`,
-    `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}${ignoredText(d)}${d.pausedByKick != null ? ` · paused-by-kick ${d.pausedByKick}` : ''}`,
-    `          page ${yesNo(d.standalone, 'standalone', 'tab')} · activated ${yesNo(d.activated, 'yes', 'no')} · kick ${kickText(d, now)}${clipText(d, now)}${micText(d, now)}`,
+    `          play() ${d.play} · loop ${d.elPaused === false ? 'playing' : 'paused'} · state ${d.state} · ${micText(d, now)}`,
+    `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}`,
   ].join('\n')
 }

@@ -220,6 +220,37 @@ Long runs: 20 min of steady playback (the film looped three times), once each.
   sit in GPU memory instead. The buffers compared here (compressed data in the page vs
   MSE's SourceBuffer) are the same either way.
 
+## The car's media card: only with the microphone held open (2026-12-01)
+
+The "Car media buttons" switch (off by default) puts the car's media card and its
+play/pause button on our player. The player has no media element (canvas + Web Audio),
+so the switch plays a hidden −60 dBFS loop on an `<audio>` and sets the Media Session on
+it (`car-buttons.ts`). That alone never brought the card in the Tesla. What we tried,
+each a release tested in the car:
+
+| Release | Tried | Card |
+|---|---|---|
+| 1.2.1–1.2.2 | silent loop + Media Session (playbackState `playing`, every handler, play() in a tap, hosted in the top page under Emby) | no |
+| 1.2.3 | + an audible synthetic tone first, 0.4 s at −20 dBFS (heard in the car) | no |
+| 1.2.4 | the tone at 1, 2, 3 and 5 s, and as a continuous audible loop beside the silent one | no |
+| 1.2.5 | a real encoded mp3 clip (3 s), decoded and played once per page | no |
+| 1.2.6 | the microphone opened for 2 s, then closed | no |
+| 1.2.6 | the microphone **held open** while the switch is on | **yes** |
+
+So the Tesla shows its media card only while the page has an active microphone
+capture. The reference app we compared with shows its card only in its Live mode, which
+holds the microphone too, and even there the card is flaky.
+
+What the switch does now: the loop and the session as before, plus
+`getUserMedia({audio: true})` in a tap (switching on, or the first tap with it on),
+held until switch-off, Back or `pagehide`, in the page that holds the session (Emby's
+top page under the layer, same origin; else the player's own page). The stream is only
+opened and its tracks stopped: never read, recorded, processed or sent (`car-mic.ts`,
+and a test checks it). A refusal is not asked again on taps of that page, and not at all
+while the browser reports the permission as denied. The switch's label and note say
+all of this in every language; the stats panel's `car media` lines show the
+permission, the getUserMedia result and whether the microphone is open.
+
 ## Later
 - Lower the quality by itself when the network can't carry the stream (1 Mbps above).
 - Memory readings from the car itself.

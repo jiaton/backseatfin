@@ -557,86 +557,66 @@ count are in memory by design.
        quality (size and Mbps per level), audio, subtitles and, on Emby with the
        server, the transcoder; then the car media buttons switch. Media Chrome's own
        menus are desktop-sized.
-     - **Car media buttons** (`car-buttons.ts`, a switch in the sheet, off by default,
-       remembered in `backseatfin:car-buttons`): a car browser shows its media card only
-       for an audibly playing `<audio>`, and the player has none (canvas + Web Audio).
-       So it loops a hidden 10 s 25 Hz tone at −60 dBFS (generated WAV; all-zero counts
-       as silent) and sets the Media Session on it: title, server, artwork as a data:
-       URL (Emby/Jellyfin `Images/Primary` of the series or item with the auth header;
-       YouTube's thumbnail through `/api/tube/image`), album "BackseatFin". muxtower's
-       recipe (works in a Tesla): playbackState stays `playing` the whole time the switch
-       is on, whatever the video does (Chrome offers controls only for a playing
-       session); every handler is set (play, pause, stop, prev/next greyed), and `play`
-       and `pause` both toggle (the card only ever sends `play`); play() is called
-       synchronously in a tap (tried at load, then on each pointerdown and click), and
-       metadata/handlers only after it resolves; set again when another media element
-       on the page stops; one element for the page's life. A native pause of the loop
-       counts as a press and is re-played 300 ms later, at most 5 times in 30 s.
-       Chrome routes a tab's one media session to the *top* page, so in Emby's layer
-       (same origin) the loop and session live in Emby's page: when touching
-       `window.top.document` works (never keyed on a hostname), the element comes from
-       the top's document, its blob: URL from the top's `URL`, metadata from its
-       `MediaMetadata`, and one element is kept on the top window (`__bsfCarLoop`)
-       across hand-offs. Back and `pagehide` `detach()`: pause it, remove our
-       listeners, clear handlers/metadata, state `none` (else the tone plays on under
-       Emby). Emby sets the session for its own player, so ours is set again after
-       play(), on the loop's `play`, 0.5/2/5 s after starting and on each video
-       play/pause. Cross-origin top (hosted player) or a top-level page: all local. The
-       stats panel's `car media` lines show what happened (host top/frame, whose
-       metadata the session holds now, play() result or error name, the loop's events,
-       actions received, the declared state, re-plays; the host page as `standalone`
-       app or `tab`, its `userActivation.hasBeenActive`, the kick).
-       **Experiment (may go): the audible kick.** muxtower's working card always began
-       with a real audible clip; ours only with the −60 dBFS loop. So a second element
-       (same realm as the loop, one per page, never the loop re-pointed) plays 0.4 s of
-       523 Hz at −20 dBFS peak with 40 ms fades, its play() right after the loop's in
-       the same tap: when the switch is turned on, and with the loop's start after each
-       page load or hand-off until one kick has played (`createCarButtons(…, { kick:
-       true })`, `start({ switched })`). `stop()`/`detach()` pause it. It plays
-       *alongside* the loop: a pause of the loop while a kick is pending or playing is
-       counted (`paused-by-kick`), never taken as a press, and the loop is played again
-       when the kick is over. The stats count the loop's play/pause events and why a
-       pause was let pass (`ignored ours/off/detached`).
-       **Experiment, debug: the kick's length** (1.2.3: the 0.4 s kick was heard in the
-       car, still no card; Chromium gives controls only to ≥ 5 s of sound). With the
-       switch on *and Stats open* the sheet offers "Audible start (test)": 0.4 s
-       (default), 1/2/3/5 s (−26 dBFS, 250 ms fades) or an audible loop (a second looping
-       element, 262 Hz at −36 dBFS, beside the silent loop: never the loop turned up or
-       re-pointed). A pick plays it in that tap (`establish()`) and is remembered
-       (`backseatfin:car-kick`); the kick triggers above use it. If even 5 s and the
-       audible loop bring no card, a page-made media element is likely a dead end there.
-       **Experiment (last one; if it fails too, the feature is parked): "Real clip".**
-       1.2.4's lengths and loop brought no card. muxtower's card only came in a page where
-       a real encoded mp3 had played once. So the picker's "Real clip" plays
-       `player/assets/car-clip.mp3` (a 3 s chime we made with ffmpeg + libmp3lame, ~−21
-       dBFS peak, 18.5 KB; command in `assets/README.md`; a Vite asset, so it works
-       under `/car/` and in the Jellyfin build): once per page, on the unlocking tap and on
-       switching on, and again on every explicit pick. Its bytes are fetched ahead
-       (`start()`, or at creation with the preset chosen) and wrapped in the loop's
-       realm's `Blob`/`URL` (the top page under Emby), so play() stays synchronous in the
-       tap; not loaded yet = counted (`× early`) and tried at the next tap. Its own
-       element beside the loop, torn down with the kicks. Stats: `real clip played yes
-       12s ago` / `no (not loaded | refused <Error> | pending | not tried)`.
-       **Experiment (really the last; if both fail, the feature is parked and the
-       experiments cleaned up): the microphone.** 1.2.5's real clip brought no card
-       either, and muxtower's card shows only in its Live mode, which holds the mic. So
-       the picker's "Mic (2 s)" and "Mic (hold)" also open the microphone
-       (`player/car-mic.ts: holdMic()/releaseMic()`): `getUserMedia({audio: true})`
-       synchronously in the unlocking tap (once per page; "hold" again on switching on;
-       never at page load, which isn't a tap) and on every explicit pick unless the
-       permission reads `denied`. **The stream is only opened and its tracks stopped:
-       never read, attached (`srcObject`), piped to an AudioContext, MediaRecorder or
-       WebRTC, processed or sent; `car-mic.ts` has no network code** (a test checks its
-       source). "2 s" stops every track 2 s after the grant; "hold" on switch-off,
-       `stop()`, Back/`pagehide` (`detach()`), and another pick. Called in the host
-       realm: under Emby's layer `top.navigator.mediaDevices` (where the session is;
-       the tracks live there, so `detach()` stops them before the layer goes), else
-       locally. In Chromium a same-origin iframe without `allow="microphone"` is
-       *allowed* (the policy's default is `self`); one with the mic blocked gets
-       `NotAllowedError`. A failure is recorded by name (`unavailable` = no
-       mediaDevices, i.e. not a secure context) and never retried on taps. Stats line 4:
-       `kick mic hold · mic perm granted · gUM ok · open 3s` / `closed 8s ago`. The
-       switch's note says it may briefly open the microphone, never to record.
+     - **Car media buttons** (`car-buttons.ts` + `car-mic.ts`, a switch in the sheet,
+       **off by default**, remembered in `backseatfin:car-buttons`): the car's media
+       card and its play/pause button. **The Tesla shows that card only while the page
+       holds the microphone open**, so this feature uses the microphone and works no
+       other way; the switch's label says so in every language ("(uses the microphone —
+       the only way it works)", 中文 "（通过麦克风，只能通过麦克风）"), and a note under it
+       says the microphone stays open while the player is open, only so the car shows
+       its card, never recorded, listened to or sent. Switched on, it:
+       - loops a hidden 10 s 25 Hz tone at −60 dBFS (generated WAV; all-zero counts as
+         silent) on one `<audio>` for the page's life, and sets the Media Session on it:
+         title, server, artwork as a data: URL (Emby/Jellyfin `Images/Primary` of the
+         series or item with the auth header; YouTube's thumbnail through
+         `/api/tube/image`), album "BackseatFin". playbackState stays `playing` the
+         whole time the switch is on, whatever the video does (Chrome offers controls
+         only for a playing session); every handler is set (play, pause, stop, prev/next
+         greyed), and `play` and `pause` both toggle (the card only ever sends `play`);
+         metadata/handlers only after play() resolves; set again when another media
+         element on the page stops and once the microphone is granted. A native pause
+         of the loop counts as a press and is re-played 300 ms later, at most 5 times in
+         30 s.
+       - **holds the microphone open** (`car-mic.ts: holdMic()/releaseMic()`):
+         `getUserMedia({audio: true})` synchronously in a tap, right after the loop's
+         play(): on switching on, and on the first tap with the switch already on (the
+         page loading is no tap: never asked then). Held while the switch is on; every
+         track stopped on switch-off, `stop()`, Back and `pagehide` (`detach()`).
+         Reopened per page (each video's player page; a page back from the bfcache
+         asks again at its next tap). A failure (denied, dismissed, no device;
+         `unavailable` = no mediaDevices, i.e. not a secure context) is recorded by name
+         and never asked again on taps of that page; switching on asks again, unless the
+         permission reads `denied` (then nothing asks at all). **The stream is only
+         opened and its tracks stopped: never read, attached (`srcObject`), piped to an
+         AudioContext, MediaRecorder or WebRTC, processed or sent; `car-mic.ts` has no
+         network code** (a test checks its source, another that nothing touches the
+         stream). With the switch never on, nothing about the microphone is touched.
+       - Chrome routes a tab's one media session to the *top* page, so in Emby's layer
+         (same origin) the loop, the session **and the microphone** live in Emby's page:
+         when touching `window.top.document` works (never keyed on a hostname), the
+         element comes from the top's document, its blob: URL from the top's `URL`,
+         metadata from its `MediaMetadata`, getUserMedia from `top.navigator`, and one
+         element is kept on the top window (`__bsfCarLoop`) across hand-offs. Back and
+         `pagehide` `detach()`: stop the mic's tracks (they live in the top page), pause
+         the loop, remove our listeners, clear handlers/metadata, state `none` (else
+         the tone and the mic go on under Emby); `pageshow` from the bfcache
+         `revive()`s. Emby sets the session for its own player, so ours is set again
+         after play(), on the loop's `play`, 0.5/2/5 s after starting and on each video
+         play/pause. Cross-origin top (hosted player) or a top-level page: all local. In
+         Chromium a same-origin iframe without `allow="microphone"` is allowed the mic
+         too (the policy's default is `self`).
+       - The stats panel's `car media` lines: on/off, mediaSession, iframe or top page,
+         host top/frame, whose metadata the session holds now; play() result or error
+         name, loop playing/paused, the declared state, `mic perm granted · gUM ok ·
+         open 3s` (or `closed 8s ago`, `never opened`, the error name; `mic –` before
+         the switch was ever on); the actions received, car pauses and re-plays.
+       - **Ruled out** (1.2.1–1.2.6, each tried in the car, none brought the card): the
+         silent loop + Media Session alone; an audible synthetic tone before it (0.4 s,
+         1/2/3/5 s) and as a continuous audible loop beside it; a real decoded mp3 clip;
+         the microphone opened for 2 s and closed. Only the microphone *held* open
+         brings the card: the Tesla requires an active microphone capture. The
+         reference app's card (shown only in its Live mode, which holds the mic) is
+         itself flaky. Details in docs/player.md.
      - `gesturesdisabled`: a tap never toggles play.
      - Touch taps show and hide the controls (3 s autohide). Hidden controls are
        opacity 0 in Media Chrome, so CSS turns their pointer events off. A tap that

@@ -78,15 +78,9 @@ const en = {
   qualityAdviceDown: 'The network can’t keep up: switch to {name}',
   qualityAdviceUp: 'The network is better: back to {name}',
   cancel: 'Cancel',
-  carButtons: 'Car media buttons',
-  carButtonsNote: "Pause and play from the car's media card. Starts with a short soft tone, then plays one you can't hear to show it. The test may briefly open the microphone, only to open it: nothing is ever recorded.",
-  carKick: 'Audible start (test)',
-  carKickNote: 'Debug, shown while Stats is on: plays this sound now, alongside the silent one, to find what brings up the car’s media card.',
-  carKickSeconds: '{n} s',
-  carKickLoop: 'Audible loop',
-  carKickClip: 'Real clip',
-  carKickMic2s: 'Mic (2 s)',
-  carKickMicHold: 'Mic (hold)',
+  carButtons: 'Car media buttons (uses the microphone — the only way it works)',
+  carButtonsNote: "Pause and play from the car's media card.",
+  carButtonsMic: 'While on, the microphone stays open as long as the player is open, only so the car shows its media card. It is only opened: nothing is ever recorded, listened to or sent. The browser asks for permission the first time.',
 }
 export type StringKey = keyof typeof en
 /** Every key (for tests). */
@@ -162,15 +156,9 @@ const zh: Record<StringKey, string> = {
   qualityAdviceDown: '网络跟不上：切到{name}',
   qualityAdviceUp: '网络好转：恢复到{name}',
   cancel: '取消',
-  carButtons: '车机媒体按键',
-  carButtonsNote: '用车机的媒体卡片暂停和播放。开启时会响一声短促轻柔的提示音，之后放一段听不见的声音来显示卡片。测试时可能会短暂打开麦克风，仅打开，绝不录音。',
-  carKick: '可听提示音（测试）',
-  carKickNote: '调试用，打开统计信息时显示：点选后立即在静音循环之外播放这段声音，用来找出车机媒体卡片需要什么。',
-  carKickSeconds: '{n} 秒',
-  carKickLoop: '可听循环',
-  carKickClip: '真实音频片段',
-  carKickMic2s: '麦克风（2 秒）',
-  carKickMicHold: '麦克风（保持）',
+  carButtons: '车机媒体按键（通过麦克风，只能通过麦克风）',
+  carButtonsNote: '用车机的媒体卡片暂停和播放。',
+  carButtonsMic: '开启后，播放器打开期间麦克风会一直保持打开，仅为了让车机显示媒体卡片。只是打开，绝不录音、收听或发送任何内容。第一次开启时浏览器会请求权限。',
 }
 
 const es: Record<StringKey, string> = {
@@ -243,15 +231,9 @@ const es: Record<StringKey, string> = {
   qualityAdviceDown: 'La red no da abasto: cambiar a {name}',
   qualityAdviceUp: 'La red va mejor: volver a {name}',
   cancel: 'Cancelar',
-  carButtons: 'Botones multimedia del coche',
-  carButtonsNote: 'Pausa y reproduce desde la tarjeta multimedia del coche. Empieza con un tono breve y suave y luego reproduce uno inaudible para mostrarla. La prueba puede abrir el micrófono un momento, solo abrirlo: nunca graba nada.',
-  carKick: 'Inicio audible (prueba)',
-  carKickNote: 'Depuración, visible con Estadísticas activadas: reproduce este sonido ya, junto al silencioso, para ver qué hace aparecer la tarjeta multimedia del coche.',
-  carKickSeconds: '{n} s',
-  carKickLoop: 'Bucle audible',
-  carKickClip: 'Clip real',
-  carKickMic2s: 'Micro (2 s)',
-  carKickMicHold: 'Micro (mantener)',
+  carButtons: 'Botones multimedia del coche (usa el micrófono: es la única forma de que funcione)',
+  carButtonsNote: 'Pausa y reproduce desde la tarjeta multimedia del coche.',
+  carButtonsMic: 'Activado, el micrófono permanece abierto mientras el reproductor está abierto, solo para que el coche muestre su tarjeta multimedia. Solo se abre: nunca se graba, escucha ni envía nada. El navegador pide permiso la primera vez.',
 }
 
 const ja: Record<StringKey, string> = {
@@ -324,15 +306,9 @@ const ja: Record<StringKey, string> = {
   qualityAdviceDown: '回線が追いつきません：{name}に切り替え',
   qualityAdviceUp: '回線が回復しました：{name}に戻す',
   cancel: 'キャンセル',
-  carButtons: '車のメディアボタン',
-  carButtonsNote: '車のメディアカードから一時停止・再生できます。始めに短く小さな音が鳴り、その後は表示のため聞こえない音を流します。テストでは一時的にマイクを開くことがありますが、開くだけで録音は一切しません。',
-  carKick: '可聴の開始音（テスト）',
-  carKickNote: 'デバッグ用、統計表示中のみ：選ぶとすぐ無音の音と並べて再生し、車のメディアカードが出る条件を探します。',
-  carKickSeconds: '{n} 秒',
-  carKickLoop: '可聴ループ',
-  carKickClip: '実音声クリップ',
-  carKickMic2s: 'マイク（2 秒）',
-  carKickMicHold: 'マイク（保持）',
+  carButtons: '車のメディアボタン（マイクを使用。これが唯一動作する方法です）',
+  carButtonsNote: '車のメディアカードから一時停止・再生できます。',
+  carButtonsMic: 'オンの間は、プレーヤーを開いている間ずっとマイクを開いたままにします。車にメディアカードを表示させるためだけです。開くだけで、録音・聴取・送信は一切しません。初回はブラウザが許可を求めます。',
 }
 
 const ko: Record<StringKey, string> = {
@@ -405,15 +381,9 @@ const ko: Record<StringKey, string> = {
   qualityAdviceDown: '네트워크가 따라가지 못합니다: {name}(으)로 전환',
   qualityAdviceUp: '네트워크가 좋아졌습니다: {name}(으)로 복귀',
   cancel: '취소',
-  carButtons: '차량 미디어 버튼',
-  carButtonsNote: '차량 미디어 카드에서 일시정지·재생합니다. 처음에 짧고 작은 소리가 나고, 이후 카드를 표시하려고 들리지 않는 소리를 재생합니다. 테스트 중 마이크를 잠깐 열 수 있지만 열기만 할 뿐 절대 녹음하지 않습니다.',
-  carKick: '들리는 시작음 (테스트)',
-  carKickNote: '디버그용, 통계를 켰을 때만 표시: 고르면 바로 무음 소리와 함께 재생해 차량 미디어 카드가 뜨는 조건을 찾습니다.',
-  carKickSeconds: '{n}초',
-  carKickLoop: '들리는 반복음',
-  carKickClip: '실제 오디오 클립',
-  carKickMic2s: '마이크 (2초)',
-  carKickMicHold: '마이크 (유지)',
+  carButtons: '차량 미디어 버튼 (마이크 사용 — 이 방법으로만 작동)',
+  carButtonsNote: '차량 미디어 카드에서 일시정지·재생합니다.',
+  carButtonsMic: '켜 두면 플레이어가 열려 있는 동안 마이크를 열어 둡니다. 차량이 미디어 카드를 표시하게 하려는 목적뿐입니다. 열기만 할 뿐 녹음·청취·전송은 절대 하지 않습니다. 처음에는 브라우저가 권한을 요청합니다.',
 }
 
 const de: Record<StringKey, string> = {
@@ -486,15 +456,9 @@ const de: Record<StringKey, string> = {
   qualityAdviceDown: 'Das Netz kommt nicht mit: auf {name} wechseln',
   qualityAdviceUp: 'Das Netz ist besser: zurück zu {name}',
   cancel: 'Abbrechen',
-  carButtons: 'Medientasten des Autos',
-  carButtonsNote: 'Pause und Wiedergabe über die Medienkarte des Autos. Beginnt mit einem kurzen leisen Ton und spielt dann einen unhörbaren Ton. Der Test kann kurz das Mikrofon öffnen, nur öffnen: Es wird nie etwas aufgenommen.',
-  carKick: 'Hörbarer Start (Test)',
-  carKickNote: 'Debug, nur bei eingeschalteter Statistik: spielt diesen Ton sofort neben dem unhörbaren, um herauszufinden, was die Medienkarte des Autos anzeigt.',
-  carKickSeconds: '{n} s',
-  carKickLoop: 'Hörbare Schleife',
-  carKickClip: 'Echter Clip',
-  carKickMic2s: 'Mikro (2 s)',
-  carKickMicHold: 'Mikro (halten)',
+  carButtons: 'Medientasten des Autos (nutzt das Mikrofon – nur so funktioniert es)',
+  carButtonsNote: 'Pause und Wiedergabe über die Medienkarte des Autos.',
+  carButtonsMic: 'Eingeschaltet bleibt das Mikrofon offen, solange der Player offen ist, nur damit das Auto seine Medienkarte zeigt. Es wird nur geöffnet: Nichts wird je aufgenommen, abgehört oder gesendet. Der Browser fragt beim ersten Mal nach der Erlaubnis.',
 }
 
 const TABLES: Record<Lang, Record<StringKey, string>> = { en, zh, es, ja, ko, de }

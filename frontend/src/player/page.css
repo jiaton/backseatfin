@@ -422,6 +422,10 @@ car-video {
   color: var(--cm-muted);
 }
 
+.cm-switch .cm-switch-mic {
+  color: var(--cm-fg);
+}
+
 .cm-switch-knob {
   flex: none;
   position: relative;
