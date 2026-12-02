@@ -15,7 +15,8 @@ import { setLanguage } from 'media-chrome/dist/utils/i18n.js'
 import { createCarButtons, loadCarButtons, saveCarButtons } from './car-buttons'
 import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video'
 import { createCaptionLayer, type Cue, loadCaptionLang, saveCaptionLang } from './captions'
-import { createUpNext, offerNext } from './up-next'
+import type { ListEnd } from './own-playlist'
+import { createUpNext, type EndInfo, offerNext } from './up-next'
 import { carMediaLine, diagnose } from './diagnose'
 import { loadingLines } from './loading'
 import { detectLang, HTML_LANG, type Lang, type StringKey, type Translate, translator } from './i18n'
@@ -125,6 +126,9 @@ export interface MountOptions {
   }
   /** What plays when this video ends (YouTube from a list), or null at the list's end. */
   upNext?: () => Promise<{ title: string; play(): void } | null>
+  /** Played from a list: what the end says about the profile's own playlists (removed
+   * by the switch, with Undo, or "Remove from … & play next"). */
+  listEnd?: ListEnd
 }
 
 const TRANSCODER_NAME = { auto: 'transcoderAuto', server: 'transcoderServer', backseatfin: 'transcoderOurs' } as const
@@ -251,10 +255,11 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
 
   // --- leaving -----------------------------------------------------------------------
   let stopped = false
-  const reportStopped = (leaving: boolean) => {
-    if (stopped) return
+  /** Settles once the server has it, when the source can tell. */
+  const reportStopped = (leaving: boolean): Promise<void> => {
+    if (stopped) return Promise.resolve()
     stopped = true
-    source.report('stopped', video.currentTime, choice(), { leaving })
+    return Promise.resolve(source.report('stopped', video.currentTime, choice(), { leaving }))
   }
   const goBack = () => {
     // Stop fetching first: a segment request still in flight after the "stopped"
@@ -327,10 +332,14 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   })
   video.addEventListener('ended', () => {
     updateStatus()
-    reportStopped(false)
-    opts.upNext?.().then(
-      (next) => next && upNext.show(t, next.title, () => { video.stop(); next.play() }),
-      () => {}, // no next video known: just stop
+    const reported = reportStopped(false)
+    // The playlist's switch removes a video watched to the end: ask after the report.
+    const end: EndInfo | undefined = opts.listEnd && { list: opts.listEnd, reported }
+    const last = () => end && void upNext.showEnd(t, end)
+    if (!opts.upNext) return last()
+    opts.upNext().then(
+      (next) => (next ? upNext.show(t, next.title, () => { video.stop(); next.play() }, end) : last()),
+      last, // no next video known: just stop
     )
   })
   video.addEventListener('error', () => {

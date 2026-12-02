@@ -12,16 +12,20 @@ export type PlaybackEvent = ReportIn['event']
 
 export class HttpError extends Error {
   readonly status: number
+  /** The API's reason, when it gave one (`{detail: {reason, message}}`: Google's
+   * refusals, e.g. reconnect, quota). */
+  readonly reason?: string
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, reason?: string) {
     super(message)
     this.status = status
+    this.reason = reason
   }
 }
 
 /** Plain fetch against our API (the player page carries no API client library). Auth
  * is the HttpOnly player cookie, sent automatically on same-origin requests. */
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}`, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
@@ -30,6 +34,10 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   })
   if (!response.ok) {
     const detail = await response.json().then((j: { detail?: unknown }) => j.detail).catch(() => undefined)
+    if (detail && typeof detail === 'object' && 'reason' in detail) {
+      const { reason, message } = detail as { reason: unknown; message?: unknown }
+      throw new HttpError(response.status, typeof message === 'string' ? message : response.statusText, String(reason))
+    }
     throw new HttpError(response.status, typeof detail === 'string' ? detail : response.statusText)
   }
   const text = await response.text() // some endpoints answer 204 with no body
@@ -86,16 +94,39 @@ type TubeCard = components['schemas']['TubeVideoCardOut']
 export const fetchTubeNext = (list: string, after: string) =>
   call<TubeCard | null>('GET', `/api/tube/next?${new URLSearchParams({ list, after })}`)
 
-export const fetchTubeVideo = (videoId: string) => call<TubeVideo>('GET', `/api/tube/videos/${encodeURIComponent(videoId)}`)
+/** `list`: the list it plays from; the answer then says whether that's one of the
+ * profile's own playlists (`list_owned`) and whether its switch removes watched videos. */
+export const fetchTubeVideo = (videoId: string, list?: string) =>
+  call<TubeVideo>('GET', `/api/tube/videos/${encodeURIComponent(videoId)}${list ? `?${new URLSearchParams({ list })}` : ''}`)
+
+export type TubeRemoval = components['schemas']['TubeRemovalOut']
+type TubeFollowing = components['schemas']['TubeFollowingOut']
+
+/** This video's removals from the profile's own playlists (last 6 h): what the
+ * playlist's switch did once it was watched to the end. */
+export const fetchTubeRemovals = (videoId: string) => call<TubeRemoval[]>('GET', `/api/tube/videos/${encodeURIComponent(videoId)}/removals`)
+
+/** Remove a video from one of the profile's own playlists, on YouTube too. */
+export const removeFromTubePlaylist = (playlistId: string, videoId: string) =>
+  call<TubeRemoval>('DELETE', `/api/tube/playlists/${encodeURIComponent(playlistId)}/items/${encodeURIComponent(videoId)}`)
+
+export const undoTubeRemoval = (removalId: number) => call<TubeRemoval>('POST', `/api/tube/removals/${removalId}/undo`)
+
+/** What the profile follows (local: no YouTube request), for a followed playlist's name. */
+export const fetchTubeFollowing = () => call<TubeFollowing>('GET', '/api/tube/following')
 
 /** Remembers how far a YouTube video got (the home screen's "continue watching").
  * `leaving`: the page is going away, so a beacon carries it. */
-export function reportTubeProgress(videoId: string, positionSeconds: number, durationSeconds: number | null, leaving = false) {
+export function reportTubeProgress(videoId: string, positionSeconds: number, durationSeconds: number | null, leaving = false): Promise<void> {
   const path = `/api/tube/videos/${encodeURIComponent(videoId)}/progress`
   const body: TubeProgress = { position_seconds: Math.max(0, positionSeconds), duration_seconds: durationSeconds }
   if (leaving) {
     navigator.sendBeacon(`${API_PREFIX}${path}`, new Blob([JSON.stringify(body)], { type: 'application/json' }))
-    return
+    return Promise.resolve()
   }
-  call('POST', path, body).catch(() => {})
+  // Settles once the server has it (what the end of a video waits for), never fails.
+  return call('POST', path, body).then(
+    () => {},
+    () => {},
+  )
 }

@@ -1,0 +1,22 @@
+import { errorReason } from '@/lib/api/client'
+
+import type { GoogleReason } from '../types'
+import type { TubeKey, TubeTranslate } from './strings'
+
+const WORDING: Record<GoogleReason, TubeKey> = {
+  not_owned: 'rmNotOwned',
+  reconnect: 'rmReconnect',
+  not_connected: 'rmNotConnected',
+  quota: 'rmQuota',
+  unavailable: 'rmUnavailable',
+  not_found: 'rmNotFound',
+}
+
+/** Why changing a playlist failed, in words (Google's reason when there is one). */
+export function playlistErrorText(t: TubeTranslate, e: unknown): string {
+  const key = WORDING[errorReason(e) as GoogleReason]
+  return key ? t(key) : t('rmFailed', { message: e instanceof Error ? e.message : String(e) })
+}
+
+/** Google needs (re)connecting: worth a way to Settings. */
+export const needsGoogleSettings = (e: unknown) => ['reconnect', 'not_connected'].includes(errorReason(e) ?? '')

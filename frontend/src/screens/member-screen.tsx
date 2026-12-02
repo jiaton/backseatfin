@@ -9,6 +9,7 @@ import { QueryState } from '@/components/ui/query-state'
 import { Sheet } from '@/components/ui/sheet'
 import { useCancelInvite, useCreateInvite, useProfiles, useRemoveProfile, useRenameProfile } from '@/features/auth/api/use-profiles'
 import { DevicesCard } from '@/features/auth/components/devices-card'
+import { GoogleMemberCard } from '@/features/google/components/google-member'
 import { type Invite, InviteSheet } from '@/features/auth/components/invite-sheet'
 import { useT } from '@/lib/i18n'
 import { navigate } from '@/lib/router'
@@ -17,7 +18,8 @@ import { SettingsHeader } from './admin-screen'
 
 type Profile = { id: number; name: string; is_owner: boolean; invite_expires_at?: string | null }
 
-/** Owner: one profile — its devices, inviting a device into it, rename, remove. */
+/** Owner: one profile — its Google account, its devices, inviting a device into it,
+ * rename, remove. */
 export function MemberScreen({ id }: { id: number }) {
   const { t } = useT()
   const profiles = useProfiles()
@@ -64,6 +66,7 @@ function Member({ profile: p }: { profile: Profile }) {
           </>
         )}
       </div>
+      <GoogleMemberCard profileId={p.id} name={p.name} />
       <DevicesCard profileId={p.id} approve={false} />
       <Card>
         <CardContent className="flex flex-col gap-3">

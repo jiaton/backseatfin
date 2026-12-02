@@ -17,3 +17,8 @@ export type PlaylistShelf = S['TubePlaylistShelfOut']
 export type Following = S['TubeFollowingOut']
 export type InboxItem = S['TubeInboxItemOut']
 export type Inbox = S['TubeInboxOut']
+export type FollowedPlaylist = S['TubeFollowedPlaylistOut']
+export type Removal = S['TubeRemovalOut']
+/** The profile's Google account, as Settings passes it down (null: not known yet). */
+export type GoogleStatus = S['GoogleStatusOut']
+export type GoogleReason = S['GoogleErrorDetail']['reason']

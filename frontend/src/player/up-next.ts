@@ -1,48 +1,143 @@
 import type { Translate } from './i18n'
+import { type ListEnd, removeErrorKey } from './own-playlist'
 
 /** After a video ends: "Up next: <title>" with a countdown, Play now and Cancel. Big
- * buttons (the car's touchscreen); playing happens when the countdown runs out. */
+ * buttons (the car's touchscreen); playing happens when the countdown runs out.
+ * From one of the profile's own playlists (`end`), under a divider: what its switch did
+ * ("✓ Removed from … (watched)", Undo), or "Remove from … & play next". The last video
+ * of a list has no Up next: then the same part shows alone (showEnd), when there's
+ * anything to say. */
 export const UP_NEXT_S = 8
 
+/** `end` and the promise that settles once the last progress report is in (asking for
+ * the removal before that would miss it). */
+export type EndInfo = { list: ListEnd; reported: Promise<unknown> }
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) {
+  const e = document.createElement(tag)
+  e.className = className
+  if (text != null) e.textContent = text
+  return e
+}
+
+/** The removal part. `next`: play the next video (Up next), else none (the list's end).
+ * `stop`: the viewer acted, so stop counting down. Resolves to whether it shows anything. */
+function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElement, stop: () => void, next?: () => void): Promise<boolean> {
+  const name = () => list.title() ?? t('thePlaylist')
+  const message = el('p', 'cm-upnext-error')
+  message.setAttribute('role', 'alert')
+  message.hidden = true
+  const fail = (e: unknown) => {
+    message.textContent = t(removeErrorKey(e))
+    message.hidden = false
+  }
+
+  const showRemoved = (id: number, playlist: string, auto: boolean) => {
+    const note = el('p', 'cm-upnext-note')
+    const text = el('span', '', t(auto ? 'removedWatched' : 'removedFrom', { playlist }))
+    const undo = el('button', 'cm-button', t('undo'))
+    undo.addEventListener('click', () => {
+      stop()
+      undo.disabled = true
+      list.undo(id).then(
+        () => {
+          text.textContent = t('putBack', { playlist })
+          undo.remove()
+        },
+        (e) => {
+          undo.disabled = false
+          fail(e)
+        },
+      )
+    })
+    note.append(text, undo)
+    into.replaceChildren(note, message)
+  }
+
+  return reported
+    .catch(() => {})
+    .then(() => list.removed())
+    .then((removal) => {
+      if (removal) {
+        showRemoved(removal.id, removal.playlist_title ?? name(), removal.auto)
+        return true
+      }
+      if (!list.offerRemove) return false
+      const done = el('p', 'cm-upnext-done', t('doneWith', { title: list.videoTitle }))
+      const button = el('button', 'cm-button cm-wide', t(next ? 'removeAndNext' : 'removeFromList', { playlist: name() }))
+      button.addEventListener('click', () => {
+        stop()
+        button.disabled = true
+        list.remove().then(
+          (r) => (next ? next() : showRemoved(r.id, r.playlist_title ?? name(), false)),
+          (e) => {
+            button.disabled = false
+            fail(e)
+          },
+        )
+      })
+      into.replaceChildren(done, button, message)
+      return true
+    })
+}
+
 export function createUpNext() {
-  const el = document.createElement('div')
-  el.className = 'cm-upnext'
-  el.setAttribute('role', 'dialog')
-  el.hidden = true
+  const root = el('div', 'cm-upnext')
+  root.setAttribute('role', 'dialog')
+  root.hidden = true
   let timer = 0
+  let shown = 0 // which show() the async parts belong to
 
   function cancel() {
     window.clearInterval(timer)
-    el.hidden = true
-    el.replaceChildren()
+    shown += 1
+    root.hidden = true
+    root.replaceChildren()
   }
 
-  function show(t: Translate, title: string, play: () => void) {
+  /** The removal part under a divider, filled in when known. */
+  function appendEnd(t: Translate, end: EndInfo, stop: () => void, next?: () => void): Promise<boolean> {
+    const mine = shown
+    const sep = el('div', 'cm-upnext-sep')
+    const part = el('div', 'cm-upnext-part')
+    sep.hidden = true
+    root.append(sep, part)
+    return removalPart(t, end, part, stop, next).then((any) => {
+      if (mine !== shown) return false
+      sep.hidden = !any
+      return any
+    })
+  }
+
+  function show(t: Translate, title: string, play: () => void, end?: EndInfo) {
     cancel()
     let left = UP_NEXT_S
-    const heading = document.createElement('p')
-    heading.className = 'cm-upnext-label'
-    const name = document.createElement('p')
-    name.className = 'cm-upnext-title'
-    name.textContent = title
-    const now = document.createElement('button')
-    now.className = 'cm-button cm-primary'
-    now.textContent = t('playNow')
+    const heading = el('p', 'cm-upnext-label')
+    const name = el('p', 'cm-upnext-title', title)
+    const now = el('button', 'cm-button cm-primary', t('playNow'))
     now.addEventListener('click', () => {
       cancel()
       play()
     })
-    const stop = document.createElement('button')
-    stop.className = 'cm-button'
-    stop.textContent = t('cancel')
+    const stop = el('button', 'cm-button', t('cancel'))
     stop.addEventListener('click', cancel)
-    const row = document.createElement('div')
-    row.className = 'cm-row'
+    const row = el('div', 'cm-row')
     row.append(now, stop)
     const render = () => (heading.textContent = t('upNext', { s: left }))
     render()
-    el.append(heading, name, row)
-    el.hidden = false
+    root.append(heading, name, row)
+    root.hidden = false
+    // Acting on the playlist stops the countdown (Play now still plays).
+    const hold = () => {
+      window.clearInterval(timer)
+      heading.textContent = t('upNextHeld')
+    }
+    if (end) {
+      void appendEnd(t, end, hold, () => {
+        cancel()
+        play()
+      })
+    }
     timer = window.setInterval(() => {
       left -= 1
       if (left <= 0) {
@@ -52,7 +147,23 @@ export function createUpNext() {
     }, 1000)
   }
 
-  return { el, show, cancel }
+  /** The last video of a list: no Up next, only the removal part (when there's any). */
+  function showEnd(t: Translate, end: EndInfo) {
+    cancel()
+    const heading = el('p', 'cm-upnext-label', t('listEnd'))
+    const close = el('button', 'cm-button', t('close'))
+    close.addEventListener('click', cancel)
+    const row = el('div', 'cm-row')
+    row.append(close)
+    root.append(heading)
+    return appendEnd(t, end, () => {}).then((any) => {
+      if (!any) return
+      root.append(row)
+      root.hidden = false
+    })
+  }
+
+  return { el: root, show, showEnd, cancel }
 }
 
 type NextVideo = { title: string; play(): void }

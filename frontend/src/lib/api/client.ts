@@ -8,10 +8,14 @@ export { API_PREFIX }
 
 export class ApiError extends Error {
   status: number
+  /** A machine-readable reason, when the API gave one (`{detail: {reason, message}}`,
+   * e.g. Google's refusals: not_owned, reconnect, quota…). */
+  reason?: string
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, reason?: string) {
     super(message)
     this.status = status
+    this.reason = reason
   }
 }
 
@@ -33,9 +37,16 @@ export async function unwrap<T>(
   const { data, error, response } = await promise
   if (!response.ok) {
     const detail = (error as { detail?: unknown } | undefined)?.detail
+    if (detail && typeof detail === 'object' && 'reason' in detail) {
+      const { reason, message } = detail as { reason: unknown; message?: unknown }
+      throw new ApiError(response.status, typeof message === 'string' ? message : response.statusText, String(reason))
+    }
     throw new ApiError(response.status, typeof detail === 'string' ? detail : response.statusText)
   }
   return data as T
 }
+
+/** The API's reason for a refusal (see ApiError.reason), if any. */
+export const errorReason = (e: unknown) => (e instanceof ApiError ? e.reason : undefined)
 
 export const isUnauthorized = (e: unknown) => e instanceof ApiError && e.status === 401
