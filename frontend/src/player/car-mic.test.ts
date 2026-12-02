@@ -3,11 +3,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { createCarButtons, KICK_PRESETS, type KickPreset } from './car-buttons'
-import { createMicHold, MIC_BRIEF_MS } from './car-mic'
-import { carMediaLine } from './diagnose'
+import { createCarButtons } from './car-buttons'
+import { createMicHold } from './car-mic'
 
-// The microphone experiment (car-mic.ts): opened, and its tracks stopped. Nothing else.
+// The car media buttons' microphone (car-mic.ts): opened, held while the switch is on,
+// its tracks stopped. Nothing else.
 
 const handlers = new Map<string, MediaSessionActionHandler | null>()
 const session = {
@@ -131,15 +131,22 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const buttons = (preset: KickPreset, opts: object = {}) => createCarButtons(player(), { kick: true, kickPreset: preset, ...opts })
+const buttons = (opts: object = {}) => createCarButtons(player(), opts)
 
-test('the picker offers both microphone choices; 0.4 s stays the default', () => {
-  expect(KICK_PRESETS).toEqual(expect.arrayContaining(['0.4', '1', '2', '3', '5', 'loop', 'clip', 'mic-2s', 'mic-hold']))
+test('switched off (the default): getUserMedia is never called, nothing about the mic is read', async () => {
+  const b = buttons()
+  b.sync()
+  b.stop()
+  b.detach()
+  await flush()
+  expect(mic.getUserMedia).not.toHaveBeenCalled()
+  expect(mic.query).not.toHaveBeenCalled()
+  expect(b.diag().micPerm).toBeUndefined()
 })
 
-test('the unlocking tap calls getUserMedia synchronously, audio only, right after the loop', () => {
-  const b = buttons('mic-2s')
-  void b.start({ tap: true })
+test('switching on calls getUserMedia synchronously in the tap, audio only, right after the loop', () => {
+  const b = buttons()
+  void b.start({ switched: true })
   expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1) // the loop
   expect(mic.getUserMedia).toHaveBeenCalledTimes(1) // in the same tap, nothing awaited
   expect(mic.getUserMedia).toHaveBeenCalledWith({ audio: true })
@@ -147,41 +154,36 @@ test('the unlocking tap calls getUserMedia synchronously, audio only, right afte
   b.stop()
 })
 
-test('not a tap (the page loading): the microphone is never asked', async () => {
-  const b = buttons('mic-hold')
+test('on at page load (not a tap): not asked until the first tap', async () => {
+  const b = buttons()
   await b.start()
   expect(mic.getUserMedia).not.toHaveBeenCalled()
   expect(b.diag().mic).toBe('none')
+  void b.start({ tap: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  b.stop()
 })
 
-test('Mic (2 s): every track stopped 2 s after the grant, once per page on taps', async () => {
+test('held open while on, however long; later taps (pointerdown, click) never ask again', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-  const b = buttons('mic-2s')
+  const b = buttons()
   void b.start({ tap: true })
+  void b.start({ tap: true }) // its click, while asked
   mic.grant()
   await flush()
+  for (let i = 0; i < 10; i++) {
+    vi.advanceTimersByTime(60_000)
+    void b.start({ tap: true })
+    b.sync() // the video pausing and playing
+  }
+  expect(mic.live()).toBe(2) // held, 10 min on
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
   expect(b.diag()).toMatchObject({ mic: 'ok', micOpen: true })
-  expect(mic.live()).toBe(2)
-  vi.advanceTimersByTime(MIC_BRIEF_MS - 1)
-  expect(mic.live()).toBe(2)
-  vi.advanceTimersByTime(1)
-  expect(mic.live()).toBe(0)
-  expect(mic.allStopped()).toBe(true)
-  expect(b.diag()).toMatchObject({ micOpen: false })
-  void b.start({ tap: true })
-  void b.start({ switched: true })
-  expect(mic.getUserMedia).toHaveBeenCalledTimes(1) // once per page
-  b.establish('mic-2s') // an explicit pick always asks again
-  expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
-  mic.grant()
-  await flush()
-  vi.advanceTimersByTime(MIC_BRIEF_MS)
-  expect(mic.live()).toBe(0)
   b.stop()
 })
 
 test('granted: the session is set again (metadata, handlers, playing)', async () => {
-  const b = buttons('mic-hold')
+  const b = buttons()
   await b.start({ tap: true })
   session.metadata = null
   session.playbackState = 'none'
@@ -195,16 +197,13 @@ test('granted: the session is set again (metadata, handlers, playing)', async ()
 for (const [why, end] of [
   ['switching off', (b: ReturnType<typeof buttons>) => b.stop()],
   ['leaving (Back, pagehide)', (b: ReturnType<typeof buttons>) => b.detach()],
-  ['picking another option', (b: ReturnType<typeof buttons>) => b.establish('0.4')],
 ] as const) {
-  test(`Mic (hold): open while on, every track stopped on ${why}`, async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    const b = buttons('mic-hold')
+  test(`every track stopped on ${why}`, async () => {
+    const b = buttons()
     void b.start({ tap: true })
     mic.grant()
     await flush()
-    vi.advanceTimersByTime(60_000)
-    expect(mic.live()).toBe(2) // held
+    expect(mic.live()).toBe(2)
     end(b)
     expect(mic.live()).toBe(0)
     expect(mic.allStopped()).toBe(true)
@@ -213,8 +212,8 @@ for (const [why, end] of [
   })
 }
 
-test('Mic (hold): switching on again opens it again; switching off while it is asked closes it on arrival', async () => {
-  const b = buttons('mic-hold')
+test('switching on again opens it again; switching off while it is asked closes it on arrival', async () => {
+  const b = buttons()
   void b.start({ tap: true })
   mic.grant()
   await flush()
@@ -228,16 +227,41 @@ test('Mic (hold): switching on again opens it again; switching off while it is a
   expect(b.diag().micOpen).toBe(false)
 })
 
-test('a denial is recorded by name and never asked again on taps; an explicit pick asks', async () => {
-  const b = buttons('mic-2s')
+test('leaving while it is asked: closed on arrival too', async () => {
+  const b = buttons()
+  void b.start({ tap: true })
+  b.detach()
+  mic.grant()
+  await flush()
+  expect(mic.live()).toBe(0)
+})
+
+test('back from the back/forward cache: the next tap opens it again', async () => {
+  const b = buttons()
+  void b.start({ tap: true })
+  mic.grant()
+  await flush()
+  b.detach()
+  b.revive()
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1) // revive is no tap
+  void b.start({ tap: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
+  mic.grant()
+  await flush()
+  expect(mic.live()).toBe(2)
+  b.stop()
+})
+
+test('a denial is recorded by name and never asked again on taps; switching on asks', async () => {
+  const b = buttons()
   void b.start({ tap: true })
   mic.deny('NotAllowedError')
   await flush()
   expect(b.diag()).toMatchObject({ mic: 'NotAllowedError', micOpen: false })
   for (let i = 0; i < 5; i++) void b.start({ tap: true })
-  void b.start({ switched: true })
   expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
-  b.establish('mic-2s')
+  b.stop()
+  void b.start({ switched: true })
   expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
   mic.deny('NotFoundError')
   await flush()
@@ -245,19 +269,24 @@ test('a denial is recorded by name and never asked again on taps; an explicit pi
   b.stop()
 })
 
-test('the permission denied in the browser: not even a pick asks', async () => {
+test('the permission denied in the browser: not even switching on asks', async () => {
   mic.perm.value = 'denied'
-  const b = buttons('mic-hold')
+  const b = buttons()
+  await b.start()
   await flush()
   expect(b.diag().micPerm).toBe('denied')
-  b.establish('mic-hold')
+  b.stop()
+  void b.start({ switched: true })
+  for (let i = 0; i < 3; i++) void b.start({ tap: true })
   expect(mic.getUserMedia).not.toHaveBeenCalled()
   b.stop()
 })
 
 test('no mediaDevices (not a secure context): "unavailable", and taps stop asking', async () => {
   Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
-  const b = buttons('mic-2s')
+  const b = buttons()
+  await b.start({ tap: true })
+  expect(b.diag().mic).toBe('unavailable')
   await b.start({ tap: true })
   expect(b.diag().mic).toBe('unavailable')
   b.stop()
@@ -267,18 +296,11 @@ test('a getUserMedia that throws synchronously (Permissions Policy) is recorded'
   mic.getUserMedia.mockImplementationOnce(() => {
     throw new DOMException('policy', 'SecurityError')
   })
-  const b = buttons('mic-2s')
+  const b = buttons()
   await b.start({ tap: true })
   expect(b.diag().mic).toBe('SecurityError')
-  b.stop()
-})
-
-test('without the experiment the microphone is never touched', async () => {
-  const b = createCarButtons(player(), { kickPreset: 'mic-hold' })
-  await b.start({ tap: true })
-  b.establish('mic-2s')
-  expect(mic.getUserMedia).not.toHaveBeenCalled()
-  expect(b.diag().micPerm).toBeUndefined()
+  void b.start({ tap: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1) // not asked again on taps
   b.stop()
 })
 
@@ -299,7 +321,7 @@ function fakeTop() {
 
 test("under Emby's layer (same origin): asked of the top page, whose tracks Back stops", async () => {
   const { topMic, frame } = fakeTop()
-  const b = buttons('mic-hold', { self: frame })
+  const b = buttons({ self: frame })
   void b.start({ tap: true })
   expect(topMic.getUserMedia).toHaveBeenCalledTimes(1)
   expect(mic.getUserMedia).not.toHaveBeenCalled() // never the iframe's own
@@ -312,7 +334,7 @@ test("under Emby's layer (same origin): asked of the top page, whose tracks Back
 })
 
 test('a top-level page (YouTube, Jellyfin) asks its own navigator', async () => {
-  const b = buttons('mic-2s', { self: (() => { const w = { top: null as unknown, self: null as unknown }; w.top = w; w.self = w; return w as unknown as Window })() })
+  const b = buttons({ self: (() => { const w = { top: null as unknown, self: null as unknown }; w.top = w; w.self = w; return w as unknown as Window })() })
   void b.start({ tap: true })
   expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
   b.stop()
@@ -324,23 +346,6 @@ test('the permission is read in the host page and shown live', async () => {
   expect(mic.query).toHaveBeenCalledWith({ name: 'microphone' })
   expect(m.diag().micPerm).toBe('prompt')
   expect(createMicHold(undefined).diag().micPerm).toBe('unknown')
-})
-
-test('stats: permission, getUserMedia result and open/closed with since when, compactly', () => {
-  const base = { on: true, session: true, framed: true, host: 'top' as const, metadata: 'ours' as const, play: 'ok', tries: 1, actions: {}, state: 'playing' as const, carPauses: 0, replays: 0 }
-  expect(carMediaLine({ ...base, kickLen: 'mic-2s', micPerm: 'prompt', mic: 'none', micOpen: false }, 0)).toContain('kick mic 2 s · mic perm prompt · gUM not tried · never opened')
-  expect(carMediaLine({ ...base, kickLen: 'mic-2s', micPerm: 'granted', mic: 'pending', micOpen: false }, 0)).toContain('mic perm granted · gUM pending · never opened')
-  expect(carMediaLine({ ...base, kickLen: 'mic-hold', micPerm: 'granted', mic: 'ok', micOpen: true, micOpenedAt: 1000 }, 4000)).toContain('kick mic hold · mic perm granted · gUM ok · open 3s')
-  expect(carMediaLine({ ...base, kickLen: 'mic-2s', micPerm: 'granted', mic: 'ok', micOpen: false, micOpenedAt: 0, micClosedAt: 2000 }, 10_000)).toContain('gUM ok · closed 8s ago')
-  expect(carMediaLine({ ...base, kickLen: 'mic-hold', micPerm: 'denied', mic: 'NotAllowedError', micOpen: false }, 0)).toContain('mic perm denied · gUM NotAllowedError')
-  expect(carMediaLine({ ...base, kickLen: 'mic-2s', micPerm: 'unknown', mic: 'unavailable', micOpen: false }, 0)).toContain('gUM unavailable')
-  // Compact: the line holds the mic, not the untried real clip, with a mic choice…
-  const line = carMediaLine({ ...base, kickLen: 'mic-2s', clipLoad: 'none', clipPlay: 'none', micPerm: 'granted', mic: 'ok', micOpen: true, micOpenedAt: 0 }, 1000)
-  expect(line.split('\n')[3].trim()).toBe('page ? · activated ? · kick mic 2 s · mic perm granted · gUM ok · open 1s')
-  // …and no mic words with another choice, until it was asked.
-  expect(carMediaLine({ ...base, kickLen: '0.4', micPerm: 'prompt', mic: 'none', micOpen: false }, 0)).not.toContain('mic')
-  expect(carMediaLine({ ...base, kickLen: '0.4', micPerm: 'granted', mic: 'ok', micOpen: false, micClosedAt: 0 }, 5000)).toContain('gUM ok · closed 5s ago')
-  expect(carMediaLine(base, 0)).not.toContain('mic') // without the experiment
 })
 
 test('the module that holds the stream has no way to read or send it', () => {

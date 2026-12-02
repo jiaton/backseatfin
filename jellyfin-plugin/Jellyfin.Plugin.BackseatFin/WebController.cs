@@ -60,7 +60,6 @@ public class WebController : ControllerBase
         ".css" => "text/css; charset=utf-8",
         ".svg" => "image/svg+xml",
         ".woff2" => "font/woff2",
-        ".mp3" => "audio/mpeg",
         _ => "application/octet-stream",
     };
 }
