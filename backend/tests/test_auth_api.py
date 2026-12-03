@@ -42,6 +42,12 @@ def test_key_login_sets_cookie_that_authenticates(client):
     assert client.get("/api/auth/session").json()["device_name"] == "phone"
 
 
+def test_a_login_without_a_name_stores_none_and_the_app_words_it(client):
+    assert client.post("/api/auth/login", json={"key": KEY}).status_code == 200
+    assert client.get("/api/auth/session").json()["device_name"] == ""
+    assert [d["name"] for d in client.get("/api/auth/devices").json()] == [""]
+
+
 def test_cookie_is_secure_behind_https_proxy(client):
     r = client.post("/api/auth/login", json={"key": KEY}, headers={"X-Forwarded-Proto": "https"})
     assert "secure" in r.headers["set-cookie"].lower()

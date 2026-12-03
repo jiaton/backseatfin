@@ -3,13 +3,13 @@
 Shared (fetched once, whoever follows): a channel's or playlist's refresh state
 (`Channel`, `Playlist`), recent uploads of followed channels (`FeedVideo`) and the videos
 of followed playlists (`PlaylistItem`). Per profile: who follows what (`ChannelFollow`,
-`PlaylistFollow`), history with resume positions (`ProfileWatched`), watch later
-(`ProfileLater`), searches (`ProfileSearch`) and videos sent from a phone
-(`ProfileInbox`)."""
+`PlaylistFollow`), history with resume positions (`ProfileWatched`), searches
+(`ProfileSearch`) and videos sent from a phone (`ProfileInbox`)."""
 
 from datetime import datetime, timezone
+from enum import Enum
 
-from sqlmodel import Field, SQLModel
+from sqlmodel import AutoString, Field, SQLModel
 
 
 def utcnow() -> datetime:
@@ -47,15 +47,31 @@ class FeedVideo(SQLModel, table=True):
     view_count: int | None = None
 
 
+class ReadVia(str, Enum):
+    """How a followed playlist is read. Stored as its text, so more ways can come."""
+
+    ANONYMOUS = "anonymous"  # yt-dlp: public and unlisted ones
+    GOOGLE = "google"  # the Data API with its owner's account: private ones
+
+
 class Playlist(SQLModel, table=True):
-    """A YouTube playlist (public or unlisted) at least one profile follows: add a video
-    to it on the phone, and it's in the car."""
+    """A YouTube playlist at least one profile follows: add a video to it on the phone,
+    and it's in the car."""
 
     playlist_id: str = Field(primary_key=True)
+    # "": a private one's, dropped with its items (google_reads).
     title: str
     channel_name: str | None = None
     last_checked_at: datetime | None = None
     last_error: str | None = None
+    # The server default is for the previous release (a rollback), which doesn't know the column.
+    read_via: ReadVia = Field(
+        default=ReadVia.ANONYMOUS, sa_type=AutoString, sa_column_kwargs={"server_default": ReadVia.ANONYMOUS.value},
+    )
+    # ReadVia.GOOGLE: the profile whose account reads it.
+    reader_profile_id: int | None = None
+    # The last read that worked (last_checked_at: the last try).
+    last_read_at: datetime | None = None
 
 
 class PlaylistFollow(SQLModel, table=True):
@@ -94,16 +110,6 @@ class ProfileWatched(SQLModel, table=True):
     hidden_at: datetime | None = None
 
 
-class ProfileLater(SQLModel, table=True):
-    profile_id: int = Field(primary_key=True)
-    video_id: str = Field(primary_key=True)
-    title: str
-    channel_id: str | None = None
-    channel_name: str | None = None
-    duration_seconds: int | None = None
-    added_at: datetime = Field(default_factory=utcnow, index=True)
-
-
 class ProfileSearch(SQLModel, table=True):
     """What was searched (for recommendations), lower-cased."""
 
@@ -128,8 +134,8 @@ class ProfileInbox(SQLModel, table=True):
 
 
 class GoogleAccount(SQLModel, table=True):
-    """A profile's Google account, connected to edit its own YouTube playlists (the
-    official Data API with OAuth; docs/google.md). The refresh token is stored encrypted
+    """A profile's Google account, connected to edit its own YouTube playlists and read
+    its private ones (the official Data API with OAuth; docs/google.md). The refresh token is stored encrypted
     (AES-GCM, GOOGLE_TOKEN_KEY); access tokens live in memory only."""
 
     profile_id: int = Field(primary_key=True)
@@ -177,5 +183,5 @@ class PlaylistRemoval(SQLModel, table=True):
 # Rows that belong to one profile (removed with it). A GoogleAccount is revoked at
 # Google before (container.remove_profile); this only makes sure the row goes.
 PER_PROFILE = (
-    ChannelFollow, PlaylistFollow, ProfileWatched, ProfileLater, ProfileSearch, ProfileInbox, PlaylistRemoval, GoogleAccount,
+    ChannelFollow, PlaylistFollow, ProfileWatched, ProfileSearch, ProfileInbox, PlaylistRemoval, GoogleAccount,
 )

@@ -15,7 +15,7 @@ where the car blocks `<video>` but not `<canvas>`. Built and tested on Tesla (Ch
 3. **The BackseatFin server** (`backend/`, compose profile `server`; Emby users can do
    without it):
    - **YouTube in the car** (`app/tube/`, the app's home screen): search, channels,
-     playlists, followed channels' new uploads, history with resume, watch later — all
+     playlists, followed channels' new uploads, history with resume — all
      local, no Google account. Play = the `youtube:<id>` stream: yt-dlp extracts
      YouTube's H.264 + AAC (bound to the server's IP, so the server relays it) and
      ffmpeg passes the H.264 through untouched (`StreamSpec.copy_video`, two inputs via
@@ -28,10 +28,10 @@ where the car blocks `<video>` but not `<canvas>`. Built and tested on Tesla (Ch
      **WebCodecs**), or MPEG-1/MP2 for **JSMpeg** where WebCodecs can't do H.264 + AAC.
    - **Settings** (`/settings` in the app): what you follow (unfollow), devices, language.
    - **Profiles** (`docs/profiles.md`): the owner's and up to 10 friends', each
-     with its own history, follows, watch later, searches and recommendations; friends
+     with its own history, follows, searches and recommendations; friends
      join by an invite link, cars by pairing from a signed-in phone.
-   - **Google account per profile** (optional, `docs/google.md`): removes watched
-     videos from the profile's own YouTube playlists. See "Google playlist editing".
+   - **Google account per profile** (optional, `docs/google.md`): follows the profile's
+     own private YouTube playlists and removes watched videos from its playlists. See "Google playlists".
    - Removed in 0.2: YouTube → Emby downloads (live play made them redundant, and many
      users have no Emby) and the car test page (the player's own messages and stats
      panel cover it). `core/db.py` drops their tables (`REMOVED_TABLES`).
@@ -175,12 +175,15 @@ device cookies (devices re-pair). Pairings, player sessions and the invite failu
 count are in memory by design.
 
 - **Per profile** (`tube/models.py`, key `(profile_id, …)`): `ChannelFollow`,
-  `PlaylistFollow` (+ `remove_after_play`), `ProfileWatched`, `ProfileLater`, `ProfileSearch`, `ProfileInbox`,
+  `PlaylistFollow` (+ `remove_after_play`), `ProfileWatched`, `ProfileSearch`, `ProfileInbox`,
   `GoogleAccount` (key `profile_id`), `PlaylistRemoval`. **Shared**
   (fetched once, whoever follows): `Channel`/`Playlist` (name, title, refresh state),
   `FeedVideo`, `PlaylistItem`. A profile's feed = `FeedVideo` joined with its
   `ChannelFollow`. Unfollowed by everyone (or the last follower's profile removed) →
   the shared rows go (`prune_unfollowed`).
+- **The local "Watch later" is gone** (after 1.4). `ProfileLater` lives in `tube/legacy.py`,
+  which only `delete_profile_rows` uses, so a rollback still finds its table. **Pending, next
+  release:** add `profilelater` to `REMOVED_TABLES` and delete that file.
 - **profiles-1** (1.1.0) copied the pre-profile tables (`followedchannel`,
   `watchedvideo`, `latervideo`, `followedplaylist`, `searchquery`) into the owner's
   profile and gave devices with `profile_id` NULL to the owner (NULL still reads as the
@@ -215,10 +218,10 @@ count are in memory by design.
 
 - **API** (`/api/tube/*`, device cookie or API key, always the principal's profile
   (the API key: the owner's); `routes.py` browsing, `library_routes.py` the profile's own, `views.py` shared mapping): `home` (continue
-  watching, followed playlists' shelves, followed channels' feed, recommended, watch
-  later), `following`, `playlists/{id}/follow`, `search?q&kind=videos|channels|playlists`,
+  watching, followed playlists' shelves, followed channels' feed, recommended),
+  `following`, `playlists/{id}/follow`, `search?q&kind=videos|channels|playlists`,
   `link?url` (a pasted link → kind + id), `videos/{id}` (+ `progress`), `channels/{id}`
-  (+ `follow`), `playlists/{id}`, `later/{id}`, `history`, `image?u=` (thumbnails via
+  (+ `follow`), `playlists/{id}`, `history`, `image?u=` (thumbnails via
   the server; only YouTube's image hosts, `tube/urls.py: IMAGE_HOSTS`; cached on disk,
   newest 4000 kept).
 - **Caching** (`tube/service.py`): search 10 min, channels/playlists 30 min, a video's
@@ -260,7 +263,8 @@ count are in memory by design.
     opened and not dismissed greets it too. Home's "From your phone" row (and chip)
     after the playlists shows the newest 10, dismissed or not.
 - **Followed playlists** (`tube/playlists.py`): the way in from the phone without a
-  Google sign-in. Public/unlisted only. Read with `fresh=True` (no cache) whenever home
+  Google sign-in: public and unlisted ones (a profile's own private ones are read with its
+  Google account, `Playlist.read_via`, see "Google playlists"). Read with `fresh=True` (no cache) whenever home
   opens and the last read is older than `PLAYLIST_FRESH_S` (60 s; home waits ≤ 4 s for
   it), and by the loop. New items get `seen_at = now` (the home shelf is newest first);
   on the first read YouTube's order (oldest added first) is turned into seen times;
@@ -269,7 +273,7 @@ count are in memory by design.
   followed (their newest; early on, the most recently watched channels fill in), followed channels most watched (videos 6–20: the newest are
   in the feed), the two most frequent searches made at least twice within 30 days (`ProfileSearch`,
   last 50 kept; one-off searches are not interests). Round-robin
-  (`pick`), nothing watched, saved or already on home, no live. Inputs are read from the
+  (`pick`), nothing watched or already on home, no live. Inputs are read from the
   request's session, all per profile; the YouTube lookups run in a task per profile,
   cached 30 min per profile, invalidated (that profile's) by a follow or a first watch;
   the first ask waits ≤ 3 s.
@@ -296,7 +300,7 @@ count are in memory by design.
   draws them (`player/captions.ts`, `PlaybackSource.captions`): choosing a track never
   reconnects the stream; the language is remembered (`backseatfin:captions`).
 - **Play-through**: video and player URLs carry `list` (`playlist:<id>` in YouTube's
-  order, `shelf:<id>` = a followed playlist's home row, newest first, or `later`). At the
+  order, `shelf:<id>` = a followed playlist's home row, newest first; an old `later` link has no next: `/next` answers null). At the
   end the player asks `GET /next?list&after` and shows "Up next" (`player/up-next.ts`,
   8 s); the next video's back goes to its page with the same list. A video of the list
   that fails (load error or stream error) offers "Play the next one" (`offerNext`): a
@@ -311,22 +315,24 @@ count are in memory by design.
     after the playlists. A chip jumps to its
     shelf, and the chip of the shelf in view is highlighted (`hooks/use-section-spy.ts`).
     The × on a Continue card is `POST /api/tube/history/{id}/hide` (gone until played
-    again). "Saved" (= watch later) always shows, with how to fill it when empty.
+    again).
   - Video page: a short strip (small picture, title, channel, Follow), the Play /
-    Resume / Watch later row, then `VideoTabs` (Chapters first when there are any,
+    Resume row, then `VideoTabs` (Chapters first when there are any,
     Description, More from this channel), so all of it fits the car's first screen.
 
-## Google playlist editing
+## Google playlists
 
-Optional (`docs/google.md`; design and API: `docs/design-google.md`). A profile connects
-its own Google account; for each followed playlist that account owns, "remove after
+Optional (`docs/google.md`; design and API: `docs/design-google.md`,
+`docs/design-own-playlists.md`). A profile connects its own Google account and can follow
+its own playlists, private ones too; for each followed playlist that account owns, "remove after
 play" takes a video out of it on YouTube once watched, and the app can remove one by
 hand, with Undo.
 
 - **The official YouTube Data API v3 with OAuth 2.0, not cookies.** The "no YouTube
   cookies" rule (Forbidden) still holds. Playback and browsing are unchanged and
-  anonymous: yt-dlp and the stream path never see the token, and nothing Google-account
-  related is ever used to play. `tube/google_adapter.py` is the only file calling Google.
+  anonymous (the one exception: reading the profile's own private playlists): yt-dlp and
+  the stream path never see the token, and nothing Google-account related is ever used to
+  play. `tube/google_adapter.py` is the only file calling Google.
 - On only with all four of `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
   `GOOGLE_REDIRECT_URI` (`https://<admin host>/api/google/callback`) and
   `GOOGLE_TOKEN_KEY` (32 bytes urlsafe base64, `backseatfin-keygen`); else
@@ -334,7 +340,8 @@ hand, with Undo.
   the other routes 404 (a video's `removals` answer `[]`).
 - Code: `google_ports.py` (`YouTubeAccountPort`), `google_adapter.py`,
   `google_service.py` (connect, tokens, ownership), `google_removals.py` (queue, by hand,
-  Undo), `google_titles.py`, `google_crypto.py`, `google_routes.py`, `google_schemas.py`.
+  Undo), `google_playlists.py` (listing and reading own playlists), `google_reads.py` (who
+  sees a private one, what it needs, what goes when), `google_titles.py`, `google_crypto.py`, `google_routes.py`, `google_schemas.py`.
 - Connect: `POST /api/google/connect` → Google's URL, scope `youtube.force-ssl` only,
   `access_type=offline`, `prompt=consent`, PKCE S256; the state (128 bits) is in memory,
   10 min, one use, bound to the profile. `GET /api/google/callback` needs no sign-in and
@@ -348,6 +355,14 @@ hand, with Undo.
 - Ownership: `playlists.list(id=…)` `snippet.channelId` == the account's channel
   (`channels.list mine=true` at connect), cached 30 min per (profile, playlist); one call
   for all of `/following`. A 403 later turns the switch off.
+- Own playlists: `GET /api/google/playlists` is the list to pick from (cached 5 min). A
+  followed playlist is read anonymously unless it's the profile's own **private** one:
+  `read_via` `google`, `reader_profile_id` = whose account (`PlaylistLibrary.follow` decides;
+  `refresh_playlist` follows a playlist made private or public later; made private, followers
+  without that account stop following it). `added_at` = the seen time; ≤ 200 items, ~2 quota
+  units per 50; private, deleted and unavailable videos are dropped.
+  `needs_google` (`connect`/`reconnect`/`not_in_account`) on the home shelf and in
+  `/following` says why one can't be read; such a shelf stays with no videos.
 - Remove after play: a video turning finished (`history.FINISHED_TAIL_S`, false → true,
   wherever it was played) queues a `PlaylistRemoval` for each of the profile's followed
   playlists with the switch on that hold it (`PlaylistItem`); the local row goes at once
@@ -359,7 +374,10 @@ hand, with Undo.
   changes nothing. `GET /videos/{id}?list=` says `list_owned`.
 - Disconnect (`POST /api/google/disconnect`; the owner: `DELETE
   /api/profiles/{id}/google`) and profile removal (`container.remove_profile`) revoke at
-  `oauth2.googleapis.com/revoke`, turn the switches off, delete the row and every `PlaylistRemoval` of the profile.
+  `oauth2.googleapis.com/revoke`, turn the switches off, delete the row, every `PlaylistRemoval` of the profile, and the items and titles of the
+  private playlists read with it (`forget_reads`, also when another account is connected; the
+  follow stays, `title` is null in the API). Reads that keep failing lose them 29 days after
+  the last one that worked (`prune_reads`).
   `FeedRefreshLoop` deletes removals after 29 days (YouTube API Services allow 30; `DROP_AFTER_DAYS`).
 - The channel's name is API data too (`google_titles.py`, same loop): re-read after 25
   days, dropped (`channel_title` "", API `null`) after 29. The channel id stays.
@@ -949,7 +967,7 @@ English first, then Chinese. A test checks the Chinese table has every key.
 - A long blocking call (yt-dlp) on the event loop: `asyncio.to_thread`. And a sync
   route (run in a thread) must not start event-loop tasks: make it `async`.
 - YouTube cookies anywhere in this repo or its env. (The Google account of
-  "Google playlist editing" is OAuth for the Data API, never cookies, and never used for
+  "Google playlists" is OAuth for the Data API, never cookies, and never used for
   playback or by yt-dlp.)
 - Any credential (API key, device/player cookie, Emby token, Google token) in a URL, browser storage
   beyond the tab-scoped hand-off, or a log line (the one exception: the first start's

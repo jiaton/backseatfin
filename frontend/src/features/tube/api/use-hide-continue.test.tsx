@@ -16,7 +16,6 @@ const server = setupServer(
       playlists: [],
       feed: [],
       recommended: [],
-      later: [],
     }),
   ),
   http.post('*/api/tube/history/:id/hide', ({ params }) => {

@@ -1,7 +1,7 @@
 """Recommendations from what a profile does, nothing else: more from channels it
 watches often (or, early on, most recently) but doesn't follow, older videos of channels
 it follows, and fresh results for what it searches for repeatedly (twice within 30
-days). Nothing it has watched, saved or already sees on the home screen. Computed in the
+days). Nothing it has watched or already sees on the home screen. Computed in the
 background (several YouTube lookups) and cached per profile."""
 
 import asyncio
@@ -15,7 +15,7 @@ from datetime import timedelta
 from sqlmodel import Session, col, select
 
 from app.tube.models import (
-    ChannelFollow, FeedVideo, PlaylistFollow, PlaylistItem, ProfileLater, ProfileSearch, ProfileWatched, utcnow,
+    ChannelFollow, FeedVideo, PlaylistFollow, PlaylistItem, ProfileSearch, ProfileWatched, utcnow,
 )
 from app.tube.ports import SearchKind, TubeUnavailableError, VideoCard
 from app.tube.service import InvalidIdError, TubeService
@@ -40,7 +40,7 @@ class Inputs:
     often: list[str]  # channels watched often, not followed
     followed: list[str]  # followed channels, most watched first
     searches: list[str]
-    exclude: set[str]  # videos watched, saved or on the home screen already
+    exclude: set[str]  # videos watched or on the home screen already
 
 
 def read_inputs(s: Session, profile_id: int) -> Inputs:
@@ -52,7 +52,6 @@ def read_inputs(s: Session, profile_id: int) -> Inputs:
     playlists = select(PlaylistFollow.playlist_id).where(col(PlaylistFollow.profile_id) == profile_id)
     exclude = (
         {w.video_id for w in watched}
-        | set(s.exec(select(ProfileLater.video_id).where(col(ProfileLater.profile_id) == profile_id)).all())
         | set(s.exec(select(FeedVideo.video_id).where(col(FeedVideo.channel_id).in_(followed))).all())
         | set(s.exec(select(PlaylistItem.video_id).where(col(PlaylistItem.playlist_id).in_(playlists))).all())
     )

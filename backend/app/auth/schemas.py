@@ -18,7 +18,7 @@ class SessionOut(BaseModel):
 
 class KeyLogin(BaseModel):
     key: str = Field(min_length=1, max_length=200)
-    name: str = Field(default="浏览器", min_length=1, max_length=60)
+    name: str = Field(default="", max_length=60, description="This browser's device name; empty: the app words one")
 
 
 class PairingStarted(BaseModel):

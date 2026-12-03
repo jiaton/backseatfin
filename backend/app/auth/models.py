@@ -35,7 +35,7 @@ class SetupCode(SQLModel, table=True):
 
 class Profile(SQLModel, table=True):
     """Whose YouTube library this is: the owner's (exactly one) or a friend's. Devices
-    belong to one; history, follows, watch later and searches are kept per profile."""
+    belong to one; history, follows and searches are kept per profile."""
 
     id: int | None = Field(default=None, primary_key=True)
     name: str

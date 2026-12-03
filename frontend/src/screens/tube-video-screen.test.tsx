@@ -23,7 +23,7 @@ const server = setupServer(
     const list = new URL(request.url).searchParams.get('list')
     calls.push(`video list=${list}`)
     return HttpResponse.json({
-      video: VIDEO, description: '', chapters: [], captions: [], finished: false, following: false, later: false,
+      video: VIDEO, description: '', chapters: [], captions: [], finished: false, following: false,
       list_owned: owned && list === 'playlist:PLroad', list_remove_after_play: false,
     })
   }),
@@ -63,7 +63,7 @@ function show(list?: string) {
 it('offers "Remove from <playlist>" only from one of the profile’s own playlists', async () => {
   owned = false
   show('playlist:PLroad')
-  await screen.findByRole('button', { name: 'Watch later' })
+  await screen.findByRole('heading', { name: VIDEO.title })
   expect(screen.queryByRole('button', { name: /Remove from/ })).toBeNull()
   expect(calls).toContain('video list=playlist:PLroad')
 })

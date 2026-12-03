@@ -26,6 +26,7 @@ def _ensure_column(table: str, column: str, ddl_type: str) -> None:
 def init_db() -> None:
     # Import table modules so their metadata is registered before create_all.
     import app.auth.models  # noqa: F401
+    import app.tube.legacy  # noqa: F401
     import app.tube.models  # noqa: F401
     from app.core import migrations
 
@@ -34,6 +35,9 @@ def init_db() -> None:
     _ensure_column("device", "profile_id", "INTEGER")
     _ensure_column("playlistfollow", "remove_after_play", "BOOLEAN NOT NULL DEFAULT 0")
     _ensure_column("googleaccount", "title_read_at", "DATETIME")
+    _ensure_column("playlist", "read_via", "VARCHAR NOT NULL DEFAULT 'anonymous'")
+    _ensure_column("playlist", "reader_profile_id", "INTEGER")
+    _ensure_column("playlist", "last_read_at", "DATETIME")
     migrations.run(engine)  # the owner's profile, and any one-off data copies not done yet
     _drop_removed_tables()
 

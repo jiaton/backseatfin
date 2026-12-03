@@ -7,8 +7,7 @@ from datetime import timedelta
 
 from sqlmodel import Session, col, func, select, update
 
-from app.tube.google_ports import GoogleError
-from app.tube.google_removals import DROP_AFTER_DAYS
+from app.tube.google_ports import DROP_AFTER_DAYS, GoogleError
 from app.tube.google_service import GoogleActionError, GoogleService
 from app.tube.models import GoogleAccount, utcnow
 

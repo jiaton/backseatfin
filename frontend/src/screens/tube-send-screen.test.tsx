@@ -17,7 +17,7 @@ const server = setupServer(
     return HttpResponse.json({ detail: 'not a YouTube link' }, { status: 422 })
   }),
   http.get('*/api/tube/videos/:id', () =>
-    HttpResponse.json({ video, description: '', chapters: [], captions: [], finished: false, later: false, following: false }),
+    HttpResponse.json({ video, description: '', chapters: [], captions: [], finished: false, following: false }),
   ),
   http.get('*/api/tube/inbox', () =>
     HttpResponse.json({

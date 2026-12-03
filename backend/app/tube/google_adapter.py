@@ -2,6 +2,9 @@
 calls Google with a profile's account. Tokens travel in POST bodies and the
 Authorization header only, never in a URL, and no message raised here carries one."""
 
+import re
+from collections.abc import AsyncIterator
+from datetime import datetime
 from urllib.parse import urlencode
 
 import httpx
@@ -14,6 +17,9 @@ from app.tube.google_ports import (
     GoogleUnavailableError,
     InvalidGrantError,
     NotFoundError,
+    OwnPlaylist,
+    OwnPlaylistItem,
+    PlaylistPrivacy,
     QuotaExceededError,
     RemoteItem,
     TokenGrant,
@@ -24,6 +30,11 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://www.googleapis.com/youtube/v3"
 TIMEOUT_S = 15.0
+# The most entries a list call returns, and the most ids it takes.
+PAGE = 50
+# Nobody picks from more playlists than this (it also ends the paging, whatever Google says).
+MAX_PLAYLISTS = 500
+DURATION = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
 QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded"}
 TRANSIENT_REASONS = {"rateLimitExceeded", "userRateLimitExceeded", "backendError"}
 
@@ -60,6 +71,43 @@ def _raise_for(response: httpx.Response, what: str) -> None:
     if code == 404:
         raise NotFoundError(text)
     raise GoogleError(text)
+
+
+def _seconds(iso: str | None) -> int | None:
+    """"PT1H2M3S" → 3723; None for a live stream ("P0D") or anything else."""
+    m = DURATION.match(iso or "")
+    if m is None:
+        return None
+    days, hours, minutes, seconds = (int(g or 0) for g in m.groups())
+    return ((days * 24 + hours) * 60 + minutes) * 60 + seconds or None
+
+
+def _privacy(item: dict) -> PlaylistPrivacy:
+    """A status we don't know counts as private: read only with the account."""
+    try:
+        return PlaylistPrivacy((item.get("status") or {}).get("privacyStatus"))
+    except ValueError:
+        return PlaylistPrivacy.PRIVATE
+
+
+def _own_playlist(item: dict) -> OwnPlaylist:
+    snippet = item.get("snippet") or {}
+    thumbs = snippet.get("thumbnails") or {}
+    thumb = thumbs.get("high") or thumbs.get("medium") or thumbs.get("default") or {}
+    return OwnPlaylist(
+        id=item["id"], title=str(snippet.get("title") or ""), privacy=_privacy(item),
+        item_count=(item.get("contentDetails") or {}).get("itemCount"), thumbnail_url=thumb.get("url"),
+    )
+
+
+def _own_item(item: dict) -> OwnPlaylistItem:
+    snippet = item.get("snippet") or {}
+    added = snippet.get("publishedAt")  # when it was added to the playlist
+    return OwnPlaylistItem(
+        video_id=item["contentDetails"]["videoId"], title=str(snippet.get("title") or ""),
+        added_at=datetime.fromisoformat(added) if added else None,
+        channel_id=snippet.get("videoOwnerChannelId"), channel_name=snippet.get("videoOwnerChannelTitle"),
+    )
 
 
 class HttpYouTubeAccount:
@@ -121,14 +169,50 @@ class HttpYouTubeAccount:
 
     async def playlist_owners(self, access_token: str, playlist_ids: list[str]) -> dict[str, str]:
         owners: dict[str, str] = {}
-        for start in range(0, len(playlist_ids), 50):
+        for start in range(0, len(playlist_ids), PAGE):
             body = (await self._request(
                 "GET", f"{API}/playlists", "playlists.list", access_token,
-                params={"part": "snippet", "id": ",".join(playlist_ids[start:start + 50]), "maxResults": "50"},
+                params={"part": "snippet", "id": ",".join(playlist_ids[start:start + PAGE]), "maxResults": str(PAGE)},
             )).json()
             for item in body.get("items") or []:
                 owners[item["id"]] = str(item.get("snippet", {}).get("channelId") or "")
         return owners
+
+    async def _pages(self, path: str, access_token: str, limit: int, params: dict[str, str]) -> AsyncIterator[dict]:
+        """The first `limit` entries of a paged list call (one quota unit per page)."""
+        page: dict[str, str] = {}
+        for _ in range(0, limit, PAGE):
+            body = (await self._request(
+                "GET", f"{API}/{path}", f"{path}.list", access_token, params={**params, **page, "maxResults": str(PAGE)},
+            )).json()
+            for item in body.get("items") or []:
+                yield item
+            if not body.get("nextPageToken"):
+                return
+            page = {"pageToken": body["nextPageToken"]}
+
+    async def list_my_playlists(self, access_token: str) -> list[OwnPlaylist]:
+        params = {"part": "snippet,status,contentDetails", "mine": "true"}
+        return [_own_playlist(i) async for i in self._pages("playlists", access_token, MAX_PLAYLISTS, params)]
+
+    async def list_playlist_items(self, access_token: str, playlist_id: str, limit: int) -> list[OwnPlaylistItem]:
+        params = {"part": "snippet,contentDetails,status", "playlistId": playlist_id}
+        # A private or deleted video can't be played: left out, as adapter.py: _is_video does.
+        return [
+            _own_item(i) async for i in self._pages("playlistItems", access_token, limit, params)
+            if _privacy(i) is not PlaylistPrivacy.PRIVATE
+        ]
+
+    async def video_durations(self, access_token: str, video_ids: list[str]) -> dict[str, int | None]:
+        durations: dict[str, int | None] = {}
+        for start in range(0, len(video_ids), PAGE):
+            body = (await self._request(
+                "GET", f"{API}/videos", "videos.list", access_token,
+                params={"part": "contentDetails", "id": ",".join(video_ids[start:start + PAGE]), "maxResults": str(PAGE)},
+            )).json()
+            for item in body.get("items") or []:
+                durations[item["id"]] = _seconds((item.get("contentDetails") or {}).get("duration"))
+        return durations
 
     async def list_items(self, access_token: str, playlist_id: str, video_id: str) -> list[RemoteItem]:
         body = (await self._request(

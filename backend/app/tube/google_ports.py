@@ -1,13 +1,20 @@
-"""A profile's own Google account, for editing its own YouTube playlists: the official
-YouTube Data API v3 with OAuth 2.0 (docs/google.md). Nothing here is used to play or
-browse: that stays anonymous (yt-dlp, RSS). Implemented by `google_adapter.py`, the only
+"""A profile's own Google account, for editing its own YouTube playlists and reading its
+private ones: the official YouTube Data API v3 with OAuth 2.0 (docs/google.md). Nothing
+here is used to play or browse: that stays anonymous (yt-dlp, RSS). Implemented by `google_adapter.py`, the only
 file that calls Google."""
 
 from dataclasses import dataclass
+from datetime import datetime
+from enum import Enum
 from typing import Protocol
 
 # The narrowest scope that can delete playlist items (youtube.readonly can't).
 SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
+# YouTube API Services: stored API data is kept 30 days at most without reading it again.
+KEEP_DAYS = 30
+# The refresh loop deletes it, so it goes a day early: a run's wait (and a short outage)
+# never takes it past KEEP_DAYS.
+DROP_AFTER_DAYS = KEEP_DAYS - 1
 
 
 @dataclass(frozen=True)
@@ -32,6 +39,34 @@ class RemoteItem:
     item_id: str
     video_id: str
     position: int | None
+
+
+class PlaylistPrivacy(str, Enum):
+    PUBLIC = "public"
+    UNLISTED = "unlisted"
+    PRIVATE = "private"
+
+
+@dataclass(frozen=True)
+class OwnPlaylist:
+    """One of the account's own playlists."""
+
+    id: str
+    title: str
+    privacy: PlaylistPrivacy
+    item_count: int | None = None
+    thumbnail_url: str | None = None
+
+
+@dataclass(frozen=True)
+class OwnPlaylistItem:
+    """A video of the account's own playlist that can be played without signing in."""
+
+    video_id: str
+    title: str
+    added_at: datetime | None = None
+    channel_id: str | None = None
+    channel_name: str | None = None
 
 
 class GoogleError(Exception):
@@ -70,6 +105,19 @@ class YouTubeAccountPort(Protocol):
 
     async def playlist_owners(self, access_token: str, playlist_ids: list[str]) -> dict[str, str]:
         """playlist id → the channel id that owns it (ids Google doesn't show: absent)."""
+        ...
+
+    async def list_my_playlists(self, access_token: str) -> list[OwnPlaylist]:
+        """The account's own playlists (private ones too), in YouTube's order."""
+        ...
+
+    async def list_playlist_items(self, access_token: str, playlist_id: str, limit: int) -> list[OwnPlaylistItem]:
+        """The playlist's first `limit` entries in its order, without the private and
+        deleted videos among them."""
+        ...
+
+    async def video_durations(self, access_token: str, video_ids: list[str]) -> dict[str, int | None]:
+        """video id → seconds (None: live or unknown). Videos YouTube doesn't have: absent."""
         ...
 
     async def list_items(self, access_token: str, playlist_id: str, video_id: str) -> list[RemoteItem]: ...

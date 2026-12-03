@@ -26,6 +26,7 @@ from app.tube.google_ports import (
     QuotaExceededError,
     YouTubeAccountPort,
 )
+from app.tube.google_reads import forget_reads, read_again_soon
 from app.tube.models import GoogleAccount, PlaylistFollow, utcnow
 
 log = logging.getLogger(__name__)
@@ -143,6 +144,7 @@ class GoogleService:
         row = session.get(GoogleAccount, profile_id)
         if row is not None and row.channel_id != channel.id:
             self._switch_off_all(session, profile_id)  # another account: its playlists aren't
+            forget_reads(session, profile_id)
         row = row or GoogleAccount(profile_id=profile_id, channel_id=channel.id, channel_title=channel.title,
                                    refresh_token_enc="", scopes="")
         row.channel_id = channel.id
@@ -153,6 +155,7 @@ class GoogleService:
         row.needs_reconnect = False
         row.last_error = None
         session.add(row)
+        read_again_soon(session, profile_id)
         session.commit()
         self._access[profile_id] = (grant.access_token, self._clock() + grant.expires_in)
         self._forget_owners(profile_id)
@@ -173,6 +176,7 @@ class GoogleService:
         except Exception:  # noqa: BLE001 (a token we can't decrypt can't be revoked either)
             log.warning("Google revoke for profile %s skipped: the stored token doesn't open", profile_id)
         self._switch_off_all(session, profile_id)
+        forget_reads(session, profile_id)
         session.delete(row)
         session.commit()
         log.info("Google account disconnected for profile %s", profile_id)
@@ -201,6 +205,8 @@ class GoogleService:
             self._access.pop(profile_id, None)
             log.warning("Google refused profile %s's refresh token: reconnect needed", profile_id)
             raise action_error(e) from None
+        except google_crypto.TokenKeyError as e:  # the key was changed
+            raise GoogleActionError("reconnect", str(e)) from None
         except GoogleError as e:
             raise action_error(e) from None
         if grant.refresh_token:  # Google rotated it

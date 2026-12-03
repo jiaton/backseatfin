@@ -5,7 +5,6 @@ import { QueryState } from '@/components/ui/query-state'
 import { useChannel, useSeededCard, useVideo } from '@/features/tube/api/use-browse'
 import { Avatar } from '@/features/tube/components/avatar'
 import { FollowButton } from '@/features/tube/components/follow-button'
-import { LaterButton } from '@/features/tube/components/later-button'
 import { PlayButtons } from '@/features/tube/components/play-buttons'
 import { RemoveFromPlaylist } from '@/features/tube/components/remove-from-playlist'
 import { Thumbnail } from '@/features/tube/components/thumbnail'
@@ -64,7 +63,6 @@ export function TubeVideoScreen({ id, list }: { id: string; list?: string }) {
           </section>
           <div className="flex flex-wrap gap-3">
             <PlayButtons videoId={id} resumeAt={resumeAt} list={list} />
-            {page.data && !video.is_live && <LaterButton videoId={id} inLater={page.data.later} />}
             {ownPlaylist && <RemoveFromPlaylist videoId={id} videoTitle={video.title} playlistId={ownPlaylist} />}
           </div>
         </>

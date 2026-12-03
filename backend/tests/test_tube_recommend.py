@@ -1,6 +1,6 @@
 import asyncio
 
-from app.tube.models import ChannelFollow, ProfileLater, ProfileSearch, ProfileWatched
+from app.tube.models import ChannelFollow, ProfileSearch, ProfileWatched
 from app.tube.ports import VideoCard
 from app.tube.recommend import Recommender, pick
 from app.tube.service import TubeService
@@ -29,12 +29,11 @@ def test_recommends_from_often_watched_channels_and_searches_but_nothing_already
         for vid in ("1", "2"):  # watched the same channel twice
             s.add(ProfileWatched(profile_id=1, video_id=vid * 11, title=vid, channel_id=UCX, position_seconds=100))
         s.add(ProfileWatched(profile_id=1, video_id="w" * 11, title="w", channel_id=UCX))
-        s.add(ProfileLater(profile_id=1, video_id="y" * 11, title="y"))
         rec.record_search(s, 1, "  Blender   Open movie ")
         rec.record_search(s, 1, "blender open movie")  # twice: an interest
         assert s.get(ProfileSearch, (1, "blender open movie")).count == 2
         out = asyncio.run(rec.recommendations(s, 1))
-    assert [c.id for c in out] == ["x" * 11, "s" * 11]  # not watched "w", not saved "y", "x" once
+    assert [c.id for c in out] == ["x" * 11, "s" * 11, "y" * 11]  # not watched "w", "x" once
 
 
 def test_followed_channels_contribute_their_older_videos(tmp_path, session_factory):

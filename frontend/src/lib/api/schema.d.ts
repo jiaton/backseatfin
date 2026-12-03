@@ -329,6 +329,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/google/playlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Playlists
+         * @description The account's own playlists, private ones too: the followed ones first, then in
+         *     YouTube's order (409 not_connected / reconnect).
+         */
+        get: operations["own_playlists_api_google_playlists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/google/status": {
         parameters: {
             query?: never;
@@ -635,24 +656,6 @@ export interface paths {
          */
         post: operations["dismiss_api_tube_inbox__video_id__dismiss_post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tube/later/{video_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Add Later */
-        put: operations["add_later_api_tube_later__video_id__put"];
-        post?: never;
-        /** Remove Later */
-        delete: operations["remove_later_api_tube_later__video_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1011,6 +1014,28 @@ export interface components {
         GoogleErrorOut: {
             detail: components["schemas"]["GoogleErrorDetail"];
         };
+        /**
+         * GooglePlaylistOut
+         * @description One of the account's own playlists, to follow with PUT /api/tube/playlists/{id}/follow.
+         */
+        GooglePlaylistOut: {
+            /** Following */
+            following: boolean;
+            /** Item Count */
+            item_count?: number | null;
+            /** Playlist Id */
+            playlist_id: string;
+            privacy: components["schemas"]["PlaylistPrivacy"];
+            /**
+             * Remove After Play
+             * @description Videos are removed from it on YouTube once watched (only when following)
+             */
+            remove_after_play: boolean;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
+            /** Title */
+            title: string;
+        };
         /** GoogleStatusOut */
         GoogleStatusOut: {
             /**
@@ -1074,10 +1099,17 @@ export interface components {
             key: string;
             /**
              * Name
-             * @default 浏览器
+             * @description This browser's device name; empty: the app words one
+             * @default
              */
             name: string;
         };
+        /**
+         * NeedsGoogle
+         * @description What a profile has to do so a followed private playlist updates again.
+         * @enum {string}
+         */
+        NeedsGoogle: "connect" | "reconnect" | "not_in_account";
         /** PairingApprove */
         PairingApprove: {
             /** Code */
@@ -1157,6 +1189,11 @@ export interface components {
             /** Emby User Id */
             emby_user_id: string;
         };
+        /**
+         * PlaylistPrivacy
+         * @enum {string}
+         */
+        PlaylistPrivacy: "public" | "unlisted" | "private";
         /** ProfileIn */
         ProfileIn: {
             /** Name */
@@ -1293,6 +1330,8 @@ export interface components {
             channel_name?: string | null;
             /** Id */
             id: string;
+            /** @description A private playlist that can't be read now. connect: Google isn't connected; reconnect: Google refused the sign-in; not_in_account: the connected account doesn't have it (another account's, or deleted) */
+            needs_google?: components["schemas"]["NeedsGoogle"] | null;
             /**
              * Owned
              * @description The profile's connected Google account owns it (false: not connected, or someone else's)
@@ -1307,8 +1346,11 @@ export interface components {
             remove_after_play: boolean;
             /** Thumbnail Url */
             thumbnail_url?: string | null;
-            /** Title */
-            title: string;
+            /**
+             * Title
+             * @description null: a followed private playlist whose name was dropped until Google can read it again
+             */
+            title: string | null;
             /** Video Count */
             video_count?: number | null;
         };
@@ -1325,8 +1367,6 @@ export interface components {
             continue_watching: components["schemas"]["TubeVideoCardOut"][];
             /** Feed */
             feed: components["schemas"]["TubeVideoCardOut"][];
-            /** Later */
-            later: components["schemas"]["TubeVideoCardOut"][];
             /** Playlists */
             playlists: components["schemas"]["TubePlaylistShelfOut"][];
             /** Recommended */
@@ -1377,8 +1417,11 @@ export interface components {
             id: string;
             /** Thumbnail Url */
             thumbnail_url?: string | null;
-            /** Title */
-            title: string;
+            /**
+             * Title
+             * @description null: a followed private playlist whose name was dropped until Google can read it again
+             */
+            title: string | null;
             /** Video Count */
             video_count?: number | null;
         };
@@ -1392,9 +1435,12 @@ export interface components {
         };
         /**
          * TubePlaylistShelfOut
-         * @description A followed playlist's newest videos (newest added first).
+         * @description A followed playlist's newest videos (newest added first). With `needs_google` set,
+         *     show it even when it has no videos.
          */
         TubePlaylistShelfOut: {
+            /** @description A private playlist that can't be read now. connect: Google isn't connected; reconnect: Google refused the sign-in; not_in_account: the connected account doesn't have it (another account's, or deleted) */
+            needs_google?: components["schemas"]["NeedsGoogle"] | null;
             playlist: components["schemas"]["TubePlaylistCardOut"];
             /** Videos */
             videos: components["schemas"]["TubeVideoCardOut"][];
@@ -1504,8 +1550,6 @@ export interface components {
             finished: boolean;
             /** Following */
             following: boolean;
-            /** Later */
-            later: boolean;
             /**
              * List Owned
              * @description The `list` asked with (playlist:<id> / shelf:<id>) is a playlist the profile's Google account owns: offer "Remove from playlist"
@@ -1996,6 +2040,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    own_playlists_api_google_playlists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GooglePlaylistOut"][];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
             };
         };
     };
@@ -2518,64 +2600,6 @@ export interface operations {
         };
     };
     dismiss_api_tube_inbox__video_id__dismiss_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                video_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_later_api_tube_later__video_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                video_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_later_api_tube_later__video_id__delete: {
         parameters: {
             query?: never;
             header?: never;

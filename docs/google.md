@@ -1,13 +1,14 @@
-# Google account: remove watched videos from your own playlists
+# Google account: your own playlists, private ones too
 
 Optional, and only with the BackseatFin server ([youtube.md](youtube.md)). Each profile
-can connect its own Google account in Settings. Then, for each followed playlist that
+can connect its own Google account in Settings. Then it can follow its **own playlists**
+from a list, **private** ones too (no link needed). For each followed playlist that
 account **owns**, you can turn on **"Remove videos after watching"**, and remove a
 video from the playlist by hand from the video page or the player's "Up next" (with
 Undo).
 
 This uses YouTube's official **Data API v3** with **OAuth 2.0**, with the account owner's
-consent, and only for editing that account's playlists. It isn't a browser cookie and has
+consent, and only for reading and editing that account's playlists. It isn't a browser cookie and has
 nothing to do with playback: browsing and playing stay anonymous (yt-dlp, no Google
 account), and the stream never sees the token.
 
@@ -109,15 +110,19 @@ this shows.
 - **Settings → Google account → Connect Google**, best on a phone signed in to the
   profile (typing a Google password in the car is no fun). Google shows its consent
   page, then you're back in Settings: "Connected as <channel>".
+- **Private playlists** are read with your account, the others anonymously as always. Their
+  videos still play anonymously, so a *private video* in one isn't listed. Up to 200 videos
+  are read per playlist.
 - **Settings → Following**: a switch per playlist your account owns. A video watched to
   the end (within 30 s of it), wherever it was played, is then removed from every
   followed playlist with the switch on. Playlists of other channels have no switch.
 - **Remove from playlist** shows where a video plays from one of your playlists. Removing
   is permanent on YouTube; Undo puts it back at the same position.
-- YouTube's own "Watch later" and "Liked videos" can't be edited through the API (Google
-  doesn't allow it); only your real playlists can.
+- YouTube's own "Watch later" can't be read or edited through the API (Google doesn't
+  allow it); a private playlist does the same job.
 - **Disconnect** revokes the access at Google and forgets it, with the records of removed
-  videos (kept 30 days at most anyway). The owner can disconnect
+  videos and your private playlists' names and videos (all kept 30 days at most without a
+  new read anyway). You still follow those playlists: connecting again fills them. The owner can disconnect
   any profile's account in Members; removing a profile does it too. You can also revoke
   it yourself at <https://myaccount.google.com/permissions>; the app then says
   "Reconnect Google".
@@ -126,7 +131,8 @@ this shows.
 
 Google gives each Cloud project 10,000 units a day, shared by every profile. Removing a
 video costs about 51 (a lookup, 1, and the delete, 50), Undo 50: roughly 190 removals a
-day, plenty for a household. If it runs out, removals wait for the next day (Google
+day, plenty for a household. Reading a private playlist costs about 2 per 50 videos each time
+(when home opens, and every `FEED_REFRESH_INTERVAL_SECONDS`). If it runs out, removals wait for the next day (Google
 resets at midnight Pacific time) and happen then by themselves.
 
 ## Security

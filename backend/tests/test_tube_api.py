@@ -4,9 +4,8 @@ from fastapi.testclient import TestClient
 from app.container import tube_service
 from app.core.db import get_session
 from app.main import app
-from datetime import timedelta
-
-from app.tube.models import ProfileWatched, utcnow
+from app.tube.legacy import ProfileLater
+from app.tube.models import ProfileWatched
 from tests.test_tube_service import VID, FakeSource, FakeWeb
 
 KEY = {"X-API-Key": "test-key"}
@@ -55,24 +54,31 @@ def test_home_never_recommends_what_another_row_shows(client, session_factory, m
     assert [v["id"] for v in body["recommended"]] == ["zzzzzzzzzzz"]
 
 
-def test_next_follows_watch_later_and_a_followed_playlist_row(client, session_factory, owner):
+def test_next_follows_a_followed_playlist_row(client, session_factory, owner):
     import asyncio
 
     from app.container import playlist_library
-    from app.tube.models import ProfileLater
 
     with session_factory() as s:
-        for i, vid in enumerate(["aaaaaaaaaaa", "bbbbbbbbbbb"]):
-            s.add(ProfileLater(profile_id=owner, video_id=vid, title=vid, added_at=utcnow() - timedelta(minutes=i)))
-        s.commit()
         asyncio.run(playlist_library.follow(s, owner, "PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6"))
     nxt = lambda lst, after: client.get("/api/tube/next", params={"list": lst, "after": after}, headers=KEY)
-    assert nxt("later", "aaaaaaaaaaa").json()["id"] == "bbbbbbbbbbb"  # newest saved first
-    assert nxt("later", "bbbbbbbbbbb").json() is None  # the end
     # the home row is newest added first: "Second added", then "First added"
     assert nxt("shelf:PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6", "bbbbbbbbbbb").json()["id"] == "aaaaaaaaaaa"
     assert nxt("playlist:PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6", "aaaaaaaaaaa").json()["id"] == "bbbbbbbbbbb"  # YouTube's order
     assert nxt("nonsense", "aaaaaaaaaaa").status_code == 422
+
+
+def test_the_local_watch_later_is_gone_and_its_old_links_still_play(client, session_factory, owner):
+    with session_factory() as s:
+        s.add(ProfileLater(profile_id=owner, video_id=VID, title="BBB"))  # what the last release saved
+        s.commit()
+    assert client.put(f"/api/tube/later/{VID}", headers=KEY).status_code == 404
+    assert client.delete(f"/api/tube/later/{VID}", headers=KEY).status_code == 404
+    assert "later" not in client.get("/api/tube/home", headers=KEY).json()
+    r = client.get(f"/api/tube/videos/{VID}", params={"list": "later"}, headers=KEY)
+    assert r.status_code == 200 and "later" not in r.json()
+    r = client.get("/api/tube/next", params={"list": "later", "after": VID}, headers=KEY)
+    assert r.status_code == 200 and r.json() is None
 
 
 def test_hide_from_continue_watching_is_per_profile_and_idempotent(client, session_factory, owner):

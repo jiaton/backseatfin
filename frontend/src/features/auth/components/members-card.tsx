@@ -38,7 +38,7 @@ export function MembersCard({ extra }: { extra?: (profileId: number) => ReactNod
           {(list) => (
             <ul className="divide-y">
               {list.map((p) => {
-                const names = (devices.data ?? []).filter((d) => d.profile_id === p.id && !d.revoked_at).map((d) => d.name)
+                const names = (devices.data ?? []).filter((d) => d.profile_id === p.id && !d.revoked_at).map((d) => d.name || t('defaultBrowserName'))
                 const detail = [names.length ? names.join(', ') : t('noDevices'), p.invite_expires_at && t('inviteOpen')]
                 return (
                   <li key={p.id}>

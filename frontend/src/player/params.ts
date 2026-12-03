@@ -9,7 +9,7 @@ export interface PlayerParams {
   embed: boolean
   /** The media server's origin, when this player is hosted elsewhere (GitHub Pages). */
   server?: string
-  /** YouTube: what plays next when this video ends ("playlist:<id>", "shelf:<id>", "later"). */
+  /** YouTube: what plays next when this video ends ("playlist:<id>", "shelf:<id>"). */
   list?: string
 }
 
@@ -71,7 +71,7 @@ export function readTubeParams(search: string): PlayerParams | null {
   const list = q.get('list') ?? ''
   return {
     item: id, t: optInt(q.get('t')) ?? 0, back: appPath ? back : '/', embed: false,
-    list: /^(?:(?:playlist|shelf):[A-Za-z0-9_-]{10,64}|later)$/.test(list) ? list : undefined,
+    list: /^(?:playlist|shelf):[A-Za-z0-9_-]{10,64}$/.test(list) ? list : undefined,
   }
 }
 

@@ -47,17 +47,6 @@ def test_progress_resumes_until_the_last_30_seconds(session_factory):
         assert h.history(s, 1)[0].finished
 
 
-def test_watch_later_round_trip(session_factory):
-    h = TubeHistory()
-    with session_factory() as s:
-        h.add_later(s, 1, VideoCard(VID, "BBB"))
-        h.add_later(s, 1, VideoCard(VID, "BBB"))
-        assert h.is_later(s, 1, VID) and len(h.later(s, 1)) == 1
-        assert not h.is_later(s, 2, VID) and h.later(s, 2) == []  # another profile's
-        h.remove_later(s, 1, VID)
-        assert not h.is_later(s, 1, VID)
-
-
 def test_two_profiles_share_a_channel_feed_until_neither_follows(tmp_path, session_factory):
     lib = _lib(tmp_path)
     with session_factory() as s:

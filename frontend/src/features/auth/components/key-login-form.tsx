@@ -15,7 +15,7 @@ export function KeyLoginForm() {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    login.mutate({ key: key.trim(), name: name.trim() || t('defaultBrowserName') })
+    login.mutate({ key: key.trim(), name: name.trim() })
   }
 
   return (

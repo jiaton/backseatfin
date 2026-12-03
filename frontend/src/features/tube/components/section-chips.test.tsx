@@ -8,7 +8,7 @@ import { SectionChips } from './section-chips'
 const sections = [
   { id: 'shelf-continue', label: 'Continue' },
   { id: 'shelf-pl-PLx', label: 'car' },
-  { id: 'shelf-later', label: 'Saved' },
+  { id: 'shelf-foryou', label: 'For you' },
 ]
 
 /** Places the shelves: `tops` is each one's distance from the window's top. */
@@ -54,6 +54,6 @@ it('jumps to the shelf on a tap', () => {
       <SectionChips sections={sections} />
     </Wrapper>,
   )
-  fireEvent.click(screen.getByRole('link', { name: 'Saved' }))
-  expect(document.getElementById('shelf-later')!.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+  fireEvent.click(screen.getByRole('link', { name: 'For you' }))
+  expect(document.getElementById('shelf-foryou')!.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
 })

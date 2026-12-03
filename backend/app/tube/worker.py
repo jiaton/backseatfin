@@ -1,5 +1,5 @@
 """Background loop: re-read followed channels and playlists, retry playlist removals
-(Google) and drop old ones, keep Google channel names current, prune the image cache."""
+(Google), drop old Google data, keep Google channel names current, prune the image cache."""
 
 import asyncio
 import contextlib
@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 from sqlmodel import Session
 
+from app.tube.google_reads import prune_reads
 from app.tube.google_removals import PlaylistRemovals, prune_removals
 from app.tube.google_service import GoogleService
 from app.tube.google_titles import keep_titles_current
@@ -47,6 +48,7 @@ class FeedRefreshLoop:
             try:
                 with self._session_factory() as session:
                     prune_removals(session)
+                    prune_reads(session)
                     await keep_titles_current(session, self._google)
                     await self._library.refresh_all(session)
                     await self._playlists.refresh_all(session)

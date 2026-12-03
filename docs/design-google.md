@@ -239,5 +239,5 @@ pending|done|failed|undone, last_error, created_at}`.
 
 ## Out of scope (later, if wanted)
 
-Reading private playlists through the API (today only public/unlisted), adding to
-playlists from the car, liking, subscriptions sync.
+Adding to playlists from the car, liking, subscriptions sync. (Reading private
+playlists: built since, `docs/design-own-playlists.md`.)
