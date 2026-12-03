@@ -131,6 +131,7 @@ const en = {
   googleDisconnectTitle: 'Disconnect Google?',
   googleDisconnectBody: 'Watched videos are no longer removed from the playlists of {channel}. You can connect again at any time.',
   googleDisconnectBodyUnnamed: 'Watched videos are no longer removed from your playlists. You can connect again at any time.',
+  googleDisconnectPrivate: "Your private playlists' videos leave home until you connect again.",
   googleConnected: 'Google connected: {channel}',
   googleFailed: "Google couldn't be connected. Try again.",
   googleDenied: "Google wasn't connected: access wasn't allowed.",
@@ -139,6 +140,7 @@ const en = {
   googleMemberSince: "Since {date} · only {name}'s own playlists are changed",
   googleMemberReconnect: '{name} can reconnect in Settings on their own phone.',
   googleMemberDisconnectBody: '{name} will have to connect Google again, on their own phone, for watched videos to be removed from their playlists.',
+  googleMemberDisconnectPrivate: "Their private playlists' videos leave home until they connect again.",
 } as const
 export type Key = keyof typeof en
 
@@ -260,6 +262,7 @@ const zh: Record<Key, string> = {
   googleDisconnectTitle: '断开 Google？',
   googleDisconnectBody: '看过的视频将不再从 {channel} 的播放列表移除。你可以随时重新连接。',
   googleDisconnectBodyUnnamed: '看过的视频将不再从你的播放列表移除。你可以随时重新连接。',
+  googleDisconnectPrivate: '私享播放列表的视频会从首页消失，直到你重新连接。',
   googleConnected: 'Google 已连接：{channel}',
   googleFailed: 'Google 连接失败，请重试。',
   googleDenied: 'Google 未连接：没有允许访问。',
@@ -268,6 +271,7 @@ const zh: Record<Key, string> = {
   googleMemberSince: '自 {date} 起 · 只修改 {name} 自己的播放列表',
   googleMemberReconnect: '{name} 可以在自己手机的设置里重新连接。',
   googleMemberDisconnectBody: '{name} 需要在自己的手机上重新连接 Google，才能继续从其播放列表移除看过的视频。',
+  googleMemberDisconnectPrivate: '其私享播放列表的视频会从首页消失，直到重新连接。',
 }
 
 const es: Record<Key, string> = {
@@ -390,6 +394,7 @@ const es: Record<Key, string> = {
   googleDisconnectTitle: '¿Desconectar Google?',
   googleDisconnectBody: 'Los vídeos vistos ya no se quitarán de las listas de {channel}. Puedes volver a conectar cuando quieras.',
   googleDisconnectBodyUnnamed: 'Los vídeos vistos ya no se quitarán de tus listas. Puedes volver a conectar cuando quieras.',
+  googleDisconnectPrivate: 'Los vídeos de tus listas privadas desaparecen de Inicio hasta que vuelvas a conectar.',
   googleConnected: 'Google conectado: {channel}',
   googleFailed: 'No se pudo conectar Google. Inténtalo de nuevo.',
   googleDenied: 'Google no se conectó: no se permitió el acceso.',
@@ -398,6 +403,7 @@ const es: Record<Key, string> = {
   googleMemberSince: 'Desde {date} · solo se cambian las listas de {name}',
   googleMemberReconnect: '{name} puede reconectar en Ajustes en su propio teléfono.',
   googleMemberDisconnectBody: '{name} tendrá que volver a conectar Google en su propio teléfono para que se quiten los vídeos vistos de sus listas.',
+  googleMemberDisconnectPrivate: 'Los vídeos de sus listas privadas desaparecen de Inicio hasta que vuelva a conectar.',
 }
 
 const ja: Record<Key, string> = {
@@ -520,6 +526,7 @@ const ja: Record<Key, string> = {
   googleDisconnectTitle: 'Google の接続を解除しますか？',
   googleDisconnectBody: '見た動画は {channel} の再生リストから削除されなくなります。いつでも再接続できます。',
   googleDisconnectBodyUnnamed: '見た動画は再生リストから削除されなくなります。いつでも再接続できます。',
+  googleDisconnectPrivate: '非公開の再生リストの動画は、再び接続するまでホームに表示されません。',
   googleConnected: 'Google を接続しました：{channel}',
   googleFailed: 'Google を接続できませんでした。もう一度お試しください。',
   googleDenied: 'Google は接続されませんでした：アクセスが許可されませんでした。',
@@ -528,6 +535,7 @@ const ja: Record<Key, string> = {
   googleMemberSince: '{date} から · {name} 自身の再生リストだけを変更します',
   googleMemberReconnect: '{name} は自分のスマホの設定で再接続できます。',
   googleMemberDisconnectBody: '見た動画を再生リストから削除するには、{name} が自分のスマホで Google を接続し直す必要があります。',
+  googleMemberDisconnectPrivate: '非公開の再生リストの動画は、本人が再び接続するまでホームに表示されません。',
 }
 
 const ko: Record<Key, string> = {
@@ -650,6 +658,7 @@ const ko: Record<Key, string> = {
   googleDisconnectTitle: 'Google 연결을 해제할까요?',
   googleDisconnectBody: '본 동영상이 더 이상 {channel}의 재생목록에서 삭제되지 않습니다. 언제든 다시 연결할 수 있습니다.',
   googleDisconnectBodyUnnamed: '본 동영상이 더 이상 내 재생목록에서 삭제되지 않습니다. 언제든 다시 연결할 수 있습니다.',
+  googleDisconnectPrivate: '비공개 재생목록의 동영상은 다시 연결할 때까지 홈에서 사라집니다.',
   googleConnected: 'Google 연결됨: {channel}',
   googleFailed: 'Google을 연결하지 못했습니다. 다시 시도하세요.',
   googleDenied: 'Google이 연결되지 않았습니다: 접근이 허용되지 않았습니다.',
@@ -658,6 +667,7 @@ const ko: Record<Key, string> = {
   googleMemberSince: '{date}부터 · {name}의 재생목록만 변경됨',
   googleMemberReconnect: '{name}님이 자신의 휴대폰 설정에서 다시 연결할 수 있습니다.',
   googleMemberDisconnectBody: '본 동영상을 재생목록에서 삭제하려면 {name}님이 자신의 휴대폰에서 Google을 다시 연결해야 합니다.',
+  googleMemberDisconnectPrivate: '비공개 재생목록의 동영상은 본인이 다시 연결할 때까지 홈에서 사라집니다.',
 }
 
 const de: Record<Key, string> = {
@@ -780,6 +790,7 @@ const de: Record<Key, string> = {
   googleDisconnectTitle: 'Google trennen?',
   googleDisconnectBody: 'Gesehene Videos werden nicht mehr aus den Playlists von {channel} entfernt. Du kannst jederzeit neu verbinden.',
   googleDisconnectBodyUnnamed: 'Gesehene Videos werden nicht mehr aus deinen Playlists entfernt. Du kannst jederzeit neu verbinden.',
+  googleDisconnectPrivate: 'Die Videos deiner privaten Playlists verschwinden von der Startseite, bis du wieder verbindest.',
   googleConnected: 'Google verbunden: {channel}',
   googleFailed: 'Google konnte nicht verbunden werden. Versuch es noch einmal.',
   googleDenied: 'Google wurde nicht verbunden: Der Zugriff wurde nicht erlaubt.',
@@ -788,6 +799,7 @@ const de: Record<Key, string> = {
   googleMemberSince: 'Seit {date} · nur die eigenen Playlists von {name} werden geändert',
   googleMemberReconnect: '{name} kann in den Einstellungen auf dem eigenen Handy neu verbinden.',
   googleMemberDisconnectBody: '{name} muss Google auf dem eigenen Handy neu verbinden, damit gesehene Videos wieder aus den eigenen Playlists entfernt werden.',
+  googleMemberDisconnectPrivate: 'Die Videos der privaten Playlists verschwinden von der Startseite, bis wieder verbunden wird.',
 }
 
 export const TABLES: Record<Lang, Record<Key, string>> = { en, zh, es, ja, ko, de }

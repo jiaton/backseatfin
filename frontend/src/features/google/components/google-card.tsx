@@ -121,6 +121,7 @@ function DisconnectSheet({ channel, onClose }: { channel?: string | null; onClos
   return (
     <Sheet title={t('googleDisconnectTitle')} onClose={onClose}>
       <p className="text-base text-muted-foreground">{channel ? t('googleDisconnectBody', { channel }) : t('googleDisconnectBodyUnnamed')}</p>
+      <p className="text-base text-muted-foreground">{t('googleDisconnectPrivate')}</p>
       {disconnect.error && (
         <p role="alert" className="text-sm text-destructive">
           {t('error', { message: disconnect.error.message })}

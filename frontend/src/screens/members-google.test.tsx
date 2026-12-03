@@ -90,6 +90,7 @@ it('a member’s page: their account, and Disconnect says they must connect agai
   fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
   const sheet = screen.getByRole('dialog', { name: 'Disconnect Google?' })
   expect(sheet.textContent).toContain('Sam will have to connect Google again')
+  expect(sheet.textContent).toContain("Their private playlists' videos leave home until they connect again.")
   fireEvent.click(within(sheet).getByRole('button', { name: 'Disconnect' }))
   await waitFor(() => expect(calls).toContain('disconnect 2'))
   expect(await screen.findByText('Google not connected')).toBeTruthy()
