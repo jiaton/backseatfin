@@ -6,7 +6,7 @@ import { usePlaylist } from '@/features/tube/api/use-browse'
 import { FollowPlaylistButton } from '@/features/tube/components/follow-playlist-button'
 import { TubePage } from '@/features/tube/components/tube-page'
 import { VideoRow } from '@/features/tube/components/video-row'
-import { playerHref, playlistPath } from '@/features/tube/lib/format'
+import { playerHref, playlistPath, playlistTitle } from '@/features/tube/lib/format'
 import { useTubeT } from '@/features/tube/lib/strings'
 
 export function TubePlaylistScreen({ id }: { id: string }) {
@@ -19,7 +19,7 @@ export function TubePlaylistScreen({ id }: { id: string }) {
           <div className="flex max-w-5xl flex-col gap-5">
             <div className="flex flex-wrap items-center gap-5">
               <div className="min-w-0 flex-1">
-                <h1 className="text-2xl font-semibold">{playlist.title}</h1>
+                <h1 className="text-2xl font-semibold">{playlistTitle(t, playlist)}</h1>
                 <p className="text-sm text-muted-foreground">
                   {[playlist.channel_name, playlist.video_count != null && t('videoCount', { n: playlist.video_count })].filter(Boolean).join(' · ')}
                 </p>

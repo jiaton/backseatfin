@@ -12,6 +12,7 @@ from app.tube.google_routes import google_http_error
 from app.tube.google_schemas import GoogleErrorOut
 from app.tube.google_service import GoogleActionError
 from app.tube.library import NotFollowingError
+from app.tube.models import ReadVia
 from app.tube.ports import TubeUnavailableError
 from app.tube.schemas import TubeChannelCardOut, TubeFollowedPlaylistOut, TubeFollowingOut, TubeHomeOut, TubePlaylistCardOut, TubePlaylistShelfOut, TubeVideoCardOut
 from app.tube.service import InvalidIdError
@@ -44,7 +45,8 @@ async def home(session: Session = Depends(get_session), profile: int = Depends(c
         items = playlist_library.shelf(session, profile, p.playlist_id, HOME_ROW)
         shelves.append(TubePlaylistShelfOut(
             playlist=playlist_card(session, profile, p, items[0].video_id if items else None),
-            videos=[stored(session, profile, i) for i in items], needs_google=playlist_needs(session, profile, p),
+            videos=[stored(session, profile, i) for i in items],
+            is_private=p.read_via == ReadVia.GOOGLE, needs_google=playlist_needs(session, profile, p),
         ))
     # Recommendations are cached for a while: never repeat what another row shows now.
     shown = {r.video_id for r in [*continuing, *feed]} | {v.id for shelf in shelves for v in shelf.videos}

@@ -26,9 +26,13 @@ export function useLocation(): { path: string; params: URLSearchParams } {
 export function navigate(to: string, { replace = false } = {}) {
   if (to === snapshot()) return
   // `inApp`: there's a page of ours to go back to (see goBack).
+  if (to === snapshot() + window.location.hash) replace = true // the same anchor again
   if (replace) window.history.replaceState(window.history.state, '', to)
   else window.history.pushState({ inApp: true }, '', to)
-  window.scrollTo(0, 0)
+  // An anchor on this page; a page still to be drawn scrolls to its own.
+  const anchor = document.getElementById(window.location.hash.slice(1))
+  if (anchor) anchor.scrollIntoView?.()
+  else window.scrollTo(0, 0)
   window.dispatchEvent(new Event(NAVIGATE))
 }
 

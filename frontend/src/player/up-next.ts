@@ -1,3 +1,4 @@
+import type { TubeRemoval } from './api'
 import type { Translate } from './i18n'
 import { type ListEnd, removeErrorKey } from './own-playlist'
 
@@ -23,7 +24,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 /** The removal part. `next`: play the next video (Up next), else none (the list's end).
  * `stop`: the viewer acted, so stop counting down. Resolves to whether it shows anything. */
 function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElement, stop: () => void, next?: () => void): Promise<boolean> {
-  const name = () => list.title() ?? t('thePlaylist')
+  const name = () => list.title() ?? t(list.title() === null ? 'privatePlaylist' : 'thePlaylist')
+  // Only followed playlists have the switch: one it names null is a private one.
+  const removedFrom = (r: TubeRemoval) => r.playlist_title ?? (r.auto ? t('privatePlaylist') : name())
   const message = el('p', 'cm-upnext-error')
   message.setAttribute('role', 'alert')
   message.hidden = true
@@ -59,7 +62,7 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
     .then(() => list.removed())
     .then((removal) => {
       if (removal) {
-        showRemoved(removal.id, removal.playlist_title ?? name(), removal.auto)
+        showRemoved(removal.id, removedFrom(removal), removal.auto)
         return true
       }
       if (!list.offerRemove) return false
@@ -69,7 +72,7 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
         stop()
         button.disabled = true
         list.remove().then(
-          (r) => (next ? next() : showRemoved(r.id, r.playlist_title ?? name(), false)),
+          (r) => (next ? next() : showRemoved(r.id, removedFrom(r), false)),
           (e) => {
             button.disabled = false
             fail(e)

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Check, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { GMark } from '@/components/google-mark'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { QrCode } from '@/components/ui/qr-code'
@@ -13,15 +14,6 @@ import { cn } from '@/lib/utils'
 
 import { useConnectGoogle, useDisconnectGoogle, useGoogleStatus } from '../api/use-google'
 import { GOOGLE_ANCHOR, shortDate } from '../lib/format'
-
-/** Google's "G" in the foreground colour (no brand colours, no logo copy). */
-export function GMark({ className }: { className?: string }) {
-  return (
-    <span aria-hidden className={cn('font-bold', className)}>
-      G
-    </span>
-  )
-}
 
 /** Settings, under the profile: connect this profile's Google account (to remove
  * watched videos from its own playlists), see it, reconnect or disconnect it. Hidden

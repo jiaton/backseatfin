@@ -1,11 +1,13 @@
 import { QueryState } from '@/components/ui/query-state'
 import { useInbox } from '@/features/tube/api/use-inbox'
 import { useHideContinue, useHome } from '@/features/tube/api/use-library'
+import { NeedsGoogleLine } from '@/features/tube/components/google-line'
+import { PrivacyBadge } from '@/features/tube/components/privacy-badge'
 import { type Section, SectionChips } from '@/features/tube/components/section-chips'
 import { Shelf } from '@/features/tube/components/shelf'
 import { TubePage } from '@/features/tube/components/tube-page'
 import { VideoCard } from '@/features/tube/components/video-card'
-import { playlistPath } from '@/features/tube/lib/format'
+import { playlistPath, playlistTitle } from '@/features/tube/lib/format'
 import { type TubeTranslate, useTubeT } from '@/features/tube/lib/strings'
 import type { Home, InboxItem } from '@/features/tube/types'
 
@@ -28,15 +30,16 @@ export function TubeHomeScreen() {
   )
 }
 
-const withVideos = (h: Home) => h.playlists.filter((p) => p.videos.length)
+/** An empty playlist has no shelf, unless it says why (Google has to be connected). */
+const shownPlaylists = (h: Home) => h.playlists.filter((p) => p.videos.length || p.needs_google)
 
 /** The chips: one per shelf shown, in the order of the shelves. None for an empty home. */
 function homeSections(h: Home, sent: InboxItem[], t: TubeTranslate): Section[] {
-  const playlists = withVideos(h)
+  const playlists = shownPlaylists(h)
   if (!h.continue_watching.length && !playlists.length && !sent.length && !h.feed.length && !h.recommended.length) return []
   return [
     ...(h.continue_watching.length ? [{ id: 'shelf-continue', label: t('chipContinue') }] : []),
-    ...playlists.map((p) => ({ id: `shelf-pl-${p.playlist.id}`, label: p.playlist.title })),
+    ...playlists.map((p) => ({ id: `shelf-pl-${p.playlist.id}`, label: playlistTitle(t, p.playlist) })),
     ...(sent.length ? [{ id: 'shelf-phone', label: t('fromPhone') }] : []),
     ...(h.feed.length ? [{ id: 'shelf-feed', label: t('chipFollowingNew') }] : []),
     ...(h.recommended.length ? [{ id: 'shelf-foryou', label: t('forYou') }] : []),
@@ -46,7 +49,7 @@ function homeSections(h: Home, sent: InboxItem[], t: TubeTranslate): Section[] {
 function HomeShelves({ home: h, sent }: { home: Home; sent: InboxItem[] }) {
   const { t } = useTubeT()
   const hide = useHideContinue()
-  const playlists = withVideos(h)
+  const playlists = shownPlaylists(h)
   if (!homeSections(h, sent, t).length) return <p className="max-w-2xl text-lg text-muted-foreground">{t('emptyHome')}</p>
   return (
     // Room at the bottom so the last shelves can still scroll up under the bar.
@@ -59,7 +62,16 @@ function HomeShelves({ home: h, sent }: { home: Home; sent: InboxItem[] }) {
         </Shelf>
       )}
       {playlists.map((p) => (
-        <Shelf key={p.playlist.id} id={`shelf-pl-${p.playlist.id}`} title={p.playlist.title} hint={t('shelfPlaylistHint')} href={playlistPath(p.playlist.id)}>
+        <Shelf
+          key={p.playlist.id}
+          id={`shelf-pl-${p.playlist.id}`}
+          title={playlistTitle(t, p.playlist)}
+          badge={p.is_private && p.playlist.title && <PrivacyBadge privacy="private" />}
+          hint={t('shelfPlaylistHint')}
+          notice={p.needs_google && <NeedsGoogleLine needs={p.needs_google} />}
+          empty={t('shelfEmpty')}
+          href={playlistPath(p.playlist.id)}
+        >
           {p.videos.map((v) => <VideoCard key={v.id} video={v} className={CARD_W} list={`shelf:${p.playlist.id}`} />)}
         </Shelf>
       ))}

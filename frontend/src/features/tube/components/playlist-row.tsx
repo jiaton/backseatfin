@@ -2,7 +2,7 @@ import { ListVideo } from 'lucide-react'
 
 import { Link } from '@/components/ui/link'
 
-import { imageUrl, playlistPath } from '../lib/format'
+import { imageUrl, playlistPath, playlistTitle } from '../lib/format'
 import { useTubeT } from '../lib/strings'
 import type { PlaylistCard } from '../types'
 
@@ -19,7 +19,7 @@ export function PlaylistRow({ playlist }: { playlist: PlaylistCard }) {
         <ListVideo aria-hidden className="absolute right-2 bottom-2 size-7 rounded-md bg-scrim p-1" />
       </div>
       <div className="min-w-0">
-        <h3 className="line-clamp-2 text-lg font-medium">{playlist.title}</h3>
+        <h3 className="line-clamp-2 text-lg font-medium">{playlistTitle(t, playlist)}</h3>
         <p className="truncate text-sm text-muted-foreground">{meta.filter(Boolean).join(' · ')}</p>
       </div>
     </Link>

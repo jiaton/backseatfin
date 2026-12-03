@@ -74,3 +74,44 @@ it('× takes a video off Continue watching', async () => {
   expect(hidden).toEqual(['vid00000001'])
   expect(screen.getByText('Another started one')).toBeTruthy()
 })
+
+const shelf = (id: string, title: string | null, over: object = {}) => ({ playlist: { id, title }, videos: [], is_private: true, ...over })
+
+it('a private playlist has a badge, and says what it needs from Google, also with no videos', async () => {
+  server.use(
+    http.get('*/api/tube/home', () =>
+      HttpResponse.json({
+        continue_watching: [],
+        feed: [],
+        recommended: [],
+        playlists: [
+          shelf('PLcar', 'For the car', { videos: [card('vid00000006', 'Coastal drive')] }),
+          shelf('PLre', 'Rainy day', { needs_google: 'reconnect', videos: [card('vid00000007', 'Old trains')] }),
+          shelf('PLgone', null, { needs_google: 'connect' }),
+          shelf('PLother', 'Shared list', { needs_google: 'not_in_account' }),
+          shelf('PLpublic', 'Public list', { is_private: false, videos: [card('vid00000008', 'Harbour walk')] }),
+          shelf('PLempty', 'Empty list'),
+        ],
+      }),
+    ),
+    http.get('*/api/tube/inbox', () => HttpResponse.json({ items: [], cursor: 0 })),
+  )
+  show()
+  const region = (name: string) => within(screen.getByRole('region', { name }))
+  await screen.findByRole('region', { name: 'For the car' })
+  expect(region('For the car').getByText('Private')).toBeTruthy()
+  expect(region('For the car').queryByRole('link', { name: /Google/ })).toBeNull()
+  expect(region('Public list').queryByText('Private')).toBeNull()
+  for (const [name, text] of [
+    ['Rainy day', /^Reconnect Google to update this playlist/],
+    ['Private playlist', /^Connect Google to update this playlist/],
+    ['Shared list', /^No longer in your Google account/],
+  ] as const) {
+    expect(region(name).getByRole('link', { name: text }).getAttribute('href')).toBe('/settings#google')
+  }
+  expect(region('Private playlist').getByText('No videos to show right now')).toBeTruthy()
+  expect(region('Rainy day').getByText('Old trains')).toBeTruthy()
+  // An empty one that needs nothing stays hidden, as before.
+  expect(screen.queryByText('Empty list')).toBeNull()
+  expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Private playlist' })).toBeTruthy()
+})

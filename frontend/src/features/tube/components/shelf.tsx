@@ -8,11 +8,15 @@ import { useTubeT } from '../lib/strings'
 
 /** A home shelf: its title (a link when it has a page), a one-line hint, and one
  * swipeable row. `id` is what its chip scrolls to (scroll-mt clears the sticky bar). */
-export function Shelf({ id, title, href, hint, empty, children }: {
+export function Shelf({ id, title, badge, href, hint, notice, empty, children }: {
   id: string
   title: string
+  /** Next to the title. */
+  badge?: ReactNode
   href?: string
   hint?: string
+  /** Something to act on, instead of the hint. */
+  notice?: ReactNode
   /** Shown instead of the row when there's nothing in it. */
   empty?: string
   children: ReactNode[]
@@ -22,10 +26,13 @@ export function Shelf({ id, title, href, hint, empty, children }: {
     <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-24 flex-col gap-3">
       <div className="flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col">
-          <h2 id={`${id}-title`} className="truncate text-xl font-semibold">
-            {title}
-          </h2>
-          {hint && <p className="truncate text-sm text-muted-foreground">{hint}</p>}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h2 id={`${id}-title`} className="truncate text-xl font-semibold">
+              {title}
+            </h2>
+            {badge}
+          </div>
+          {notice ?? (hint && <p className="truncate text-sm text-muted-foreground">{hint}</p>)}
         </div>
         {href && children.length > 0 && (
           <Link

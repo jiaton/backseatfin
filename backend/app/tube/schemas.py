@@ -116,6 +116,7 @@ class TubePlaylistShelfOut(_NeedsGoogle):
     show it even when it has no videos."""
 
     playlist: TubePlaylistCardOut
+    is_private: bool = Field(False, description="A private playlist, read with a Google account")
     videos: list[TubeVideoCardOut]
 
 

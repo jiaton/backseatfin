@@ -1,6 +1,8 @@
 import { HTML_LANG, type Lang } from '@/player/i18n'
 import { API_PREFIX } from '@/lib/api/client'
 
+import type { TubeTranslate } from './strings'
+
 /** 75 → "1:15", 3725 → "1:02:05". */
 export function formatDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds))
@@ -35,6 +37,8 @@ export const imageUrl = (url: string) => `${API_PREFIX}/api/tube/image?u=${encod
  * followed playlist's home row). */
 export const videoPath = (id: string, list?: string) =>
   `/v/${encodeURIComponent(id)}${list ? `?${new URLSearchParams({ list })}` : ''}`
+/** A playlist's name; a private one's may be gone until Google can read it again. */
+export const playlistTitle = (t: TubeTranslate, playlist: { title?: string | null }) => playlist.title || t('untitledPlaylist')
 /** The playlist a `list` is (playlist:<id> or shelf:<id>), else undefined. */
 export const listPlaylistId = (list: string | undefined) => /^(?:playlist|shelf):(.+)$/.exec(list ?? '')?.[1]
 export const channelPath = (id: string) => `/c/${encodeURIComponent(id)}`

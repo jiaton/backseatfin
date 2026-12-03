@@ -1439,6 +1439,12 @@ export interface components {
          *     show it even when it has no videos.
          */
         TubePlaylistShelfOut: {
+            /**
+             * Is Private
+             * @description A private playlist, read with a Google account
+             * @default false
+             */
+            is_private: boolean;
             /** @description A private playlist that can't be read now. connect: Google isn't connected; reconnect: Google refused the sign-in; not_in_account: the connected account doesn't have it (another account's, or deleted) */
             needs_google?: components["schemas"]["NeedsGoogle"] | null;
             playlist: components["schemas"]["TubePlaylistCardOut"];

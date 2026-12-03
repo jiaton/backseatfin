@@ -152,3 +152,18 @@ it('the last video of a list: the removal note alone, with Undo and Close', asyn
   await up.showEnd(t, { list: fakeList({ offerRemove: false }), reported: Promise.resolve() })
   expect(up.el.hidden).toBe(true)
 })
+
+it('names a private playlist whose name is gone "Private playlist"', async () => {
+  const t = translator('en')
+  const up = createUpNext()
+  up.show(t, 'Volcano', vi.fn(), { list: fakeList({ title: () => null }), reported: Promise.resolve() })
+  await vi.waitFor(() => expect(buttons(up.el)).toContain('Remove from Private playlist & play next'))
+  // The switch removed it: the name isn't asked for then.
+  const auto = fakeList({ offerRemove: false, title: () => undefined }, { id: 7, playlist_title: null, auto: true })
+  up.show(t, 'Volcano', vi.fn(), { list: auto, reported: Promise.resolve() })
+  await vi.waitFor(() => expect(up.el.textContent).toContain('✓ Removed from Private playlist (watched)'))
+  // Not known (not followed): no guess.
+  up.show(t, 'Volcano', vi.fn(), { list: fakeList({ title: () => undefined }), reported: Promise.resolve() })
+  await vi.waitFor(() => expect(buttons(up.el)).toContain('Remove from the playlist & play next'))
+  up.cancel()
+})
