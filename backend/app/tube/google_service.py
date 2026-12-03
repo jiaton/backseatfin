@@ -149,7 +149,7 @@ class GoogleService:
         row.channel_title = channel.title
         row.refresh_token_enc = google_crypto.encrypt(self._key, profile_id, grant.refresh_token)
         row.scopes = grant.scope
-        row.connected_at = utcnow()
+        row.connected_at = row.title_read_at = utcnow()
         row.needs_reconnect = False
         row.last_error = None
         session.add(row)

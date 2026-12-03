@@ -334,7 +334,7 @@ hand, with Undo.
   the other routes 404 (a video's `removals` answer `[]`).
 - Code: `google_ports.py` (`YouTubeAccountPort`), `google_adapter.py`,
   `google_service.py` (connect, tokens, ownership), `google_removals.py` (queue, by hand,
-  Undo), `google_crypto.py`, `google_routes.py`, `google_schemas.py`.
+  Undo), `google_titles.py`, `google_crypto.py`, `google_routes.py`, `google_schemas.py`.
 - Connect: `POST /api/google/connect` → Google's URL, scope `youtube.force-ssl` only,
   `access_type=offline`, `prompt=consent`, PKCE S256; the state (128 bits) is in memory,
   10 min, one use, bound to the profile. `GET /api/google/callback` needs no sign-in and
@@ -361,6 +361,8 @@ hand, with Undo.
   /api/profiles/{id}/google`) and profile removal (`container.remove_profile`) revoke at
   `oauth2.googleapis.com/revoke`, turn the switches off, delete the row and every `PlaylistRemoval` of the profile.
   `FeedRefreshLoop` deletes removals older than 30 days (YouTube API Services' limit).
+- The channel's name is API data too (`google_titles.py`, same loop): re-read after 25
+  days, dropped (`channel_title` "", API `null`) once 30 days old. The channel id stays.
 
 ## Emby and Jellyfin without a server
 

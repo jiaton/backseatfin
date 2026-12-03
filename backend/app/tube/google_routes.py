@@ -54,7 +54,7 @@ def _status(row: GoogleAccount | None) -> GoogleStatusOut:
     if row is None:
         return GoogleStatusOut(available=True, connected=False)
     return GoogleStatusOut(
-        available=True, connected=True, channel_title=row.channel_title, needs_reconnect=row.needs_reconnect,
+        available=True, connected=True, channel_title=row.channel_title or None, needs_reconnect=row.needs_reconnect,
         connected_at=row.connected_at,
     )
 

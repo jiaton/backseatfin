@@ -31,6 +31,7 @@ from app.tube.google_ports import (
 )
 from app.tube.google_removals import KEEP_DAYS, MAX_TRIES, PlaylistRemovals, next_quota_day
 from app.tube.google_service import GoogleService
+from app.tube.google_titles import REFRESH_AFTER_DAYS
 from app.tube.models import GoogleAccount, PlaylistFollow, PlaylistItem, PlaylistRemoval
 from app.tube.ports import VideoCard
 from app.tube.worker import FeedRefreshLoop
@@ -58,6 +59,8 @@ class FakeGoogle:
         self.inserted: list[tuple] = []
         self.revoked: list[str] = []
         self.owner_calls = 0
+        self.channel_error: Exception | None = None
+        self.channel_calls = 0
         self.verifiers: list[str] = []
 
     def authorize_url(self, state, code_challenge):
@@ -77,6 +80,9 @@ class FakeGoogle:
         return TokenGrant(f"access-R{self.refreshes}-token", 3600, None, SCOPE)
 
     async def my_channel(self, access_token):
+        self.channel_calls += 1
+        if self.channel_error:
+            raise self.channel_error
         return self.channel
 
     async def playlist_owners(self, access_token, playlist_ids):
@@ -643,6 +649,27 @@ def test_disconnect_deletes_the_profiles_removals_and_only_those(owner_client, g
         assert s.exec(select(PlaylistRemoval)).all() == []
 
 
+def _one_loop_run(monkeypatch, session_factory, **google):
+    """One iteration of the refresh loop, with nothing followed."""
+
+    class Nothing:
+        async def refresh_all(self, session):
+            pass
+
+        def prune_images(self):
+            pass
+
+    async def stop(_):
+        raise asyncio.CancelledError
+
+    async def run():
+        with monkeypatch.context() as m:
+            m.setattr("app.tube.worker.asyncio.sleep", stop)
+            with pytest.raises(asyncio.CancelledError):
+                await FeedRefreshLoop(Nothing(), Nothing(), Nothing(), session_factory, 1, **google)._run()
+    asyncio.run(run())
+
+
 def test_the_refresh_loop_drops_removals_older_than_30_days(session_factory, owner, monkeypatch):
     assert KEEP_DAYS == 30
     now = datetime.now(timezone.utc)
@@ -652,21 +679,125 @@ def test_the_refresh_loop_drops_removals_older_than_30_days(session_factory, own
           for state in ("pending", "done", "failed", "undone")),
         {"profile_id": owner, "video_id": "fresh", "state": "done", "created_at": now - timedelta(days=29)},
     )
-
-    class Nothing:
-        async def refresh_all(self, session):
-            pass
-
-        def prune_images(self):
-            pass
-
-    async def one_iteration():
-        async def stop(_):
-            raise asyncio.CancelledError
-        monkeypatch.setattr("app.tube.worker.asyncio.sleep", stop)
-        # removals=None: also when Google isn't set up (any more).
-        with pytest.raises(asyncio.CancelledError):
-            await FeedRefreshLoop(Nothing(), Nothing(), Nothing(), session_factory, 1)._run()
-    asyncio.run(one_iteration())
+    _one_loop_run(monkeypatch, session_factory)  # without Google: also when it isn't set up (any more)
     with session_factory() as s:
         assert [r.video_id for r in s.exec(select(PlaylistRemoval)).all()] == ["fresh"]
+
+
+# --- the channel's name: 30 days at most without re-reading it ----------------------------
+
+
+def _title_read(session_factory, profile_id, days_ago):
+    with session_factory() as s:
+        row = s.get(GoogleAccount, profile_id)
+        row.title_read_at = datetime.now(timezone.utc) - timedelta(days=days_ago)
+        s.add(row)
+        s.commit()
+
+
+def _account(session_factory, profile_id):
+    with session_factory() as s:
+        return s.get(GoogleAccount, profile_id)
+
+
+def test_an_old_channel_name_is_re_read_and_a_fresh_one_is_not(owner_client, google, session_factory, owner, monkeypatch):
+    fake, service, removals, *_ = google
+    _connected(owner_client)
+    fake.channel_calls = 0
+    fake.channel = GoogleChannel("UCmine", "Renamed")
+    _title_read(session_factory, owner, REFRESH_AFTER_DAYS - 1)
+    _one_loop_run(monkeypatch, session_factory, removals=removals, google=service)
+    assert fake.channel_calls == 0 and _account(session_factory, owner).channel_title == "My channel"
+    _title_read(session_factory, owner, REFRESH_AFTER_DAYS + 1)
+    _one_loop_run(monkeypatch, session_factory, removals=removals, google=service)  # no removals queued
+    row = _account(session_factory, owner)
+    assert row.channel_title == "Renamed"
+    assert datetime.now(timezone.utc) - row.title_read_at < timedelta(minutes=1)
+    _one_loop_run(monkeypatch, session_factory, removals=removals, google=service)
+    assert fake.channel_calls == 1
+
+
+@pytest.mark.parametrize("error", [GoogleUnavailableError("503"), QuotaExceededError("quota"), KeyError("id")])
+def test_a_name_that_cannot_be_re_read_goes_after_30_days_and_comes_back(
+    owner_client, google, session_factory, owner, monkeypatch, error,
+):
+    fake, service, *_ = google
+    _connected(owner_client)
+    fake.channel_error = error
+    _title_read(session_factory, owner, KEEP_DAYS - 1)
+    _one_loop_run(monkeypatch, session_factory, google=service)
+    assert _account(session_factory, owner).channel_title == "My channel"
+    _title_read(session_factory, owner, KEEP_DAYS + 1)
+    _one_loop_run(monkeypatch, session_factory, google=service)
+    status = owner_client.get("/api/google/status").json()
+    assert status["connected"] and status["channel_title"] is None and not status["needs_reconnect"]
+    assert _account(session_factory, owner).channel_id == "UCmine"
+    fake.channel_error = None
+    _one_loop_run(monkeypatch, session_factory, google=service)
+    assert owner_client.get("/api/google/status").json()["channel_title"] == "My channel"
+
+
+def test_invalid_grant_while_re_reading_the_name_needs_reconnect(owner_client, google, session_factory, owner, monkeypatch):
+    fake, service, _, clock, _ = google
+    _connected(owner_client)
+    fake.channel_calls = 0
+    clock.now += 3600  # the access token from connecting is over
+    fake.refresh_error = InvalidGrantError("token refresh: 400 invalid_grant")
+    _title_read(session_factory, owner, REFRESH_AFTER_DAYS + 1)
+    _one_loop_run(monkeypatch, session_factory, google=service)
+    row = _account(session_factory, owner)
+    assert row.needs_reconnect and row.channel_title == "My channel" and fake.channel_calls == 0
+    _title_read(session_factory, owner, KEEP_DAYS + 1)  # never reconnected: the name still goes
+    _one_loop_run(monkeypatch, session_factory, google=service)
+    assert _account(session_factory, owner).channel_title == ""
+
+
+def test_a_stored_token_that_does_not_open_does_not_stop_the_loop(owner_client, google, session_factory, owner, monkeypatch):
+    fake, *_ = google
+    _connected(owner_client)
+    _title_read(session_factory, owner, KEEP_DAYS + 1)
+    other_key = GoogleService(fake, google_crypto.parse_key(google_crypto.new_key()))
+    _one_loop_run(monkeypatch, session_factory, google=other_key)
+    assert _account(session_factory, owner).channel_title == ""
+
+
+def test_a_profile_that_switched_accounts_meanwhile_keeps_its_new_name(
+    owner_client, google, session_factory, owner, monkeypatch,
+):
+    fake, service, *_ = google
+    _connected(owner_client)
+    _title_read(session_factory, owner, REFRESH_AFTER_DAYS + 1)
+    fake.channel = GoogleChannel("UCother", "The other account")  # an answer for another channel than the row's
+    _one_loop_run(monkeypatch, session_factory, google=service)
+    assert _account(session_factory, owner).channel_title == "My channel"
+
+
+def test_profiles_without_google_are_left_alone(owner_client, google, session_factory, monkeypatch):
+    fake, service, *_ = google
+    _one_loop_run(monkeypatch, session_factory, google=service)
+    with session_factory() as s:
+        assert s.exec(select(GoogleAccount)).all() == []
+    assert fake.channel_calls == 0 and fake.refreshes == 0
+
+
+def test_an_account_from_before_title_read_at_counts_from_connecting(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine, text
+    from sqlmodel import Session
+
+    import app.core.db as db
+
+    eng = create_engine(f"sqlite:///{tmp_path}/old.db")
+    now = datetime.now(timezone.utc)
+    with eng.begin() as c:
+        c.execute(text(
+            "CREATE TABLE googleaccount (profile_id INTEGER PRIMARY KEY, channel_id VARCHAR NOT NULL, "
+            "channel_title VARCHAR NOT NULL, refresh_token_enc VARCHAR NOT NULL, scopes VARCHAR NOT NULL, "
+            "connected_at DATETIME NOT NULL, needs_reconnect BOOLEAN NOT NULL, last_error VARCHAR)"))
+        for profile_id, days in ((1, KEEP_DAYS + 1), (2, KEEP_DAYS - 1)):
+            c.execute(text("INSERT INTO googleaccount VALUES (:p, 'UCx', 'A channel', 'x', 'x', :at, 0, NULL)"),
+                      {"p": profile_id, "at": (now - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S.%f")})
+    monkeypatch.setattr(db, "engine", eng)
+    db.init_db()
+    _one_loop_run(monkeypatch, lambda: Session(eng))  # Google's settings taken out: old names go too
+    with Session(eng) as s:
+        assert [a.channel_title for a in s.exec(select(GoogleAccount).order_by(GoogleAccount.profile_id))] == ["", "A channel"]

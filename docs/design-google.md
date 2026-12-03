@@ -80,7 +80,8 @@ That's plenty, and the doc says so.
   - `code` and `state` are redacted in uvicorn's and the web image's nginx access logs,
     like the pairing id.
 - Stored: `GoogleAccount` (new table; key `profile_id`) holds:
-  - `channel_id` and `channel_title`
+  - `channel_id` and `channel_title` (+ `title_read_at`: `FeedRefreshLoop` re-reads the
+    name after 25 days; one it couldn't re-read for 30 is dropped, `google_titles.py`)
   - `refresh_token_enc` (AES-GCM, key `GOOGLE_TOKEN_KEY`, from `cryptography`, a new
     dependency)
   - `scopes`, `connected_at`

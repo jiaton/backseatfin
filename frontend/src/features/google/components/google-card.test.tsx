@@ -89,6 +89,18 @@ it('says when Google needs reconnecting, with Reconnect', async () => {
   expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy()
 })
 
+it('reads well without a channel name (dropped after 30 days)', async () => {
+  status = { ...CONNECTED, channel_title: null }
+  const first = show(<GoogleCard />)
+  expect(await screen.findByText('Connected')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+  expect(screen.getByRole('dialog').textContent).toContain('removed from your playlists')
+  first.unmount()
+  status = { ...status, needs_reconnect: true }
+  show(<GoogleCard />)
+  expect(await screen.findByText('Google stopped accepting the connection')).toBeTruthy()
+})
+
 it.each([
   ['connected', "Google connected: Alex's channel"],
   ['failed', "Google couldn't be connected. Try again."],

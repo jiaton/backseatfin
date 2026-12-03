@@ -134,7 +134,9 @@ class GoogleAccount(SQLModel, table=True):
 
     profile_id: int = Field(primary_key=True)
     channel_id: str
+    # Data from YouTube's API: re-read or dropped ("") within 30 days (google_titles).
     channel_title: str
+    title_read_at: datetime | None = None  # None: at connected_at
     refresh_token_enc: str
     scopes: str
     connected_at: datetime = Field(default_factory=utcnow)
