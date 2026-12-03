@@ -33,6 +33,7 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
     _ensure_column("device", "profile_id", "INTEGER")
     _ensure_column("playlistfollow", "remove_after_play", "BOOLEAN NOT NULL DEFAULT 0")
+    _ensure_column("googleaccount", "title_read_at", "DATETIME")
     migrations.run(engine)  # the owner's profile, and any one-off data copies not done yet
     _drop_removed_tables()
 

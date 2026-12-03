@@ -40,6 +40,8 @@ export function GoogleCard() {
     if (shown && window.location.hash === `#${GOOGLE_ANCHOR}`) document.getElementById(GOOGLE_ANCHOR)?.scrollIntoView?.()
   }, [shown])
   if (!status?.available) return null
+  // No name: the server couldn't re-read it for 30 days and dropped it.
+  const named = Boolean(status.channel_title)
   const channel = status.channel_title || 'Google'
   const connectButton = (
     <Button size="car" variant="brand" className="self-start" disabled={connect.isPending} onClick={() => connect.mutate()}>
@@ -82,7 +84,7 @@ export function GoogleCard() {
             <div className="flex items-start gap-3 rounded-xl bg-status-warning/15 p-3 ring-1 ring-status-warning/40">
               <TriangleAlert aria-hidden className="mt-0.5 size-6 shrink-0 text-status-warning" />
               <div className="min-w-0">
-                <p className="text-base font-medium">{t('googleReconnectTitle', { channel })}</p>
+                <p className="text-base font-medium">{named ? t('googleReconnectTitle', { channel }) : t('googleReconnectTitleUnnamed')}</p>
                 <p className="text-sm text-muted-foreground">{t('googleReconnectBody')}</p>
               </div>
             </div>
@@ -104,7 +106,7 @@ export function GoogleCard() {
               {channel.slice(0, 1).toUpperCase()}
             </span>
             <div className="min-w-0 flex-1 basis-48">
-              <p className="text-base font-medium">{t('googleConnectedAs', { channel })}</p>
+              <p className="text-base font-medium">{named ? t('googleConnectedAs', { channel }) : t('googleConnectedUnnamed')}</p>
               <p className="text-sm text-muted-foreground">{t('googleSince', { date: shortDate(status.connected_at, lang) })}</p>
             </div>
             {disconnectButton(false)}
@@ -116,17 +118,17 @@ export function GoogleCard() {
           </p>
         )}
       </CardContent>
-      {disconnecting && <DisconnectSheet channel={channel} onClose={() => setDisconnecting(false)} />}
+      {disconnecting && <DisconnectSheet channel={status.channel_title} onClose={() => setDisconnecting(false)} />}
     </Card>
   )
 }
 
-function DisconnectSheet({ channel, onClose }: { channel: string; onClose: () => void }) {
+function DisconnectSheet({ channel, onClose }: { channel?: string | null; onClose: () => void }) {
   const { t } = useT()
   const disconnect = useDisconnectGoogle()
   return (
     <Sheet title={t('googleDisconnectTitle')} onClose={onClose}>
-      <p className="text-base text-muted-foreground">{t('googleDisconnectBody', { channel })}</p>
+      <p className="text-base text-muted-foreground">{channel ? t('googleDisconnectBody', { channel }) : t('googleDisconnectBodyUnnamed')}</p>
       {disconnect.error && (
         <p role="alert" className="text-sm text-destructive">
           {t('error', { message: disconnect.error.message })}

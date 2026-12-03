@@ -1,5 +1,5 @@
 """Background loop: re-read followed channels and playlists, retry playlist removals
-(Google) and drop old ones, prune the image cache."""
+(Google) and drop old ones, keep Google channel names current, prune the image cache."""
 
 import asyncio
 import contextlib
@@ -9,6 +9,8 @@ from collections.abc import Callable
 from sqlmodel import Session
 
 from app.tube.google_removals import PlaylistRemovals, prune_removals
+from app.tube.google_service import GoogleService
+from app.tube.google_titles import keep_titles_current
 from app.tube.library import TubeLibrary
 from app.tube.playlists import PlaylistLibrary
 from app.tube.service import TubeService
@@ -20,8 +22,10 @@ class FeedRefreshLoop:
     def __init__(
         self, library: TubeLibrary, playlists: PlaylistLibrary, tube: TubeService,
         session_factory: Callable[[], Session], interval_seconds: int, removals: PlaylistRemovals | None = None,
+        google: GoogleService | None = None,
     ) -> None:
         self._removals = removals
+        self._google = google
         self._library = library
         self._playlists = playlists
         self._tube = tube
@@ -43,6 +47,7 @@ class FeedRefreshLoop:
             try:
                 with self._session_factory() as session:
                     prune_removals(session)
+                    await keep_titles_current(session, self._google)
                     await self._library.refresh_all(session)
                     await self._playlists.refresh_all(session)
                     if self._removals is not None:  # retries, and what waited for a new quota day

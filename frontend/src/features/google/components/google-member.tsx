@@ -24,12 +24,13 @@ export function GoogleMemberLine({ profileId }: { profileId: number }) {
   const account = useAccount(profileId)
   if (!account) return null
   const channel = account.channel_title || 'Google'
+  const connectedAs = account.channel_title ? t('googleConnectedAs', { channel }) : t('googleConnectedUnnamed')
   const warn = account.connected && account.needs_reconnect
   const text = !account.connected
     ? t('googleNotConnected')
     : warn
       ? t('googleNeedsReconnect', { channel })
-      : t('googleConnectedAs', { channel })
+      : connectedAs
   return (
     <span className={cn('flex items-center gap-1 truncate text-xs', warn ? 'text-status-warning' : 'text-muted-foreground')}>
       <GMark />
@@ -46,6 +47,7 @@ export function GoogleMemberCard({ profileId, name }: { profileId: number; name:
   const disconnect = useDisconnectProfileGoogle()
   if (!account) return null
   const channel = account.channel_title || 'Google'
+  const connectedAs = account.channel_title ? t('googleConnectedAs', { channel }) : t('googleConnectedUnnamed')
   const warn = account.connected && account.needs_reconnect
   return (
     <Card>
@@ -62,7 +64,7 @@ export function GoogleMemberCard({ profileId, name }: { profileId: number; name:
           ) : (
             <>
               <p className={cn('text-base font-medium', warn && 'text-status-warning')}>
-                {warn ? t('googleNeedsReconnect', { channel }) : t('googleConnectedAs', { channel })}
+                {warn ? t('googleNeedsReconnect', { channel }) : connectedAs}
               </p>
               <p className="text-sm text-muted-foreground">
                 {warn ? t('googleMemberReconnect', { name }) : t('googleMemberSince', { date: shortDate(account.connected_at, lang), name })}

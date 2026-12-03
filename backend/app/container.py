@@ -77,7 +77,7 @@ google_service = _google()
 playlist_removals = PlaylistRemovals(google_service, _session) if google_service else None
 feed_refresh_loop = FeedRefreshLoop(
     tube_library, playlist_library, tube_service, _session, settings.feed_refresh_interval_seconds,
-    removals=playlist_removals,
+    removals=playlist_removals, google=google_service,
 )
 
 
