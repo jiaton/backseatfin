@@ -60,7 +60,7 @@ export function FollowingCard({ google }: { google?: GoogleStatus }) {
             ) : (
               <ul className="flex flex-col gap-1">
                 {channels.map((c) => <ChannelRow key={c.id} channel={c} />)}
-                {playlists.filter((p) => !listedAbove(p)).map((p) => <PlaylistRow key={p.id} playlist={p} google={readable} />)}
+                {playlists.filter((p) => !listedAbove(p)).map((p) => <PlaylistRow key={p.id} playlist={p} google={readable} ownKnown={Boolean(own)} />)}
               </ul>
             )
           }
@@ -86,8 +86,9 @@ function ChannelRow({ channel }: { channel: ChannelCard }) {
   )
 }
 
-/** `google`: which playlists are the account's own is known (its switch, or why there's none). */
-function PlaylistRow({ playlist, google }: { playlist: FollowedPlaylist; google: boolean }) {
+/** `google`: connected, so an own playlist has its switch. `ownKnown`: the own ones are
+ * loaded; only then is a playlist that isn't `owned` surely someone else's. */
+function PlaylistRow({ playlist, google, ownKnown }: { playlist: FollowedPlaylist; google: boolean; ownKnown: boolean }) {
   const { t } = useTubeT()
   const follow = useFollowPlaylist(playlist.id)
   return (
@@ -113,7 +114,7 @@ function PlaylistRow({ playlist, google }: { playlist: FollowedPlaylist; google:
       ) : google && playlist.owned ? (
         <RemoveAfterPlay playlistId={playlist.id} enabled={playlist.remove_after_play} />
       ) : (
-        google && (
+        ownKnown && (
           <p className="ml-15 flex min-h-10 items-center gap-2 text-sm text-muted-foreground">
             <Lock aria-hidden className="size-4 shrink-0" /> {t('notYourPlaylist')}
           </p>

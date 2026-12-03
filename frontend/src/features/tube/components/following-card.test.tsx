@@ -159,12 +159,16 @@ it.each([
   ['unavailable', 'Google is busy. Try again later.', false],
 ])('the list refused (%s): says why, and the followed own ones are listed below', async (reason, text, link) => {
   server.use(http.get('*/api/google/playlists', () => refusal(reason)))
+  playlists[1].owned = false // the server has no cached answer for it
   show(CONNECTED)
   const alert = await within(await picker()).findByRole('alert')
   expect(alert.textContent).toBe(text)
   expect(within(alert).queryByRole('link')?.getAttribute('href')).toBe(link ? '/settings#google' : undefined)
   await screen.findByText('Road trip')
   expect(within(row('Road trip')).getByRole('switch')).toBeTruthy()
+  // Google couldn't say whose this one is either: never "not yours" on a guess.
+  expect(within(row('For the car')).queryByRole('switch')).toBeNull()
+  expect(screen.queryByText(/Not yours/)).toBeNull()
 })
 
 it.each([
