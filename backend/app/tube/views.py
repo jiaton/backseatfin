@@ -7,7 +7,7 @@ from fastapi import HTTPException, status
 from sqlmodel import Session
 
 from app.container import google_service, tube_history
-from app.tube.google_reads import NeedsGoogle, may_see, needs_google
+from app.tube.google_reads import NeedsGoogle, needs_google, visible_title
 from app.tube.models import Channel, FeedVideo, Playlist, PlaylistItem, ProfileInbox, ProfileWatched
 from app.tube.ports import TubeUnavailableError, VideoCard
 from app.tube.schemas import TubeChannelCardOut, TubePlaylistCardOut, TubeVideoCardOut
@@ -70,6 +70,6 @@ def playlist_needs(session: Session, profile_id: int, row: Playlist) -> NeedsGoo
 
 def playlist_card(session: Session, profile_id: int, row: Playlist, first_video: str | None = None) -> TubePlaylistCardOut:
     return TubePlaylistCardOut(
-        id=row.playlist_id, title=(row.title or None) if may_see(session, row, profile_id) else None, channel_name=row.channel_name,
+        id=row.playlist_id, title=visible_title(session, row, profile_id), channel_name=row.channel_name,
         thumbnail_url=video_thumbnail(first_video) if first_video else None,
     )

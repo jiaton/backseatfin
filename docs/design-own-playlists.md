@@ -53,12 +53,16 @@ Owned public and unlisted playlists stay on the anonymous path. It works today a
 quota. Reading every owned playlist through the API would cost ~2 units per 50 items on
 every read: home re-reads a playlist after 60 s, and the loop every 30 min.
 
-Privacy changes are followed both ways, from the account's own list (cached 5 min):
+Privacy changes are followed both ways, from the account's own list. It's cached 5 min, but
+following, and switching a playlist to `google`, always read it fresh: other followers lose
+their follow by that.
 - **Made private**: the anonymous read fails, a connected follower's account has the
   playlist as private → `google`. Only then: YouTube failing on a public playlist switches
   nothing. Other followers without that account stop following it (it isn't theirs to see
   any more, as on YouTube).
-- **Made public or unlisted**: the next read that works anonymously → `anonymous`.
+- **Made public or unlisted**: the next read that works anonymously → `anonymous`. It's tried
+  when the account's list says so, and when no account can read the playlist (disconnected,
+  reconnect needed, not in the account).
 
 A private playlist is visible to its reader and to profiles connected to the same account.
 When the reader disconnects, such another profile goes on reading it.
@@ -75,8 +79,11 @@ When the reader disconnects, such another profile goes on reading it.
 The service maps both onto the same `PlaylistItem` rows as the anonymous path. Shelves, Up
 next, removals and the home feed need no change; the playlist's own page shows the stored
 rows, oldest added first. Items the API marks private or deleted are dropped, as
-`adapter.py: _is_video` does today, and so are those `videos.list` doesn't have. At most 200
-entries are read (`ITEM_LIMIT`), in the playlist's order.
+`adapter.py: _is_video` does today, and so are those `videos.list` doesn't have.
+
+**Known limit:** a private playlist shows its first 200 videos (`ITEM_LIMIT`); the public path
+shows the first 60 (`LIST_LIMIT`). YouTube lists the oldest added first, so in a longer playlist
+the newest additions don't show.
 
 `playlists.refresh_playlist` picks the reader from `read_via`. The anonymous one is the
 existing `TubeService.playlist(fresh=True)`; the Google one is a new
@@ -100,7 +107,7 @@ The shelf and the followed playlist say what the profile has to do, `needs_googl
 | Value | When |
 |---|---|
 | `connect` | no Google account connected |
-| `reconnect` | Google refused the stored sign-in (or it can't be opened: the key changed) |
+| `reconnect` | Google refused the stored sign-in, or it can't be opened (the key changed) |
 | `not_in_account` | the connected account doesn't have the playlist: another account's, or deleted on YouTube |
 
 - A shelf with `needs_google` set stays in home's answer even with no videos.
@@ -166,7 +173,7 @@ Data, in two steps like the profiles migration:
 | Route | Answer |
 |---|---|
 | `GET /api/google/playlists` | `[{playlist_id, title, privacy: public\|unlisted\|private, item_count, thumbnail_url, following, remove_after_play}]`; 409 `not_connected`/`reconnect`, 503 `quota`/`unavailable`, 404 without Google set up |
-| `PUT /api/tube/playlists/{id}/follow` | as before (`{id, title, …}`), now also the caller's own private ones; 404 when YouTube doesn't show it |
+| `PUT /api/tube/playlists/{id}/follow` | as before (`{id, title, …}`), now also the caller's own private ones; 404 when YouTube doesn't show it, 503 `quota`/`unavailable` when Google couldn't say whether it's the caller's own |
 | `GET /api/tube/home` | `playlists[]` gain `needs_google: connect\|reconnect\|not_in_account\|null`; `later` is gone |
 | `GET /api/tube/following` | `playlists[]` gain `needs_google` |
 | `GET /api/tube/playlists/{id}` | also the profile's followed private ones |

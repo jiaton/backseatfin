@@ -8,6 +8,9 @@ from sqlmodel import Session
 from app.auth.deps import current_profile, require_auth
 from app.container import google_service, playlist_library, playlist_removals, recommender, tube_history, tube_library, tube_service
 from app.core.db import get_session
+from app.tube.google_routes import google_http_error
+from app.tube.google_schemas import GoogleErrorOut
+from app.tube.google_service import GoogleActionError
 from app.tube.library import NotFollowingError
 from app.tube.ports import TubeUnavailableError
 from app.tube.schemas import TubeChannelCardOut, TubeFollowedPlaylistOut, TubeFollowingOut, TubeHomeOut, TubePlaylistCardOut, TubePlaylistShelfOut, TubeVideoCardOut
@@ -144,10 +147,12 @@ def unfollow_channel(channel_id: str, session: Session = Depends(get_session), p
     recommender.invalidate(profile)
 
 
-@router.put("/playlists/{playlist_id}/follow", response_model=TubePlaylistCardOut)
+@router.put("/playlists/{playlist_id}/follow", response_model=TubePlaylistCardOut, responses={503: {"model": GoogleErrorOut}})
 async def follow_playlist(playlist_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         row = await playlist_library.follow(session, profile, playlist_id)
+    except GoogleActionError as e:  # perhaps the profile's own private one: Google can't say now
+        raise google_http_error(e) from e
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
     recommender.invalidate(profile)

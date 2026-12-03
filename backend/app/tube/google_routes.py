@@ -16,9 +16,10 @@ from app.auth.deps import current_profile, require_auth, require_owner
 from app.auth.profiles import ProfileNotFoundError
 from app.container import disconnect_google, google_playlists, google_service, playlist_library, playlist_removals, profile_service
 from app.core.db import get_session
+from app.tube.google_reads import visible_title
 from app.tube.google_removals import NotFollowingPlaylistError, PlaylistRemovals, RemovalNotFoundError
 from app.tube.google_schemas import GoogleAccountStateOut, GoogleConnectOut, GoogleErrorOut, GooglePlaylistOut, GoogleStatusOut
-from app.tube.google_service import ConnectError, GoogleActionError, GoogleService
+from app.tube.google_service import TRY_LATER, ConnectError, GoogleActionError, GoogleService
 from app.tube.models import GoogleAccount, Playlist, PlaylistFollow, PlaylistRemoval
 from app.tube.schemas import TubeFollowedPlaylistOut, TubeRemovalOut, TubeRemoveAfterPlayIn
 from app.tube.urls import PLAYLIST_ID, VIDEO_ID
@@ -47,7 +48,7 @@ Removals = Annotated[PlaylistRemovals, Depends(_removals)]
 
 
 def google_http_error(e: GoogleActionError) -> HTTPException:
-    code = status.HTTP_503_SERVICE_UNAVAILABLE if e.reason in ("quota", "unavailable") else status.HTTP_409_CONFLICT
+    code = status.HTTP_503_SERVICE_UNAVAILABLE if e.reason in TRY_LATER else status.HTTP_409_CONFLICT
     return HTTPException(code, {"reason": e.reason, "message": str(e)})
 
 
@@ -70,7 +71,7 @@ def removal_out(session: Session, r: PlaylistRemoval) -> TubeRemovalOut:
     playlist = session.get(Playlist, r.playlist_id)
     assert r.id is not None
     return TubeRemovalOut(
-        id=r.id, playlist_id=r.playlist_id, playlist_title=(playlist.title or None) if playlist else None, video_id=r.video_id,
+        id=r.id, playlist_id=r.playlist_id, playlist_title=visible_title(session, playlist, r.profile_id) if playlist else None, video_id=r.video_id,
         auto=r.auto, state=r.state,  # type: ignore[arg-type]
         last_error=r.last_error, created_at=r.created_at,
     )

@@ -17,8 +17,8 @@ from app.tube.models import GoogleAccount, Playlist, PlaylistItem, ReadVia, utcn
 
 # `Playlist.last_error` when no Google account could be asked.
 NO_ACCOUNT = "google"
-# … when the account doesn't have the playlist (google_service: Reason).
-NOT_FOUND = "not_found"
+# … when the account doesn't have the playlist, or may not read it (google_service: Reason).
+NOT_ITS_OWN = ("not_found", "not_owned")
 
 
 class NeedsGoogle(str, Enum):
@@ -42,15 +42,20 @@ def may_see(session: Session, playlist: Playlist, profile_id: int) -> bool:
     return channel is not None and channel == channel_of(session, playlist.reader_profile_id)
 
 
+def visible_title(session: Session, playlist: Playlist, profile_id: int) -> str | None:
+    """Its name as this profile may know it (None: private to others, or dropped)."""
+    return (playlist.title or None) if may_see(session, playlist, profile_id) else None
+
+
 def needs_google(session: Session, playlist: Playlist, profile_id: int) -> NeedsGoogle | None:
     if playlist.read_via != ReadVia.GOOGLE:
         return None
     account = session.get(GoogleAccount, profile_id)
     if account is None:
         return NeedsGoogle.CONNECT
-    if account.needs_reconnect or playlist.last_error == NO_ACCOUNT:
+    if account.needs_reconnect:
         return NeedsGoogle.RECONNECT
-    if playlist.last_error == NOT_FOUND or not may_see(session, playlist, profile_id):
+    if playlist.last_error in NOT_ITS_OWN or not may_see(session, playlist, profile_id):
         return NeedsGoogle.NOT_IN_ACCOUNT
     return None
 
