@@ -4,20 +4,24 @@ Who follows is per profile (`PlaylistFollow`); the playlist's items and refresh 
 are shared (`PlaylistItem`, `Playlist`). Public and unlisted ones are read anonymously, a
 profile's own private ones with its Google account (`Playlist.read_via`)."""
 
-from collections.abc import Mapping, Sequence
-from datetime import datetime, timedelta
+import logging
+from collections.abc import Sequence
+from datetime import timedelta
 
 from sqlmodel import Session, col, delete, select
 
 from app.tube.google_playlists import ITEM_LIMIT, GooglePlaylists
 from app.tube.google_ports import OwnPlaylist
-from app.tube.google_reads import NO_ACCOUNT, channel_of, may_see
-from app.tube.google_service import GoogleActionError
+from app.tube.google_reads import NO_ACCOUNT, channel_of, may_see, visible_title
+from app.tube.google_service import TRY_LATER, GoogleActionError
 from app.tube.library import NotFollowingError
-from app.tube.models import GoogleAccount, Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, ReadVia, utcnow
+from app.tube.models import GoogleAccount, Playlist, PlaylistFollow, PlaylistItem, ReadVia, utcnow
+from app.tube.playlist_items import store_read
 from app.tube.ports import PlaylistCard, PlaylistPage, TubeUnavailableError, VideoCard
 from app.tube.service import TubeService
 from app.tube.urls import video_thumbnail
+
+log = logging.getLogger(__name__)
 
 # A followed playlist is re-read when the home screen opens and it's older than this:
 # a video added on the phone a minute ago is in the car now.
@@ -47,26 +51,30 @@ class PlaylistLibrary:
 
     async def follow(self, session: Session, profile_id: int, playlist_id: str) -> Playlist:
         """The profile's own private playlist is read with its Google account; anything
-        else has to be readable by anyone (TubeUnavailableError: it isn't)."""
-        playlist = session.get(Playlist, playlist_id)
-        own = await self._own_private(session, profile_id, playlist_id)
-        page = None
+        else has to be readable by anyone (TubeUnavailableError: it isn't; GoogleActionError:
+        nor could Google say whether it's the profile's own)."""
+        own, google_down = None, None
+        try:
+            own = await self._google.find_private(session, profile_id, playlist_id, fresh=True) if self._google else None
+        except GoogleActionError as e:
+            google_down = e if e.reason in TRY_LATER else None
+        playlist, page = session.get(Playlist, playlist_id), None
         if own is None and (playlist is None or playlist.read_via == ReadVia.GOOGLE):
             try:
                 page = await self._tube.playlist(playlist_id, fresh=True)
             except TubeUnavailableError:
-                own = await self._own_private(session, profile_id, playlist_id, fresh=True)  # made private just now?
-                if own is None:
-                    raise
+                if google_down:
+                    raise google_down from None
+                raise
+            playlist = session.get(Playlist, playlist_id)
+        # From here to the commit nothing is awaited: a write never waits for the network.
         if playlist is None:
-            playlist = Playlist(
-                playlist_id=playlist_id, title=own.title if own else page.playlist.title if page else "",
-                channel_name=page.playlist.channel_name if page else None,
-            )
+            playlist = Playlist(playlist_id=playlist_id, title="")
         if own is not None:
             self._read_with_google(session, playlist, profile_id, own.title)
-        elif page is not None and playlist.read_via == ReadVia.GOOGLE:
-            self._read_anonymously(playlist)  # it's public now
+        elif page is not None:
+            self._read_anonymously(playlist)  # a private one's public now
+            playlist.title, playlist.channel_name = page.playlist.title, page.playlist.channel_name
         session.add(playlist)
         if session.get(PlaylistFollow, (profile_id, playlist_id)) is None:
             session.add(PlaylistFollow(profile_id=profile_id, playlist_id=playlist_id))
@@ -76,12 +84,23 @@ class PlaylistLibrary:
             await self.refresh_playlist(session, playlist)
         return playlist
 
-    async def _own_private(self, session: Session, profile_id: int, playlist_id: str, fresh: bool = False) -> OwnPlaylist | None:
-        return await self._google.find_private(session, profile_id, playlist_id, fresh) if self._google else None
+    async def _made_private(self, session: Session, playlist_id: str) -> tuple[int, OwnPlaylist] | None:
+        """The connected follower whose own private playlist this is now. The cached list
+        only says whom to ask: others lose their follow by this, so it's read again."""
+        for profile_id in self._connected_followers(session, playlist_id) if self._google else []:
+            assert self._google is not None
+            try:
+                if await self._google.find_private(session, profile_id, playlist_id):
+                    if own := await self._google.find_private(session, profile_id, playlist_id, fresh=True):
+                        return profile_id, own
+            except GoogleActionError as e:
+                log.info("own playlists of profile %s unknown for now: %s", profile_id, e.reason)
+        return None
 
     def _read_with_google(self, session: Session, playlist: Playlist, profile_id: int, title: str) -> None:
         """From now on with this profile's account. A playlist made private is no longer
-        its other followers' (those without that account): they stop following it."""
+        its other followers' (those without that account): they stop following it.
+        (The caller commits, before awaiting anything.)"""
         if playlist.read_via != ReadVia.GOOGLE:
             owners = select(GoogleAccount.profile_id).where(col(GoogleAccount.channel_id) == channel_of(session, profile_id))
             session.exec(
@@ -122,16 +141,20 @@ class PlaylistLibrary:
         try:
             page = await self._tube.playlist(playlist.playlist_id, fresh=True)
         except TubeUnavailableError as e:
-            for profile_id in self._connected_followers(session, playlist.playlist_id):
-                if own := await self._own_private(session, profile_id, playlist.playlist_id):
-                    self._read_with_google(session, playlist, profile_id, own.title)
-                    return await self._refresh_with_google(session, playlist)
-            return self._failed(session, playlist, str(e))
-        self._store(session, playlist, page.playlist.title, page.videos, {})
+            private = await self._made_private(session, playlist.playlist_id)
+            if private is None:
+                return self._failed(session, playlist, str(e))
+            self._read_with_google(session, playlist, private[0], private[1].title)
+            session.add(playlist)
+            session.commit()
+            return await self._refresh_with_google(session, playlist)
+        store_read(session, playlist, page.playlist.title, page.videos, {})
 
     async def _refresh_with_google(self, session: Session, playlist: Playlist) -> None:
-        """With its reader's account, else another follower's that has the playlist."""
+        """With its reader's account, else another follower's that has the playlist. One
+        no account can read may be public by now: then anyone can."""
         errors: list[str] = []
+        public = False
         followers = self._connected_followers(session, playlist.playlist_id) if self._google else []
         for profile_id in sorted(followers, key=lambda p: p != playlist.reader_profile_id):
             assert self._google is not None
@@ -140,15 +163,19 @@ class PlaylistLibrary:
             except GoogleActionError as e:
                 errors.append(NO_ACCOUNT if e.reason in ("not_connected", "reconnect") else e.reason)
                 continue
-            if read is None:  # public or unlisted now
-                try:
-                    page = await self._tube.playlist(playlist.playlist_id, fresh=True)
-                except TubeUnavailableError as e:
-                    return self._failed(session, playlist, str(e))
-                self._read_anonymously(playlist)
-                return self._store(session, playlist, page.playlist.title, page.videos, {})
+            if read is None:
+                public = True
+                break
             playlist.reader_profile_id = profile_id
-            return self._store(session, playlist, read.title, read.videos, read.added_at)
+            return store_read(session, playlist, read.title, read.videos, read.added_at)
+        if public or not TRY_LATER.intersection(errors):
+            try:
+                page = await self._tube.playlist(playlist.playlist_id, fresh=True)
+            except TubeUnavailableError:
+                errors = ["unavailable"] if public else errors
+            else:
+                self._read_anonymously(playlist)
+                return store_read(session, playlist, page.playlist.title, page.videos, {})
         self._failed(session, playlist, errors[0] if errors else NO_ACCOUNT)
 
     def _connected_followers(self, session: Session, playlist_id: str) -> Sequence[int]:
@@ -161,40 +188,6 @@ class PlaylistLibrary:
     def _failed(self, session: Session, playlist: Playlist, error: str) -> None:
         playlist.last_error = error[:500]
         playlist.last_checked_at = utcnow()
-        session.add(playlist)
-        session.commit()
-
-    def _store(
-        self, session: Session, playlist: Playlist, title: str, videos: Sequence[VideoCard], added_at: Mapping[str, datetime],
-    ) -> None:
-        """What the playlist holds now. Videos new since last time were added when YouTube
-        says (`added_at`), else "now", so they lead the home row; the ones taken out go."""
-        now = utcnow()
-        first_read = playlist.last_checked_at is None
-        known = {i.video_id: i for i in session.exec(select(PlaylistItem).where(col(PlaylistItem.playlist_id) == playlist.playlist_id))}
-        # Taken out here, not yet on YouTube (google_removals): stays out meanwhile.
-        leaving = set(session.exec(
-            select(PlaylistRemoval.video_id).where(col(PlaylistRemoval.playlist_id) == playlist.playlist_id)
-            .where(col(PlaylistRemoval.state) == "pending")
-        ).all())
-        # By id: a playlist can hold a video twice.
-        listed = {v.id: v for v in videos if v.id not in leaving}
-        for index, video in enumerate(listed.values()):
-            item = known.get(video.id)
-            if item is None:
-                # First read: YouTube lists a playlist oldest-added first, so later = newer.
-                seen = added_at.get(video.id) or (now - timedelta(seconds=len(listed) - index) if first_read else now)
-                item = PlaylistItem(playlist_id=playlist.playlist_id, video_id=video.id, title=video.title, seen_at=seen)
-            item.title = video.title
-            item.channel_id = video.channel_id
-            item.channel_name = video.channel_name
-            item.duration_seconds = video.duration_seconds
-            session.add(item)
-        for gone in set(known) - set(listed):
-            session.delete(known[gone])
-        playlist.title = title
-        playlist.last_error = None
-        playlist.last_checked_at = playlist.last_read_at = now
         session.add(playlist)
         session.commit()
 
@@ -227,7 +220,7 @@ class PlaylistLibrary:
         if playlist is None or playlist.read_via != ReadVia.GOOGLE or not self.is_following(session, profile_id, playlist_id):
             return await self._tube.playlist(playlist_id)
         items = self.shelf(session, profile_id, playlist_id, ITEM_LIMIT)
-        return PlaylistPage(PlaylistCard(playlist_id, playlist.title, video_count=len(items)), [
+        return PlaylistPage(PlaylistCard(playlist_id, visible_title(session, playlist, profile_id) or "", video_count=len(items)), [
             VideoCard(i.video_id, i.title, i.channel_id, i.channel_name, i.duration_seconds, thumbnail_url=video_thumbnail(i.video_id))
             for i in reversed(items)
         ])

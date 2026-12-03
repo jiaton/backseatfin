@@ -111,8 +111,9 @@ this shows.
   profile (typing a Google password in the car is no fun). Google shows its consent
   page, then you're back in Settings: "Connected as <channel>".
 - **Private playlists** are read with your account, the others anonymously as always. Their
-  videos still play anonymously, so a *private video* in one isn't listed. Up to 200 videos
-  are read per playlist.
+  videos still play anonymously, so a *private video* in one isn't listed. A private playlist
+  shows its first 200 videos (a public one its first 60), in YouTube's order: oldest added
+  first, so in a longer one the newest don't show.
 - **Settings → Following**: a switch per playlist your account owns. A video watched to
   the end (within 30 s of it), wherever it was played, is then removed from every
   followed playlist with the switch on. Playlists of other channels have no switch.

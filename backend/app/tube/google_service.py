@@ -38,6 +38,8 @@ REFRESH_MARGIN_S = 60
 OWNER_TTL_S = 1800
 
 Reason = Literal["not_connected", "reconnect", "not_owned", "not_found", "quota", "unavailable"]
+# Google's trouble, not the account's: the same call works later.
+TRY_LATER: frozenset[Reason] = frozenset({"quota", "unavailable"})
 
 
 class GoogleActionError(Exception):
@@ -197,16 +199,14 @@ class GoogleService:
             return cached[0]
         try:
             grant = await self._port.refresh(google_crypto.decrypt(self._key, profile_id, row.refresh_token_enc))
-        except InvalidGrantError as e:
+        except (InvalidGrantError, google_crypto.TokenKeyError) as e:  # revoked, or GOOGLE_TOKEN_KEY was changed
             row.needs_reconnect = True
             row.last_error = str(e)[:300]
             session.add(row)
             session.commit()
             self._access.pop(profile_id, None)
-            log.warning("Google refused profile %s's refresh token: reconnect needed", profile_id)
-            raise action_error(e) from None
-        except google_crypto.TokenKeyError as e:  # the key was changed
-            raise GoogleActionError("reconnect", str(e)) from None
+            log.warning("profile %s's refresh token is no good: reconnect needed", profile_id)
+            raise GoogleActionError("reconnect", "connect Google again") from None
         except GoogleError as e:
             raise action_error(e) from None
         if grant.refresh_token:  # Google rotated it

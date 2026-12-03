@@ -359,7 +359,9 @@ hand, with Undo.
   followed playlist is read anonymously unless it's the profile's own **private** one:
   `read_via` `google`, `reader_profile_id` = whose account (`PlaylistLibrary.follow` decides;
   `refresh_playlist` follows a playlist made private or public later; made private, followers
-  without that account stop following it). `added_at` = the seen time; ≤ 200 items, ~2 quota
+  without that account stop following it, so that's decided on a fresh list, never the cache).
+  Never leave a write uncommitted across an `await`: SQLite's write lock would be held while
+  Google answers. `added_at` = the seen time; ≤ 200 items, ~2 quota
   units per 50; private, deleted and unavailable videos are dropped.
   `needs_google` (`connect`/`reconnect`/`not_in_account`) on the home shelf and in
   `/following` says why one can't be read; such a shelf stays with no videos.

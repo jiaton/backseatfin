@@ -2,7 +2,6 @@
 from, and the videos of the private ones (the others are read anonymously, which costs
 no quota). Only metadata: playing stays anonymous."""
 
-import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,8 +14,6 @@ from app.tube.google_reads import channel_of
 from app.tube.google_service import GoogleActionError, GoogleService, action_error
 from app.tube.ports import VideoCard
 from app.tube.urls import video_thumbnail
-
-log = logging.getLogger(__name__)
 
 MINE_TTL_S = 300
 # A read costs 2 quota units per 50 videos, and home re-reads a playlist it opens on.
@@ -74,13 +71,11 @@ class GooglePlaylists:
         return playlists
 
     async def find_private(self, session: Session, profile_id: int, playlist_id: str, fresh: bool = False) -> OwnPlaylist | None:
-        """The profile's own private playlist with this id. None: it isn't one, or Google
-        can't say now."""
-        try:
-            playlists = await self.mine(session, profile_id, fresh)
-        except GoogleActionError as e:
-            log.info("own playlists of profile %s unknown for now: %s", profile_id, e.reason)
+        """The profile's own private playlist with this id. None: it isn't one, or no
+        account is connected."""
+        if channel_of(session, profile_id) is None:
             return None
+        playlists = await self.mine(session, profile_id, fresh)
         return next((p for p in playlists if p.id == playlist_id and p.privacy is PlaylistPrivacy.PRIVATE), None)
 
     async def read(self, session: Session, profile_id: int, playlist_id: str) -> OwnPlaylistRead | None:

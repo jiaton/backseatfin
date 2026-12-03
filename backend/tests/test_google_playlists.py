@@ -7,9 +7,10 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
-from sqlmodel import select
+from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.container import playlist_library, tube_service
+from app.tube import google_crypto
 from app.tube.google_adapter import PAGE, HttpYouTubeAccount
 from app.tube.google_playlists import MINE_TTL_S
 from app.tube.google_ports import (
@@ -19,9 +20,9 @@ from app.tube.google_ports import (
 from app.tube.google_reads import forget_reads
 from app.tube.google_removals import prune_removals
 from app.tube.legacy import ProfileLater
-from app.tube.models import Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, ReadVia
+from app.tube.models import GoogleAccount, Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, ProfileSearch, ReadVia
 from app.tube.ports import TubeUnavailableError
-from tests.google_helpers import MINE, OTHERS, REFRESH, SECOND, connected, one_loop_run
+from tests.google_helpers import KEY, MINE, OTHERS, REFRESH, SECOND, connected, one_loop_run
 from tests.profile_helpers import add_friend
 
 PRIVATE = "PLprivate000000000000004"
@@ -103,9 +104,8 @@ def test_the_picker_lists_own_playlists_followed_first_with_their_switches(owner
 def test_the_picker_is_cached_but_following_is_not(owner_client, mine, hidden, google):
     clock = google[3]
     connected(owner_client)
-    owner_client.get("/api/google/playlists")
-    calls = mine.mine_calls
     _put_follow(owner_client)
+    calls = mine.mine_calls
     assert owner_client.get("/api/google/playlists").json()[0]["playlist_id"] == PRIVATE  # followed: first now
     assert mine.mine_calls == calls
     clock.now += MINE_TTL_S + 1
@@ -228,6 +228,42 @@ def test_a_private_playlist_made_public_is_read_anonymously_again(owner_client, 
     assert (row.read_via, row.reader_profile_id, row.title) == (ReadVia.ANONYMOUS, None, "Car list")
 
 
+def test_a_friend_keeps_a_playlist_made_public_while_the_owners_list_is_still_cached(
+    owner_client, mine, hidden, google, session_factory,
+):
+    """Regression: the picker's 5-minute cache said "private", and following removed the friend's follow."""
+    phone, _ = add_friend(owner_client)
+    connected(owner_client)
+    owner_client.get("/api/google/playlists")  # cached as private
+    mine.playlists = [_own(PRIVATE, PlaylistPrivacy.PUBLIC)]
+    hidden.clear()
+    assert _put_follow(phone).status_code == 200
+    assert _put_follow(owner_client).status_code == 200
+    assert _shelf(phone) is not None and _row(session_factory).read_via == ReadVia.ANONYMOUS
+
+
+def test_a_failed_read_takes_no_follow_away_on_the_cached_lists_word(owner_client, mine, hidden, google, session_factory):
+    hidden.clear()
+    phone, _ = add_friend(owner_client)
+    for client in (owner_client, phone):
+        _put_follow(client)
+    connected(owner_client)
+    owner_client.get("/api/google/playlists")  # cached as private
+    mine.playlists = [_own(PRIVATE, PlaylistPrivacy.PUBLIC)]
+    hidden.add(PRIVATE)  # YouTube's trouble
+    _refresh(session_factory)
+    assert _shelf(phone) is not None and _row(session_factory).read_via == ReadVia.ANONYMOUS
+
+
+@pytest.mark.parametrize(("error", "reason"), [(QuotaExceededError("403"), "quota"), (GoogleUnavailableError("503"), "unavailable")])
+def test_following_a_private_playlist_while_google_cannot_say_is_503_not_404(owner_client, mine, hidden, google, error, reason):
+    connected(owner_client)
+    mine.read_error = error
+    r = _put_follow(owner_client)
+    assert r.status_code == 503 and r.json()["detail"]["reason"] == reason
+    assert _put_follow(owner_client, OTHERS).status_code == 200  # anyone can read this one: no Google needed
+
+
 # --- reading --------------------------------------------------------------------------------
 
 
@@ -284,6 +320,69 @@ def test_disconnecting_deletes_what_google_gave_and_reconnecting_fills_it_again(
     connected(owner_client)
     shelf = _shelf(owner_client)
     assert len(shelf["videos"]) == 2 and shelf["needs_google"] is None and shelf["playlist"]["title"] == "Road trip"
+
+
+def test_a_playlist_made_public_after_disconnecting_updates_again(owner_client, mine, hidden, google, session_factory):
+    connected(owner_client)
+    _put_follow(owner_client)
+    owner_client.post("/api/google/disconnect")
+    assert _shelf(owner_client)["needs_google"] == "connect"
+    hidden.clear()
+    _refresh(session_factory)
+    shelf = _shelf(owner_client)
+    assert len(shelf["videos"]) == 2 and shelf["needs_google"] is None and shelf["playlist"]["title"] == "Car list"
+    assert _row(session_factory).read_via == ReadVia.ANONYMOUS
+
+
+def test_a_playlist_made_public_updates_also_with_reconnect_needed_or_another_account(
+    owner_client, mine, hidden, google, session_factory,
+):
+    connected(owner_client)
+    _put_follow(owner_client)
+    google[3].now += 7200
+    mine.refresh_error = InvalidGrantError("400 invalid_grant")
+    _refresh(session_factory)
+    assert _shelf(owner_client)["needs_google"] == "reconnect"
+    hidden.clear()
+    _refresh(session_factory)
+    assert _shelf(owner_client)["needs_google"] is None and _row(session_factory).read_via == ReadVia.ANONYMOUS
+    # Private again, and then public while another account is connected.
+    hidden.add(PRIVATE)
+    mine.refresh_error = None
+    connected(owner_client)
+    _refresh(session_factory)
+    assert _row(session_factory).read_via == ReadVia.GOOGLE
+    mine.channel, mine.playlists = GoogleChannel("UCother", "Another account"), []
+    connected(owner_client)
+    assert _shelf(owner_client)["needs_google"] == "not_in_account"
+    hidden.clear()
+    _refresh(session_factory)
+    assert _shelf(owner_client)["needs_google"] is None
+
+
+def test_a_private_playlists_name_is_kept_from_who_may_not_see_it(owner_client, mine, hidden, google, session_factory, owner):
+    """Regression: the playlist's own page gave its new name to a profile that had disconnected."""
+    phone, friend = add_friend(owner_client)
+    for client in (owner_client, phone):
+        connected(client)
+        _put_follow(client)
+    phone.post("/api/google/disconnect")
+    mine.playlists = [_own(PRIVATE, title="Renamed since")]
+    google[3].now += MINE_TTL_S + 1
+    _refresh(session_factory)
+    with session_factory() as s:
+        for profile in (owner, friend):
+            s.add(PlaylistRemoval(profile_id=profile, playlist_id=PRIVATE, video_id=A, state="done"))
+        s.commit()
+
+    def names(client):
+        page = client.get(f"/api/tube/playlists/{PRIVATE}").json()
+        return page["playlist"]["title"], client.get(f"/api/tube/videos/{A}/removals").json()[0]["playlist_title"]
+
+    assert names(owner_client) == ("Renamed since", "Renamed since")
+    assert names(phone) == (None, None)
+    owner_client.post("/api/google/disconnect")
+    assert owner_client.get(f"/api/tube/playlists/{PRIVATE}").json()["playlist"]["title"] is None  # dropped: not ""
 
 
 def test_removing_a_profile_deletes_its_private_playlists(owner_client, mine, hidden, google, session_factory):
@@ -376,19 +475,64 @@ def test_disconnecting_during_a_read_keeps_nothing_of_it(owner_client, mine, hid
     assert (_row(session_factory).title, _row(session_factory).last_error) == ("", "google")
 
 
-def test_a_changed_token_key_asks_to_reconnect_and_home_still_opens(owner_client, mine, hidden, google):
-    from app.tube import google_crypto
+def test_the_database_can_be_written_while_youtube_and_google_are_asked(mine, google, tmp_path, monkeypatch, owner_client):
+    """Regression: a playlist turning private was switched, not committed, and then Google was awaited."""
+    engine = create_engine(f"sqlite:///{tmp_path}/bsf.db", connect_args={"timeout": 0.1, "check_same_thread": False})
+    SQLModel.metadata.create_all(engine)
+    writes = []
 
+    def another_write():
+        with Session(engine) as other:
+            other.add(ProfileSearch(profile_id=9, query=f"search {len(writes)}"))
+            other.commit()  # "database is locked" if the reader holds the write lock
+        writes.append(1)
+
+    def watched(name):
+        original = getattr(mine, name)
+
+        async def call(*args):
+            another_write()
+            return await original(*args)
+
+        monkeypatch.setattr(mine, name, call)
+
+    for name in ("refresh", "list_my_playlists", "list_playlist_items", "video_durations"):
+        watched(name)
+
+    def refused(pid, limit):
+        another_write()
+        raise TubeUnavailableError("This playlist is private")
+
+    monkeypatch.setattr(tube_service._source, "playlist", refused)
+    with Session(engine) as s:
+        token = google_crypto.encrypt(google_crypto.parse_key(KEY), 1, REFRESH)
+        s.add(GoogleAccount(profile_id=1, channel_id="UCmine", channel_title="My channel", refresh_token_enc=token, scopes=""))
+        s.add(Playlist(playlist_id=PRIVATE, title="Was public", last_checked_at=T))
+        s.add(PlaylistFollow(profile_id=1, playlist_id=PRIVATE))
+        s.add(PlaylistFollow(profile_id=2, playlist_id=PRIVATE))
+        s.commit()
+        asyncio.run(playlist_library.refresh_playlist(s, s.get(Playlist, PRIVATE)))  # made private: switches
+        assert s.get(Playlist, PRIVATE).read_via == ReadVia.GOOGLE
+        assert s.get(PlaylistFollow, (2, PRIVATE)) is None
+        mine.playlists = [_own(SECOND)]
+        mine.entries[SECOND] = mine.entries[PRIVATE]
+        asyncio.run(playlist_library.follow(s, 1, SECOND))
+        assert len(playlist_library.items(s, SECOND, 10)) == 2
+    assert len(writes) >= 8
+
+
+def test_a_changed_token_key_asks_to_reconnect_and_home_still_opens(owner_client, mine, hidden, google):
     connected(owner_client)
     _put_follow(owner_client)
     google[3].now += 7200
     google[1]._key = google_crypto.parse_key(google_crypto.new_key())
     r = owner_client.get("/api/google/playlists")
     assert r.status_code == 409 and r.json()["detail"]["reason"] == "reconnect"
+    assert owner_client.get("/api/google/status").json()["needs_reconnect"] is True  # the card says so too
     assert owner_client.get("/api/tube/home").status_code == 200
 
 
-def test_no_token_is_logged_while_reading(owner_client, mine, hidden, google, caplog):
+def test_no_token_is_logged_while_reading(owner_client, mine, hidden, google, session_factory, caplog):
     caplog.set_level(logging.DEBUG)
     connected(owner_client)
     _put_follow(owner_client)
@@ -397,6 +541,8 @@ def test_no_token_is_logged_while_reading(owner_client, mine, hidden, google, ca
     owner_client.get("/api/google/playlists")
     owner_client.get("/api/tube/home")
     _put_follow(owner_client, OTHERS)
+    hidden.add(OTHERS)  # its reads fail: is it an own one, made private?
+    _refresh(session_factory, OTHERS)
     logged = "\n".join(r.getMessage() for r in caplog.records if not r.name.startswith("httpx"))
     assert "own playlists of profile" in logged
     assert REFRESH not in logged and "access-" not in logged

@@ -117,7 +117,8 @@ async def playlist(playlist_id: str, session: Session = Depends(get_session), pr
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
     return TubePlaylistOut(
-        playlist=TubePlaylistCardOut.model_validate(page.playlist), videos=cards(session, profile, page.videos),
+        playlist=TubePlaylistCardOut.model_validate(page.playlist).model_copy(update={"title": page.playlist.title or None}),
+        videos=cards(session, profile, page.videos),
         following=playlist_library.is_following(session, profile, playlist_id),
     )
 
