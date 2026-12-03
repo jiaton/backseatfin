@@ -11,17 +11,20 @@ import { usePlaylist } from '../api/use-browse'
 import { tubeKeys } from '../api/keys'
 import { useFollowing } from '../api/use-library'
 import { useRemoveFromPlaylist, useUndoRemoval } from '../api/use-playlist-edits'
-import { needsGoogleSettings, playlistErrorText } from '../lib/google-errors'
+import { playlistTitle } from '../lib/format'
+import { GOOGLE_SETTINGS, needsGoogleSettings, playlistErrorText } from '../lib/google-errors'
 import { useTubeT } from '../lib/strings'
 import type { Removal } from '../types'
 import { UndoToast } from './undo-toast'
 
 /** The playlist's name: from what the profile follows (no YouTube request), else its page. */
-function usePlaylistTitle(playlistId: string): string | undefined {
+function usePlaylistTitle(playlistId: string): string {
+  const { t } = useTubeT()
   const following = useFollowing()
-  const followed = following.data?.playlists.find((p) => p.id === playlistId)?.title
+  const followed = following.data?.playlists.find((p) => p.id === playlistId)
   const page = usePlaylist(playlistId, following.isSuccess && !followed)
-  return followed ?? page.data?.playlist.title
+  const playlist = followed ?? page.data?.playlist
+  return playlist ? playlistTitle(t, playlist) : t('thePlaylist')
 }
 
 /** On a video's page opened from one of the profile's own playlists: "Remove from
@@ -29,7 +32,7 @@ function usePlaylistTitle(playlistId: string): string | undefined {
 export function RemoveFromPlaylist({ videoId, videoTitle, playlistId }: { videoId: string; videoTitle: string; playlistId: string }) {
   const { t } = useTubeT()
   const qc = useQueryClient()
-  const name = usePlaylistTitle(playlistId) ?? t('thePlaylist')
+  const name = usePlaylistTitle(playlistId)
   const [confirming, setConfirming] = useState(false)
   const [removal, setRemoval] = useState<Removal | null>(null)
   const [toast, setToast] = useState(false)
@@ -76,7 +79,7 @@ export function RemoveFromPlaylist({ videoId, videoTitle, playlistId }: { videoI
           {playlistErrorText(t, error)}
           {needsGoogleSettings(error) && (
             <Button asChild size="car" variant="ghost">
-              <Link href="/settings#google">{t('openSettings')}</Link>
+              <Link href={GOOGLE_SETTINGS}>{t('openSettings')}</Link>
             </Button>
           )}
         </p>

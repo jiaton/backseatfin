@@ -20,3 +20,16 @@ it('treats only same-app paths as app paths', () => {
   expect(isAppPath('//evil.example.com')).toBe(false)
   expect(isAppPath('https://evil.example.com')).toBe(false)
 })
+
+it('an anchor on the page shown scrolls to it, also when tapped again', () => {
+  const card = Object.assign(document.createElement('div'), { id: 'google', scrollIntoView: vi.fn() })
+  document.body.append(card)
+  navigate('/settings')
+  const before = window.history.length
+  navigate('/settings#google')
+  navigate('/settings#google')
+  expect(window.location.hash).toBe('#google')
+  expect(card.scrollIntoView).toHaveBeenCalledTimes(2)
+  expect(window.history.length).toBe(before + 1)
+  card.remove()
+})

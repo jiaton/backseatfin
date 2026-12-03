@@ -19,6 +19,10 @@ export type InboxItem = S['TubeInboxItemOut']
 export type Inbox = S['TubeInboxOut']
 export type FollowedPlaylist = S['TubeFollowedPlaylistOut']
 export type Removal = S['TubeRemovalOut']
+/** One of the Google account's own playlists (the picker). */
+export type OwnPlaylist = S['GooglePlaylistOut']
+export type PlaylistPrivacy = S['PlaylistPrivacy']
+export type NeedsGoogle = S['NeedsGoogle']
 /** The profile's Google account, as Settings passes it down (null: not known yet). */
 export type GoogleStatus = S['GoogleStatusOut']
 export type GoogleReason = S['GoogleErrorDetail']['reason']

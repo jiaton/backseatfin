@@ -6,45 +6,62 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Link } from '@/components/ui/link'
 import { QueryState } from '@/components/ui/query-state'
 
-import { NotFollowableLinkError, useFollow, useFollowing, useFollowLink, useFollowPlaylist } from '../api/use-library'
-import { useRemoveAfterPlay } from '../api/use-playlist-edits'
-import { channelPath, playlistPath } from '../lib/format'
-import { needsGoogleSettings, playlistErrorText } from '../lib/google-errors'
+import { NotFollowableLinkError, useFollow, useFollowing, useFollowLink, useFollowPlaylist, useOwnPlaylists } from '../api/use-library'
+import { channelPath, playlistPath, playlistTitle } from '../lib/format'
 import { useTubeT } from '../lib/strings'
 import type { ChannelCard, FollowedPlaylist, GoogleStatus } from '../types'
 import { Avatar } from './avatar'
-import { SwitchRow } from './switch-row'
+import { FollowError } from './follow-error'
+import { ConnectGoogleLink, GoogleLine, NeedsGoogleLine } from './google-line'
+import { OwnPlaylists } from './own-playlists'
+import { RemoveAfterPlay } from './remove-after-play'
 
-/** Settings: every followed channel and playlist, each with Unfollow. With Google set
- * up on the server (`google`, Settings passes it): under each playlist the profile's
- * account owns, the "Remove videos after watching" switch; others' say they can't be
- * changed; not connected, one line says what connecting would offer. */
+/** Settings: what the profile follows. With Google connected (`google`, Settings passes
+ * it), first the account's own playlists, followed or not, each listed only there. Then a
+ * field for a link, and everything else followed, each with Unfollow. Not connected: one
+ * line on what connecting offers. */
 export function FollowingCard({ google }: { google?: GoogleStatus }) {
   const { t } = useTubeT()
   const following = useFollowing()
+  const connected = Boolean(google?.available && google.connected)
+  const readable = connected && !google?.needs_reconnect
+  const query = useOwnPlaylists(readable)
+  const own = readable ? query.data : undefined
+  // Until the own ones are in, theirs aren't listed below: they'd jump up.
+  const listedAbove = (p: FollowedPlaylist) => (own ? own.some((o) => o.playlist_id === p.id) : readable && query.isPending && p.owned)
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t('followingTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <AddByLinkForm />
+        {google?.available && !connected && <ConnectGoogleLink />}
+        {connected && (
+          <section aria-labelledby="own-playlists" className="flex flex-col gap-2 border-b border-border pb-4">
+            <h3 id="own-playlists" className="text-sm font-medium">
+              {t('ownPlaylists')}
+            </h3>
+            {!readable ? (
+              <GoogleLine>{t('ownReconnect')}</GoogleLine>
+            ) : own ? (
+              <OwnPlaylists playlists={own} />
+            ) : query.error ? (
+              <FollowError error={query.error}>{t('ownFailed', { message: query.error.message })}</FollowError>
+            ) : (
+              <QueryState query={query}>{() => null}</QueryState>
+            )}
+          </section>
+        )}
+        <AddByLinkForm google={Boolean(google?.available)} />
         <QueryState query={following}>
           {({ channels, playlists }) =>
             channels.length + playlists.length === 0 ? (
               <p className="text-muted-foreground">{t('followingEmpty')}</p>
             ) : (
-              <>
-                {google?.available && !google.connected && playlists.length > 0 && (
-                  <p className="text-sm text-muted-foreground">{t('connectGoogleHint')}</p>
-                )}
-                <ul className="flex flex-col gap-1">
-                  {channels.map((c) => <ChannelRow key={c.id} channel={c} />)}
-                  {playlists.map((p) => (
-                    <PlaylistRow key={p.id} playlist={p} google={Boolean(google?.available && google.connected)} />
-                  ))}
-                </ul>
-              </>
+              <ul className="flex flex-col gap-1">
+                {channels.map((c) => <ChannelRow key={c.id} channel={c} />)}
+                {playlists.filter((p) => !listedAbove(p)).map((p) => <PlaylistRow key={p.id} playlist={p} google={readable} />)}
+              </ul>
             )
           }
         </QueryState>
@@ -69,6 +86,7 @@ function ChannelRow({ channel }: { channel: ChannelCard }) {
   )
 }
 
+/** `google`: which playlists are the account's own is known (its switch, or why there's none). */
 function PlaylistRow({ playlist, google }: { playlist: FollowedPlaylist; google: boolean }) {
   const { t } = useTubeT()
   const follow = useFollowPlaylist(playlist.id)
@@ -80,7 +98,7 @@ function PlaylistRow({ playlist, google }: { playlist: FollowedPlaylist; google:
             <ListVideo aria-hidden className="size-6" />
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-base">{playlist.title}</span>
+            <span className="block truncate text-base">{playlistTitle(t, playlist)}</span>
             {playlist.channel_name && <span className="block truncate text-sm text-muted-foreground">{playlist.channel_name}</span>}
           </span>
         </Link>
@@ -88,45 +106,25 @@ function PlaylistRow({ playlist, google }: { playlist: FollowedPlaylist; google:
           {t('unfollowAction')}
         </Button>
       </div>
-      {google && <RemoveAfterPlay playlist={playlist} />}
+      {playlist.needs_google ? (
+        <div className="sm:ml-15">
+          <NeedsGoogleLine needs={playlist.needs_google} />
+        </div>
+      ) : google && playlist.owned ? (
+        <RemoveAfterPlay playlistId={playlist.id} enabled={playlist.remove_after_play} />
+      ) : (
+        google && (
+          <p className="ml-15 flex min-h-10 items-center gap-2 text-sm text-muted-foreground">
+            <Lock aria-hidden className="size-4 shrink-0" /> {t('notYourPlaylist')}
+          </p>
+        )
+      )}
     </li>
   )
 }
 
-/** Under a followed playlist (Google connected): the switch when it's the account's
- * own, else why there's none. */
-function RemoveAfterPlay({ playlist }: { playlist: FollowedPlaylist }) {
-  const { t } = useTubeT()
-  const toggle = useRemoveAfterPlay(playlist.id)
-  if (!playlist.owned) {
-    return (
-      <p className="ml-15 flex min-h-10 items-center gap-2 text-sm text-muted-foreground">
-        <Lock aria-hidden className="size-4 shrink-0" /> {t('notYourPlaylist')}
-      </p>
-    )
-  }
-  // While the answer is on its way the switch shows what was asked.
-  const on = toggle.isPending ? Boolean(toggle.variables) : playlist.remove_after_play
-  return (
-    <div className="ml-15 flex flex-col gap-1">
-      <SwitchRow
-        label={t('removeAfterPlay')}
-        hint={on ? t('removeAfterPlayHint') : undefined}
-        on={on}
-        disabled={toggle.isPending}
-        onChange={(next) => toggle.mutate(next)}
-      />
-      {toggle.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {needsGoogleSettings(toggle.error) ? t('switchNeedsGoogle') : playlistErrorText(t, toggle.error)}
-        </p>
-      )}
-    </div>
-  )
-}
-
 /** Paste a playlist link (the phone → car path) or a channel link, and follow it. */
-function AddByLinkForm() {
+function AddByLinkForm({ google }: { google: boolean }) {
   const { t } = useTubeT()
   const [url, setUrl] = useState('')
   const add = useFollowLink()
@@ -157,13 +155,15 @@ function AddByLinkForm() {
       </div>
       {add.isSuccess && (
         <p role="status" className="text-sm text-muted-foreground">
-          {add.data.kind === 'playlist' ? t('addedPlaylist', { title: add.data.title }) : t('addedChannel', { title: add.data.title })}
+          {add.data.kind === 'playlist' ? t('addedPlaylist', { title: playlistTitle(t, add.data) }) : t('addedChannel', { title: add.data.title })}
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error instanceof NotFollowableLinkError ? t('notFollowLink') : `${t('privatePlaylist')} (${error.message})`}
-        </p>
+        <FollowError error={error}>
+          {error instanceof NotFollowableLinkError
+            ? t('notFollowLink')
+            : `${t('onlyPublicPlaylists')} ${google ? `${t('privatePlaylist')} ` : ''}(${error.message})`}
+        </FollowError>
       )}
     </form>
   )

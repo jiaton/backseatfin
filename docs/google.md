@@ -114,7 +114,8 @@ this shows.
   videos still play anonymously, so a *private video* in one isn't listed. A private playlist
   shows its first 200 videos (a public one its first 60), in YouTube's order: oldest added
   first, so in a longer one the newest don't show.
-- **Settings → Following**: a switch per playlist your account owns. A video watched to
+- **Settings → Following → Your playlists** lists your account's own playlists, private ones
+  too: Follow with a tap. Each followed one has a switch, "Remove videos after watching". A video watched to
   the end (within 30 s of it), wherever it was played, is then removed from every
   followed playlist with the switch on. Playlists of other channels have no switch.
 - **Remove from playlist** shows where a video plays from one of your playlists. Removing

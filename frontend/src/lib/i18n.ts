@@ -116,7 +116,7 @@ const en = {
   browseHere: 'Browse on this phone',
   // Google account (docs/google.md)
   googleTitle: 'Google account',
-  googleWhat: 'Lets BackseatFin remove videos from your own YouTube playlists. Playback never uses your account.',
+  googleWhat: 'Shows your own YouTube playlists in BackseatFin, private ones too, and lets it remove videos from them. Playback never uses your account.',
   googleConnect: 'Connect Google',
   googleReconnect: 'Reconnect',
   googleScan: 'Or scan this with your phone, signed in as {name}, and connect there.',
@@ -245,7 +245,7 @@ const zh: Record<Key, string> = {
   browseHere: '在这台手机上浏览',
   // Google account (docs/google.md)
   googleTitle: 'Google 账号',
-  googleWhat: '让 BackseatFin 从你自己的 YouTube 播放列表里移除视频。播放从不使用你的账号。',
+  googleWhat: '在 BackseatFin 里显示你自己的 YouTube 播放列表（包括私享的），并可从中移除视频。播放从不使用你的账号。',
   googleConnect: '连接 Google',
   googleReconnect: '重新连接',
   googleScan: '或用手机扫码（登录为 {name}），在手机上连接。',
@@ -375,7 +375,7 @@ const es: Record<Key, string> = {
   browseHere: 'Navegar en este móvil',
   // Google account (docs/google.md)
   googleTitle: 'Cuenta de Google',
-  googleWhat: 'Permite que BackseatFin quite vídeos de tus propias listas de YouTube. La reproducción nunca usa tu cuenta.',
+  googleWhat: 'Muestra en BackseatFin tus propias listas de YouTube, también las privadas, y permite quitar vídeos de ellas. La reproducción nunca usa tu cuenta.',
   googleConnect: 'Conectar Google',
   googleReconnect: 'Reconectar',
   googleScan: 'O escanea esto con tu teléfono, con la sesión de {name}, y conecta allí.',
@@ -505,7 +505,7 @@ const ja: Record<Key, string> = {
   browseHere: 'このスマホで見る',
   // Google account (docs/google.md)
   googleTitle: 'Google アカウント',
-  googleWhat: 'BackseatFin が自分の YouTube 再生リストから動画を削除できるようにします。再生にアカウントは使いません。',
+  googleWhat: '自分の YouTube 再生リスト（非公開も）を BackseatFin に表示し、そこから動画を削除できるようにします。再生にアカウントは使いません。',
   googleConnect: 'Google を接続',
   googleReconnect: '再接続',
   googleScan: 'または {name} としてログインしたスマホでスキャンして、そこで接続します。',
@@ -635,7 +635,7 @@ const ko: Record<Key, string> = {
   browseHere: '이 휴대폰에서 둘러보기',
   // Google account (docs/google.md)
   googleTitle: 'Google 계정',
-  googleWhat: 'BackseatFin이 내 YouTube 재생목록에서 동영상을 삭제할 수 있게 합니다. 재생에는 계정을 사용하지 않습니다.',
+  googleWhat: '비공개를 포함한 내 YouTube 재생목록을 BackseatFin에 표시하고, 거기서 동영상을 삭제할 수 있게 합니다. 재생에는 계정을 사용하지 않습니다.',
   googleConnect: 'Google 연결',
   googleReconnect: '다시 연결',
   googleScan: '또는 {name}(으)로 로그인한 휴대폰으로 스캔해서 거기서 연결하세요.',
@@ -765,7 +765,7 @@ const de: Record<Key, string> = {
   browseHere: 'Auf diesem Handy stöbern',
   // Google account (docs/google.md)
   googleTitle: 'Google-Konto',
-  googleWhat: 'Damit kann BackseatFin Videos aus deinen eigenen YouTube-Playlists entfernen. Die Wiedergabe nutzt dein Konto nie.',
+  googleWhat: 'Zeigt deine eigenen YouTube-Playlists in BackseatFin, auch private, und kann Videos daraus entfernen. Die Wiedergabe nutzt dein Konto nie.',
   googleConnect: 'Google verbinden',
   googleReconnect: 'Neu verbinden',
   googleScan: 'Oder scanne das mit deinem Handy (angemeldet als {name}) und verbinde dort.',

@@ -20,8 +20,9 @@ export interface ListEnd {
   /** Removing by hand is offered: the list is one of the profile's own playlists and its
    * switch is off (on, the switch does it by itself). */
   offerRemove: boolean
-  /** The playlist's name, once known (followed playlists only). */
-  title(): string | undefined
+  /** The playlist's name, once known (followed playlists only). null: a private one whose
+   * name is gone until Google can read it again. */
+  title(): string | null | undefined
   remove(): Promise<TubeRemoval>
   /** The video's removal, if any (ask after the last progress report: watching to the
    * end is what makes the switch remove it). Never fails: null. */
@@ -46,7 +47,7 @@ export function listEnd(list: string | undefined, page: TubeVideo, api: Api = AP
   const playlistId = PLAYLIST_LIST.exec(list)?.[1]
   const videoId = page.video.id
   const offerRemove = Boolean(playlistId && page.list_owned && !page.list_remove_after_play)
-  let name: string | undefined
+  let name: string | null | undefined
   if (offerRemove) {
     api.following().then(
       (f) => (name = f.playlists.find((p) => p.id === playlistId)?.title),

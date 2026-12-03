@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, unwrap } from '@/lib/api/client'
 
+import { needsGoogleSettings } from '../lib/google-errors'
 import type { Home } from '../types'
 import { tubeKeys } from './keys'
 
@@ -36,6 +37,22 @@ export function useFollowing() {
   })
 }
 
+/** The profile's own playlists on YouTube, private ones too. Google refusing the sign-in
+ * is news to Settings' Google card: it reads its status again. */
+export function useOwnPlaylists(enabled: boolean) {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: tubeKeys.own,
+    queryFn: () =>
+      unwrap(api.GET('/api/google/playlists')).catch((e) => {
+        if (needsGoogleSettings(e)) void qc.invalidateQueries({ queryKey: ['google'] })
+        throw e
+      }),
+    enabled,
+    retry: false, // the server's answer says why, and asking again costs quota
+  })
+}
+
 export function useFollowPlaylist(playlistId: string) {
   const invalidate = useInvalidate()
   return useMutation({
@@ -54,7 +71,7 @@ export class NotFollowableLinkError extends Error {}
 export function useFollowLink() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: async (url: string): Promise<{ kind: 'playlist' | 'channel'; title: string }> => {
+    mutationFn: async (url: string): Promise<{ kind: 'playlist' | 'channel'; title: string | null }> => {
       const link = await unwrap(api.GET('/api/tube/link', { params: { query: { url } } })).catch(() => null)
       if (link?.kind === 'playlist') {
         const p = await unwrap(api.PUT('/api/tube/playlists/{playlist_id}/follow', { params: { path: { playlist_id: link.id } } }))

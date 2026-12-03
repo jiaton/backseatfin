@@ -153,6 +153,7 @@ def test_an_own_private_playlist_is_read_with_google(owner_client, mine, hidden,
     assert items[A].seen_at == T and items[B].seen_at == T + timedelta(days=1)  # when they were added
     shelf = _shelf(owner_client)
     assert [v["id"] for v in shelf["videos"]] == [B, A] and shelf["needs_google"] is None
+    assert shelf["is_private"]
     # It works like any other: its page, what plays next, its switch.
     assert [v["id"] for v in owner_client.get(f"/api/tube/playlists/{PRIVATE}").json()["videos"]] == [A, B]
     nxt = lambda kind, after: owner_client.get("/api/tube/next", params={"list": f"{kind}:{PRIVATE}", "after": after}).json()["id"]
@@ -331,7 +332,7 @@ def test_a_playlist_made_public_after_disconnecting_updates_again(owner_client, 
     _refresh(session_factory)
     shelf = _shelf(owner_client)
     assert len(shelf["videos"]) == 2 and shelf["needs_google"] is None and shelf["playlist"]["title"] == "Car list"
-    assert _row(session_factory).read_via == ReadVia.ANONYMOUS
+    assert _row(session_factory).read_via == ReadVia.ANONYMOUS and not shelf["is_private"]
 
 
 def test_a_playlist_made_public_updates_also_with_reconnect_needed_or_another_account(

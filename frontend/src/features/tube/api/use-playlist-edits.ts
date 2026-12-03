@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { api, errorReason, unwrap } from '@/lib/api/client'
 
-import type { Following } from '../types'
+import type { Following, OwnPlaylist } from '../types'
 import { tubeKeys } from './keys'
 
 /** A playlist's "Remove videos after watching" switch. Google says it isn't the
@@ -19,8 +19,12 @@ export function useRemoveAfterPlay(playlistId: string) {
           body: { enabled },
         }),
       ),
-    onSuccess: (playlist) =>
-      qc.setQueryData<Following>(tubeKeys.following, (f) => f && { ...f, playlists: f.playlists.map((p) => (p.id === playlist.id ? playlist : p)) }),
+    onSuccess: (playlist) => {
+      qc.setQueryData<Following>(tubeKeys.following, (f) => f && { ...f, playlists: f.playlists.map((p) => (p.id === playlist.id ? playlist : p)) })
+      qc.setQueryData<OwnPlaylist[]>(tubeKeys.own, (own) =>
+        own?.map((p) => (p.playlist_id === playlist.id ? { ...p, remove_after_play: playlist.remove_after_play } : p)),
+      )
+    },
     onError: (e) => {
       const reason = errorReason(e)
       if (reason === 'not_owned') {
@@ -29,6 +33,7 @@ export function useRemoveAfterPlay(playlistId: string) {
           (f) => f && { ...f, playlists: f.playlists.map((p) => (p.id === playlistId ? { ...p, owned: false, remove_after_play: false } : p)) },
         )
         void qc.invalidateQueries({ queryKey: tubeKeys.following })
+        void qc.invalidateQueries({ queryKey: tubeKeys.own })
       } else if (reason === 'reconnect' || reason === 'not_connected') void qc.invalidateQueries()
     },
   })

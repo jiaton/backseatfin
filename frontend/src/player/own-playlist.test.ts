@@ -33,6 +33,14 @@ it('offers removing by hand only from an own playlist whose switch is off', asyn
   expect(api.remove).toHaveBeenCalledWith('PLroad', 'v1')
 })
 
+it('tells a private playlist without a name (null) from one that isn’t known', async () => {
+  const api = fakeApi()
+  api.following.mockResolvedValue({ channels: [], playlists: [{ id: 'PLroad', title: null as never, owned: true, remove_after_play: false }] })
+  const end = listEnd('playlist:PLroad', page(true, false), api)!
+  expect(end.title()).toBeUndefined()
+  await vi.waitFor(() => expect(end.title()).toBeNull())
+})
+
 it('finds what the switch did: this list’s removal first, undone and failed ones left out', async () => {
   const other = removal({ id: 3, playlist_id: 'PLother', playlist_title: 'Other' })
   const mine = removal({ id: 4 })

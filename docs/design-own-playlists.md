@@ -174,7 +174,7 @@ Data, in two steps like the profiles migration:
 |---|---|
 | `GET /api/google/playlists` | `[{playlist_id, title, privacy: public\|unlisted\|private, item_count, thumbnail_url, following, remove_after_play}]`; 409 `not_connected`/`reconnect`, 503 `quota`/`unavailable`, 404 without Google set up |
 | `PUT /api/tube/playlists/{id}/follow` | as before (`{id, title, …}`), now also the caller's own private ones; 404 when YouTube doesn't show it, 503 `quota`/`unavailable` when Google couldn't say whether it's the caller's own |
-| `GET /api/tube/home` | `playlists[]` gain `needs_google: connect\|reconnect\|not_in_account\|null`; `later` is gone |
+| `GET /api/tube/home` | `playlists[]` gain `needs_google: connect\|reconnect\|not_in_account\|null` and `is_private` (its badge); `later` is gone |
 | `GET /api/tube/following` | `playlists[]` gain `needs_google` |
 | `GET /api/tube/playlists/{id}` | also the profile's followed private ones |
 | `GET /api/tube/videos/{id}` | `later` is gone |

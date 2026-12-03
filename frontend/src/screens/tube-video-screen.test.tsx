@@ -115,3 +115,16 @@ it.each([
   expect(Boolean(within(alert).queryByRole('link', { name: 'Open Settings' }))).toBe(settings)
   expect(screen.queryByRole('status')).toBeNull()
 })
+
+it('a private playlist whose name is gone is called "Private playlist"', async () => {
+  server.use(
+    http.get('*/api/tube/following', () =>
+      HttpResponse.json({ channels: [], playlists: [{ id: 'PLroad', title: null, owned: true, remove_after_play: false }] }),
+    ),
+    http.delete('*/api/tube/playlists/:pid/items/:vid', () => HttpResponse.json({ ...removal('done'), playlist_title: null })),
+  )
+  show('playlist:PLroad')
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove from Private playlist' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  expect((await screen.findByRole('status')).textContent).toContain('Removed from Private playlist')
+})

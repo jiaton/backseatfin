@@ -18,5 +18,11 @@ export function playlistErrorText(t: TubeTranslate, e: unknown): string {
   return key ? t(key) : t('rmFailed', { message: e instanceof Error ? e.message : String(e) })
 }
 
+/** Settings' Google card. */
+export const GOOGLE_SETTINGS = '/settings#google'
+
+/** Google's quota is used up, or it can't be reached. */
+export const isGoogleBusy = (e: unknown) => ['quota', 'unavailable'].includes(errorReason(e) ?? '')
+
 /** Google needs (re)connecting: worth a way to Settings. */
 export const needsGoogleSettings = (e: unknown) => ['reconnect', 'not_connected'].includes(errorReason(e) ?? '')

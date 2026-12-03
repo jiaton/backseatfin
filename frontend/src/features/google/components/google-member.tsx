@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { GMark } from '@/components/google-mark'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
@@ -8,7 +9,6 @@ import { cn } from '@/lib/utils'
 
 import { useDisconnectProfileGoogle, useGoogleAccounts, useGoogleStatus } from '../api/use-google'
 import { shortDate } from '../lib/format'
-import { GMark } from './google-card'
 
 /** Every profile's Google account, for the owner (nothing without the Google settings). */
 function useAccount(profileId: number) {

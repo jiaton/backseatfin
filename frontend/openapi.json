@@ -1276,6 +1276,12 @@
       "TubePlaylistShelfOut": {
         "description": "A followed playlist's newest videos (newest added first). With `needs_google` set,\nshow it even when it has no videos.",
         "properties": {
+          "is_private": {
+            "default": false,
+            "description": "A private playlist, read with a Google account",
+            "title": "Is Private",
+            "type": "boolean"
+          },
           "needs_google": {
             "anyOf": [
               {

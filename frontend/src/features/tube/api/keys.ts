@@ -3,6 +3,8 @@ export const tubeKeys = {
   all: ['tube'] as const,
   home: ['tube', 'home'] as const,
   following: ['tube', 'following'] as const,
+  /** The Google account's own playlists (Settings' picker). */
+  own: ['tube', 'own-playlists'] as const,
   search: (q: string, kind: string) => ['tube', 'search', kind, q] as const,
   /** A video's page; with the `list` it was opened from (says whether that's one of the
    * profile's own playlists). Invalidating `video(id)` covers both. */
