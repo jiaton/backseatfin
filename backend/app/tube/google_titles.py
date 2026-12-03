@@ -8,13 +8,13 @@ from datetime import timedelta
 from sqlmodel import Session, col, func, select, update
 
 from app.tube.google_ports import GoogleError
-from app.tube.google_removals import KEEP_DAYS
+from app.tube.google_removals import DROP_AFTER_DAYS
 from app.tube.google_service import GoogleActionError, GoogleService
 from app.tube.models import GoogleAccount, utcnow
 
 log = logging.getLogger(__name__)
 
-# Re-read a name this old: the days left until KEEP_DAYS are for retries.
+# Re-read a name this old: the days left until DROP_AFTER_DAYS are for retries.
 REFRESH_AFTER_DAYS = 25
 
 # Accounts connected before `title_read_at` existed: their name was read on connecting.
@@ -26,7 +26,7 @@ async def keep_titles_current(session: Session, google: GoogleService | None) ->
     if google is not None:
         await _refresh(session, google)
     session.exec(
-        update(GoogleAccount).where(_READ_AT < utcnow() - timedelta(days=KEEP_DAYS))
+        update(GoogleAccount).where(_READ_AT < utcnow() - timedelta(days=DROP_AFTER_DAYS))
         .where(col(GoogleAccount.channel_title) != "").values(channel_title="")
     )
     session.commit()
@@ -43,7 +43,8 @@ async def _refresh(session: Session, google: GoogleService) -> None:
         except (GoogleActionError, GoogleError) as e:
             log.info("channel name of profile %s not re-read, trying again later: %s", profile_id, e)
             continue
-        except Exception as e:  # noqa: BLE001 (e.g. a stored token that doesn't open: the loop's other work goes on)
+        except Exception as e:  # noqa: BLE001 (a token that doesn't open, the row gone meanwhile: the loop's other work goes on)
+            session.rollback()  # a failed commit leaves the session unusable until then
             log.warning("channel name of profile %s not re-read: %s", profile_id, type(e).__name__)
             continue
         # Only that channel's row: the profile may have disconnected or switched accounts meanwhile.

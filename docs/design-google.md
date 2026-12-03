@@ -81,7 +81,7 @@ That's plenty, and the doc says so.
     like the pairing id.
 - Stored: `GoogleAccount` (new table; key `profile_id`) holds:
   - `channel_id` and `channel_title` (+ `title_read_at`: `FeedRefreshLoop` re-reads the
-    name after 25 days; one it couldn't re-read for 30 is dropped, `google_titles.py`)
+    name after 25 days; one it couldn't re-read for 29 is dropped, `google_titles.py`)
   - `refresh_token_enc` (AES-GCM, key `GOOGLE_TOKEN_KEY`, from `cryptography`, a new
     dependency)
   - `scopes`, `connected_at`
@@ -94,7 +94,7 @@ That's plenty, and the doc says so.
   "Reconnect Google" and nothing is retried until the profile reconnects. Our API
   answers that state with 409 and `reason: reconnect`, never 401/403.
 - Disconnect: revoke at Google (`oauth2.googleapis.com/revoke`), then delete the row and the profile's
-  `PlaylistRemoval`s (others are deleted after 30 days, by `FeedRefreshLoop`).
+  `PlaylistRemoval`s (others are deleted after 29 days, by `FeedRefreshLoop`).
   Removing a profile does the same.
 - Who can do what:
   - A profile connects and disconnects its own account.
