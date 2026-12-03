@@ -29,6 +29,8 @@ log = logging.getLogger(__name__)
 MAX_TRIES = 5
 # How long the player can still learn a video was removed (and offer Undo).
 RECENT_S = 6 * 3600
+# YouTube API Services: stored API data is kept 30 days at most.
+KEEP_DAYS = 30
 QUOTA_DAY = ZoneInfo("America/Los_Angeles")
 
 
@@ -41,6 +43,30 @@ def next_quota_day(now: datetime) -> datetime:
 
 def _aware(t: datetime) -> datetime:
     return t if t.tzinfo else t.replace(tzinfo=utcnow().tzinfo)
+
+
+def _restore_item(session: Session, removal: PlaylistRemoval) -> None:
+    """The local playlist row back (while anyone still follows the playlist)."""
+    if not removal.title or session.get(Playlist, removal.playlist_id) is None:
+        return
+    if session.get(PlaylistItem, (removal.playlist_id, removal.video_id)) is None:
+        session.add(PlaylistItem(
+            playlist_id=removal.playlist_id, video_id=removal.video_id, title=removal.title,
+            channel_id=removal.channel_id, channel_name=removal.channel_name,
+            duration_seconds=removal.duration_seconds, seen_at=removal.seen_at or utcnow(),
+        ))
+
+
+def prune_removals(session: Session) -> None:
+    """Data from YouTube's API isn't kept longer than KEEP_DAYS, whatever its state (one
+    still waiting is given up: its video is back on the shelf)."""
+    for removal in session.exec(
+        select(PlaylistRemoval).where(col(PlaylistRemoval.created_at) < utcnow() - timedelta(days=KEEP_DAYS))
+    ).all():
+        if removal.state == "pending":
+            _restore_item(session, removal)
+        session.delete(removal)
+    session.commit()
 
 
 class NotFollowingPlaylistError(Exception):
@@ -128,17 +154,6 @@ class PlaylistRemovals:
         session.add(removal)
         return removal
 
-    def _restore_item(self, session: Session, removal: PlaylistRemoval) -> None:
-        """The local playlist row back (while anyone still follows the playlist)."""
-        if not removal.title or session.get(Playlist, removal.playlist_id) is None:
-            return
-        if session.get(PlaylistItem, (removal.playlist_id, removal.video_id)) is None:
-            session.add(PlaylistItem(
-                playlist_id=removal.playlist_id, video_id=removal.video_id, title=removal.title,
-                channel_id=removal.channel_id, channel_name=removal.channel_name,
-                duration_seconds=removal.duration_seconds, seen_at=removal.seen_at or utcnow(),
-            ))
-
     # --- running ----------------------------------------------------------------------
 
     async def _run_in_own_session(self) -> None:
@@ -193,7 +208,7 @@ class PlaylistRemovals:
         else:  # not owned, gone, or out of tries
             removal.tries += 1
             removal.state = "failed"
-            self._restore_item(session, removal)
+            _restore_item(session, removal)
             log.info("removing %s from playlist %s failed: %s", removal.video_id, removal.playlist_id, e.reason)
         session.add(removal)
 
@@ -213,7 +228,7 @@ class PlaylistRemovals:
             try:
                 await self._perform(session, removal)
             except GoogleActionError:
-                self._restore_item(session, removal)
+                _restore_item(session, removal)
                 session.delete(removal)
                 session.commit()
                 raise
@@ -239,7 +254,7 @@ class PlaylistRemovals:
                     raise action_error(e) from None
             if removal.state != "undone":
                 removal.state = "undone"
-                self._restore_item(session, removal)
+                _restore_item(session, removal)
                 session.add(removal)
                 session.commit()
                 session.refresh(removal)
@@ -272,13 +287,11 @@ class PlaylistRemovals:
             return next((i for i, t in enumerate(seen) if t is not None and _aware(t) < before), length)
         return removal.position if removal.position is not None and removal.position <= length else None
 
-    def forget_profile(self, session: Session, profile_id: int) -> None:
-        """Disconnected: nothing queued can run any more."""
-        for removal in session.exec(
-            select(PlaylistRemoval).where(col(PlaylistRemoval.profile_id) == profile_id).where(col(PlaylistRemoval.state) == "pending")
-        ).all():
-            removal.state = "failed"
-            removal.last_error = "not_connected"
-            self._restore_item(session, removal)
-            session.add(removal)
-        session.commit()
+    async def forget_profile(self, session: Session, profile_id: int) -> None:
+        """Disconnected: nothing queued can run and nothing can be undone any more."""
+        async with self._lock:  # not under a removal that is running
+            for removal in session.exec(select(PlaylistRemoval).where(col(PlaylistRemoval.profile_id) == profile_id)).all():
+                if removal.state == "pending":
+                    _restore_item(session, removal)
+                session.delete(removal)
+            session.commit()

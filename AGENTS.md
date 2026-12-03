@@ -359,7 +359,8 @@ hand, with Undo.
   changes nothing. `GET /videos/{id}?list=` says `list_owned`.
 - Disconnect (`POST /api/google/disconnect`; the owner: `DELETE
   /api/profiles/{id}/google`) and profile removal (`container.remove_profile`) revoke at
-  `oauth2.googleapis.com/revoke`, drop the queue, turn the switches off and delete the row.
+  `oauth2.googleapis.com/revoke`, turn the switches off, delete the row and every `PlaylistRemoval` of the profile.
+  `FeedRefreshLoop` deletes removals older than 30 days (YouTube API Services' limit).
 
 ## Emby and Jellyfin without a server
 

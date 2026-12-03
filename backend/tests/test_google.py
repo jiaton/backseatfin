@@ -5,6 +5,7 @@ import asyncio
 import base64
 import hashlib
 import logging
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -28,10 +29,11 @@ from app.tube.google_ports import (
     RemoteItem,
     TokenGrant,
 )
-from app.tube.google_removals import MAX_TRIES, PlaylistRemovals, next_quota_day
+from app.tube.google_removals import KEEP_DAYS, MAX_TRIES, PlaylistRemovals, next_quota_day
 from app.tube.google_service import GoogleService
 from app.tube.models import GoogleAccount, PlaylistFollow, PlaylistItem, PlaylistRemoval
 from app.tube.ports import VideoCard
+from app.tube.worker import FeedRefreshLoop
 from tests.profile_helpers import add_friend
 from tests.test_tube_service import VID
 
@@ -613,3 +615,58 @@ def test_an_old_database_gets_the_remove_after_play_column(tmp_path, monkeypatch
     db.init_db()
     with eng.begin() as c:
         assert tuple(c.execute(text("SELECT playlist_id, remove_after_play FROM playlistfollow")).one()) == ("PLx", 0)
+
+
+def _removal_rows(session_factory, *rows):
+    with session_factory() as s:
+        for row in rows:
+            s.add(PlaylistRemoval(**{"playlist_id": MINE, "title": "A video", **row}))
+        s.commit()
+
+
+def test_disconnect_deletes_the_profiles_removals_and_only_those(owner_client, google, session_factory, owner):
+    _ready(owner_client, google, MINE)
+    _, friend = add_friend(owner_client)
+    _removal_rows(
+        session_factory,
+        *({"profile_id": owner, "video_id": state, "state": state} for state in ("pending", "done", "failed", "undone")),
+        {"profile_id": friend, "video_id": "friends", "state": "done"},
+    )
+    assert owner_client.post("/api/google/disconnect").status_code == 204
+    with session_factory() as s:
+        assert [r.video_id for r in s.exec(select(PlaylistRemoval)).all()] == ["friends"]
+        assert s.get(PlaylistItem, (MINE, "pending")) is not None  # never removed on YouTube: back on the shelf
+        assert s.get(PlaylistItem, (MINE, "done")) is None
+    # The owner disconnecting the friend's account does the same.
+    assert owner_client.delete(f"/api/profiles/{friend}/google").status_code == 204
+    with session_factory() as s:
+        assert s.exec(select(PlaylistRemoval)).all() == []
+
+
+def test_the_refresh_loop_drops_removals_older_than_30_days(session_factory, owner, monkeypatch):
+    assert KEEP_DAYS == 30
+    now = datetime.now(timezone.utc)
+    _removal_rows(
+        session_factory,
+        *({"profile_id": owner, "video_id": f"old-{state}", "state": state, "created_at": now - timedelta(days=31)}
+          for state in ("pending", "done", "failed", "undone")),
+        {"profile_id": owner, "video_id": "fresh", "state": "done", "created_at": now - timedelta(days=29)},
+    )
+
+    class Nothing:
+        async def refresh_all(self, session):
+            pass
+
+        def prune_images(self):
+            pass
+
+    async def one_iteration():
+        async def stop(_):
+            raise asyncio.CancelledError
+        monkeypatch.setattr("app.tube.worker.asyncio.sleep", stop)
+        # removals=None: also when Google isn't set up (any more).
+        with pytest.raises(asyncio.CancelledError):
+            await FeedRefreshLoop(Nothing(), Nothing(), Nothing(), session_factory, 1)._run()
+    asyncio.run(one_iteration())
+    with session_factory() as s:
+        assert [r.video_id for r in s.exec(select(PlaylistRemoval)).all()] == ["fresh"]

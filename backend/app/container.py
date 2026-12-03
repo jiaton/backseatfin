@@ -93,11 +93,12 @@ profile_service = ProfileService(_forget_profile_library)
 
 
 async def disconnect_google(session: Session, profile_id: int) -> None:
-    """Revoke the profile's Google account at Google and forget it (and its queue)."""
-    if playlist_removals is not None:
-        playlist_removals.forget_profile(session, profile_id)
+    """Revoke the profile's Google account at Google and forget it (and its removals,
+    last: once the switches are off, nothing new is queued)."""
     if google_service is not None:
         await google_service.disconnect(session, profile_id)
+    if playlist_removals is not None:
+        await playlist_removals.forget_profile(session, profile_id)
 
 
 async def remove_profile(session: Session, profile_id: int) -> None:

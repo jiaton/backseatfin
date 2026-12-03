@@ -1,5 +1,5 @@
 """Background loop: re-read followed channels and playlists, retry playlist removals
-(Google), prune the image cache."""
+(Google) and drop old ones, prune the image cache."""
 
 import asyncio
 import contextlib
@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from sqlmodel import Session
 
-from app.tube.google_removals import PlaylistRemovals
+from app.tube.google_removals import PlaylistRemovals, prune_removals
 from app.tube.library import TubeLibrary
 from app.tube.playlists import PlaylistLibrary
 from app.tube.service import TubeService
@@ -42,6 +42,7 @@ class FeedRefreshLoop:
         while True:
             try:
                 with self._session_factory() as session:
+                    prune_removals(session)
                     await self._library.refresh_all(session)
                     await self._playlists.refresh_all(session)
                     if self._removals is not None:  # retries, and what waited for a new quota day
