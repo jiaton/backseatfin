@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { hashKey, type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, unwrap } from '@/lib/api/client'
 
 import { needsGoogleSettings } from '../lib/google-errors'
-import type { Home } from '../types'
+import type { Home, PlaylistPage } from '../types'
 import { tubeKeys } from './keys'
 
 export function useHome() {
@@ -16,7 +16,11 @@ export function useHome() {
 function useInvalidate() {
   const qc = useQueryClient()
   // Home, channel and video pages all show follow state.
-  return () => qc.invalidateQueries({ queryKey: tubeKeys.all, predicate: (q) => q.queryKey[1] !== 'search' })
+  return (except?: QueryKey) =>
+    qc.invalidateQueries({
+      queryKey: tubeKeys.all,
+      predicate: (q) => q.queryKey[1] !== 'search' && !(except && hashKey(q.queryKey) === hashKey(except)),
+    })
 }
 
 export function useFollow(channelId: string) {
@@ -26,7 +30,7 @@ export function useFollow(channelId: string) {
       follow
         ? unwrap(api.PUT('/api/tube/channels/{channel_id}/follow', { params: { path: { channel_id: channelId } } }))
         : unwrap(api.DELETE('/api/tube/channels/{channel_id}/follow', { params: { path: { channel_id: channelId } } })),
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   })
 }
 
@@ -53,14 +57,21 @@ export function useOwnPlaylists(enabled: boolean) {
   })
 }
 
+/** Follow or unfollow a playlist. Unfollowed, its page isn't read again: the server no
+ * longer shows a private one, and the page has the button to follow it again. */
 export function useFollowPlaylist(playlistId: string) {
+  const qc = useQueryClient()
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: (follow: boolean) =>
       follow
         ? unwrap(api.PUT('/api/tube/playlists/{playlist_id}/follow', { params: { path: { playlist_id: playlistId } } }))
         : unwrap(api.DELETE('/api/tube/playlists/{playlist_id}/follow', { params: { path: { playlist_id: playlistId } } })),
-    onSuccess: invalidate,
+    onSuccess: (_, follow) => {
+      if (follow) return invalidate()
+      qc.setQueryData<PlaylistPage>(tubeKeys.playlist(playlistId), (p) => p && { ...p, following: false })
+      return invalidate(tubeKeys.playlist(playlistId))
+    },
   })
 }
 
@@ -83,7 +94,7 @@ export function useFollowLink() {
       }
       throw new NotFollowableLinkError()
     },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   })
 }
 
