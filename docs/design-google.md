@@ -92,7 +92,8 @@ That's plenty, and the doc says so.
 - `invalid_grant` (revoked, password changed) → `needs_reconnect = true`. The UI shows
   "Reconnect Google" and nothing is retried until the profile reconnects. Our API
   answers that state with 409 and `reason: reconnect`, never 401/403.
-- Disconnect: revoke at Google (`oauth2.googleapis.com/revoke`), then delete the row.
+- Disconnect: revoke at Google (`oauth2.googleapis.com/revoke`), then delete the row and the profile's
+  `PlaylistRemoval`s (others are deleted after 30 days, by `FeedRefreshLoop`).
   Removing a profile does the same.
 - Who can do what:
   - A profile connects and disconnects its own account.

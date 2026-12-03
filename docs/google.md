@@ -116,7 +116,8 @@ this shows.
   is permanent on YouTube; Undo puts it back at the same position.
 - YouTube's own "Watch later" and "Liked videos" can't be edited through the API (Google
   doesn't allow it); only your real playlists can.
-- **Disconnect** revokes the access at Google and forgets it. The owner can disconnect
+- **Disconnect** revokes the access at Google and forgets it, with the records of removed
+  videos (kept 30 days at most anyway). The owner can disconnect
   any profile's account in Members; removing a profile does it too. You can also revoke
   it yourself at <https://myaccount.google.com/permissions>; the app then says
   "Reconnect Google".
