@@ -1,8 +1,8 @@
 # Design: follow your own playlists (private too) through Google; remove local "Watch later"
 
-Status: approved by the owner (2026-12-03), layout merged 1A. The backend is built; what
+Status: approved by the owner (2026-12-03), layout merged 1A. Built; what
 differs from the first draft is written into the sections below, and the API is in "API
-(as built)". The frontend follows against `frontend/openapi.json`. Builds on Google
+(as built)". Builds on Google
 sign-in (`docs/google.md`, `docs/design-google.md`).
 
 ## What changes for people
@@ -163,8 +163,8 @@ Data, in two steps like the profiles migration:
 - `tube/playlists.py` picks the reader.
 - `openapi.json` and `schema.d.ts` are regenerated.
 - Frontend:
-  - `features/google/` gets a `YourPlaylists` component inside `FollowingCard`, with a
-    private badge and a Follow button;
+  - `features/tube/`: `OwnPlaylists` inside `FollowingCard`, with a privacy badge and a
+    Follow button;
   - the shelf line for `needs_google`;
   - the Watch later removal.
 
