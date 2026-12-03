@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { LanguageSwitcher } from '@/components/i18n'
+import { LegalLinks } from '@/components/legal-links'
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
 import { useSession } from '@/features/auth/api/use-session'
@@ -41,6 +42,7 @@ export function AdminScreen() {
         footer={!owner && <p className="text-sm text-muted-foreground">{t('addCarHint', { host: window.location.host })}</p>}
       />
       <FollowingCard google={google} />
+      <LegalLinks />
     </main>
   )
 }

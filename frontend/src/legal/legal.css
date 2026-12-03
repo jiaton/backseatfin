@@ -1,0 +1,113 @@
+/* /privacy and /terms: plain pages on the app's tokens, always dark. */
+@import '../index.css';
+
+body {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 2rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  margin-bottom: 1.5rem;
+}
+
+header > a {
+  padding: 0.5rem 0;
+  font-weight: 600;
+}
+
+#languages {
+  gap: 0.25rem;
+}
+
+#languages:not([hidden]) {
+  display: flex;
+}
+
+#languages button {
+  min-width: 3.5rem;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius);
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+#languages button[aria-pressed='true'] {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+/* Without the script both languages show, one after the other. */
+article:not([hidden]) + article:not([hidden]) {
+  margin-top: 4rem;
+}
+
+h1 {
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+article p + p,
+article ul + p,
+article p + ul {
+  margin-top: 0.75rem;
+}
+
+article ul {
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+article li + li {
+  margin-top: 0.5rem;
+}
+
+article a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.updated,
+footer {
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+}
+
+.updated + p {
+  margin-top: 1.5rem;
+}
+
+.notice {
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+footer {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 3rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+footer a {
+  padding: 0.75rem 0;
+}

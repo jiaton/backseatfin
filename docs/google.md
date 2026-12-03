@@ -26,12 +26,34 @@ once.
 
 1. User type **External**.
 2. App name (e.g. "BackseatFin"), your address as the support and developer contact.
-3. **Scopes** (Data access): add `https://www.googleapis.com/auth/youtube.force-ssl`
+3. **App domain** (Branding): the app serves its own privacy policy and terms, open without
+   signing in. With your app's address (the admin site, `APP_PORT` behind your proxy):
+
+   | Field | Value |
+   |---|---|
+   | Application home page | `https://bsf.example.com/` |
+   | Application privacy policy link | `https://bsf.example.com/privacy` |
+   | Application terms of service link | `https://bsf.example.com/terms` |
+   | Authorized domains | `example.com` |
+
+   Name yourself on both pages in `.env`, then `docker compose up -d` (left empty, they
+   say "the operator of this server"):
+
+   ```sh
+   BSF_OPERATOR_NAME="Example Household"
+   # An email address or a URL
+   BSF_OPERATOR_CONTACT=owner@example.com
+   ```
+
+   An older `docker-compose.yml` needs both added under `frontend: environment:`, as in
+   the current one. The pages describe BackseatFin as it ships: read them before you
+   publish, they are your policy and terms.
+4. **Scopes** (Data access): add `https://www.googleapis.com/auth/youtube.force-ssl`
    ("See, edit, and permanently delete your YouTube videos, ratings, comments and
    captions"). It's the narrowest scope that can remove a playlist item; the server asks
    for nothing else.
-4. **Test users**: add the Google accounts of everyone who'll connect (you, family).
-5. **Publish the app** ("Publishing status: In production" → **Publish app**). Don't skip
+5. **Test users**: add the Google accounts of everyone who'll connect (you, family).
+6. **Publish the app** ("Publishing status: In production" → **Publish app**). Don't skip
    this: while the app is in "Testing", Google expires its refresh tokens after **7
    days**, so every profile would have to connect again each week.
 
