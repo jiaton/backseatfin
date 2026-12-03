@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>Privacy Policy · BackseatFin</title>
+    <link rel="stylesheet" href="/src/legal/legal.css" />
+  </head>
+  <!-- Served at /privacy without a sign-in. The @@…@@ are filled in when the web image
+       starts (docker/30-legal-pages.sh). Both languages are here; main.ts shows one. -->
+  <body>
+    <header>
+      <a href="/">BackseatFin</a>
+      <div id="languages" role="group" aria-label="Language / 语言" hidden>
+        <button type="button" data-lang="en" lang="en">EN</button>
+        <button type="button" data-lang="zh-CN" lang="zh-CN">中文</button>
+      </div>
+    </header>
+    <main>
+      <article lang="en">
+        <h1>Privacy Policy</h1>
+        <p class="updated">Last updated: December 2, 2026</p>
+
+        <h2>Who runs this server</h2>
+        <p>
+          BackseatFin is open-source software that people run on their own servers. The person or household
+          responsible for the data on this one (the “data controller”) is <strong>@@OPERATOR_EN@@</strong>.
+        </p>
+        <p>Contact: @@CONTACT_EN@@</p>
+        <p>The authors of BackseatFin don’t run this server and receive no data from it.</p>
+
+        <h2>What is stored on this server</h2>
+        <ul>
+          <li><strong>Your profile:</strong> its name, watch history and where you stopped, followed channels and playlists, Watch later, recent searches, and videos you sent to the car.</li>
+          <li><strong>Your devices:</strong> the name you gave each one, its browser type, when it signed in and was last used, and a hash of its sign-in cookie.</li>
+          <li><strong>If you connect Google:</strong> your YouTube channel’s id and name, an encrypted token that lets the server edit your playlists, and which videos it removed from them (so you can undo it).</li>
+          <li><strong>Technical logs:</strong> IP address, time, browser type and the address requested, used to keep the server running and secure.</li>
+        </ul>
+
+        <h2>Cookies</h2>
+        <p>
+          Only sign-in cookies: one keeps your device signed in, and one lets the car player play from Emby. No
+          tracking, analytics or advertising. Settings such as language and picture quality stay in your browser.
+        </p>
+
+        <h2>Watching YouTube</h2>
+        <p>
+          Browsing and playing are anonymous: no Google account is used. This server fetches searches, pictures and
+          videos from YouTube, so YouTube sees the server’s address and what it asks for, not your device.
+        </p>
+
+        <h2>Connecting Google (optional)</h2>
+        <p>
+          You can connect a Google account so that BackseatFin can remove videos from your own YouTube playlists and
+          put them back. It uses YouTube API Services, the official YouTube Data API, with the permission
+          <code>youtube.force-ssl</code>. Google describes that permission broadly; BackseatFin uses it only to:
+        </p>
+        <ul>
+          <li>read your channel’s id and name;</li>
+          <li>check which of the playlists you follow here are yours;</li>
+          <li>find a video in your playlist, remove it, or put it back.</li>
+        </ul>
+        <p>
+          Nothing else in your account is read or changed. The stored token is encrypted and never logged. Google data
+          is never sold or shared, and never used for advertising or to train AI. It goes to nobody except Google and
+          YouTube, in the calls this feature needs.
+        </p>
+        <p class="notice">
+          BackseatFin’s use and transfer of information received from Google APIs adheres to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+          including the Limited Use requirements.
+        </p>
+        <p>Google’s own handling of data is described in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+
+        <h2>Emby and Jellyfin</h2>
+        <p>
+          Your films, account and progress there belong to that media server and follow its operator’s own policy. When
+          this server converts an Emby film for the car, it uses your Emby session for that and keeps it in memory only.
+        </p>
+
+        <h2>Microphone</h2>
+        <p>
+          The player’s “car media buttons” switch is off by default. While it is on, the player holds the microphone open,
+          because some cars only show their media controls then. Nothing is recorded, listened to or sent.
+        </p>
+
+        <h2>How long data is kept, and how to delete it</h2>
+        <ul>
+          <li><strong>Your profile’s data</strong> is kept until it is removed. Ask the operator to remove your profile: that deletes everything stored with it, including its devices and Google connection.</li>
+          <li><strong>Google:</strong> Settings → Google account → Disconnect revokes the access at Google and deletes the token and channel from this server. The list of videos already removed from playlists stays until your profile is removed. You can also revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+          <li><strong>Logs and backups</strong> are kept for as long as the operator has set up. Ask them if you want to know.</li>
+        </ul>
+
+        <h2>Children</h2>
+        <p>BackseatFin is not directed at children under 13, and they should not create a profile or connect a Google account.</p>
+
+        <h2>Changes</h2>
+        <p>If this policy changes, the new version appears on this page with a new date.</p>
+      </article>
+
+      <article lang="zh-CN">
+        <h1>隐私政策</h1>
+        <p class="updated">最后更新：2026 年 12 月 2 日</p>
+
+        <h2>谁在运营这台服务器</h2>
+        <p>
+          BackseatFin 是开源软件，由使用者架设在自己的服务器上。负责这台服务器上数据的（即“数据控制者”）是<strong>@@OPERATOR_ZH@@</strong>。
+        </p>
+        <p>联系方式：@@CONTACT_ZH@@</p>
+        <p>BackseatFin 的作者不运营这台服务器，也不会从中收到任何数据。</p>
+
+        <h2>这台服务器上保存了什么</h2>
+        <ul>
+          <li><strong>你的档案：</strong>名称、观看记录和上次看到的位置、关注的频道和播放列表、稍后观看、最近的搜索，以及你发送到车上的视频。</li>
+          <li><strong>你的设备：</strong>你给它起的名字、浏览器类型、登录时间和最近使用时间，以及登录 Cookie 的哈希值。</li>
+          <li><strong>如果你连接了 Google：</strong>你的 YouTube 频道 ID 和名称、一个用于编辑你的播放列表的加密令牌，以及从播放列表中移除过哪些视频（以便撤销）。</li>
+          <li><strong>技术日志：</strong>IP 地址、时间、浏览器类型和请求的网址，用于维持服务器的运行和安全。</li>
+        </ul>
+
+        <h2>Cookie</h2>
+        <p>只有登录用的 Cookie：一个让你的设备保持登录，一个让车载播放器播放 Emby 的内容。没有跟踪、统计分析或广告。语言、画质等设置只保存在你的浏览器里。</p>
+
+        <h2>观看 YouTube</h2>
+        <p>浏览和播放都是匿名的，不使用任何 Google 账号。搜索结果、图片和视频由这台服务器向 YouTube 获取，因此 YouTube 看到的是服务器的地址和它请求的内容，而不是你的设备。</p>
+
+        <h2>连接 Google（可选）</h2>
+        <p>
+          你可以连接 Google 账号，让 BackseatFin 从你自己的 YouTube 播放列表中移除视频，或把它们放回去。此功能使用 YouTube API 服务，即官方的 YouTube Data API，权限为 <code>youtube.force-ssl</code>。Google 对该权限的描述很宽泛，BackseatFin 只用它来：
+        </p>
+        <ul>
+          <li>读取你的频道 ID 和名称；</li>
+          <li>确认你在这里关注的播放列表中哪些是你自己的；</li>
+          <li>在你的播放列表中找到某个视频，将其移除或放回。</li>
+        </ul>
+        <p>除此之外，不会读取或更改你账号中的任何内容。保存的令牌经过加密，从不写入日志。Google 数据绝不出售或共享，也绝不用于广告或训练 AI；除了此功能所需的对 Google 和 YouTube 的调用外，不会传给任何人。</p>
+        <p class="notice">
+          BackseatFin 对从 Google API 获得的信息的使用和传输，均遵守
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服务用户数据政策</a>，包括其中的“有限使用”（Limited Use）要求。
+        </p>
+        <p>Google 自身如何处理数据，请见 <a href="https://policies.google.com/privacy">Google 隐私权政策</a>。</p>
+
+        <h2>Emby 和 Jellyfin</h2>
+        <p>你在那里的影片、账号和观看进度属于相应的媒体服务器，适用其运营者自己的政策。当这台服务器为车载播放转换 Emby 影片时，会为此使用你的 Emby 会话，并且只保存在内存中。</p>
+
+        <h2>麦克风</h2>
+        <p>播放器中的“车机媒体按键”开关默认关闭。打开期间，播放器会保持麦克风开启，因为有些车只有这样才显示媒体控制。不会录音、监听或发送任何声音。</p>
+
+        <h2>数据保存多久，如何删除</h2>
+        <ul>
+          <li><strong>档案中的数据</strong>会一直保存到被移除为止。你可以请运营者移除你的档案，这会删除其中保存的一切，包括设备和 Google 连接。</li>
+          <li><strong>Google：</strong>在“设置 → Google 账号”中断开连接，会在 Google 撤销授权，并从这台服务器删除令牌和频道信息。已从播放列表移除的视频清单会保留到你的档案被移除为止。你也可以在 <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> 撤销授权。</li>
+          <li><strong>日志和备份</strong>的保存时间由运营者设定，想了解可以向其询问。</li>
+        </ul>
+
+        <h2>儿童</h2>
+        <p>BackseatFin 不面向 13 岁以下的儿童，他们不应创建档案或连接 Google 账号。</p>
+
+        <h2>变更</h2>
+        <p>如果本政策有变更，新版本会连同新的日期发布在本页。</p>
+      </article>
+    </main>
+    <footer><a href="/privacy">Privacy · 隐私</a><a href="/terms">Terms · 条款</a></footer>
+    <script type="module" src="/src/legal/main.ts"></script>
+  </body>
+</html>

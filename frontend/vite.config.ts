@@ -3,8 +3,9 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-// One build, three entries, served from two places:
-//   admin site /           → index.html (admin, /test, /pair)
+// One build, served from two places:
+//   admin site /           → index.html (admin, /test, /pair), and privacy.html and terms.html
+//                            (/privacy, /terms: filled in by docker/30-legal-pages.sh)
 //   car host /car/         → play.html (the Emby car player) and inject.js (loaded by
 //                            Emby's own page). nginx strips the /car prefix.
 // base './' keeps every asset URL relative, so the same files work under both.
@@ -21,6 +22,8 @@ export default defineConfig({
       input: {
         main: path.resolve(import.meta.dirname, 'index.html'),
         play: path.resolve(import.meta.dirname, 'play.html'),
+        privacy: path.resolve(import.meta.dirname, 'privacy.html'),
+        terms: path.resolve(import.meta.dirname, 'terms.html'),
         inject: path.resolve(import.meta.dirname, 'src/inject/main.ts'),
       },
       output: {

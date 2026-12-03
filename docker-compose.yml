@@ -28,6 +28,9 @@ services:
     environment:
       # Without Emby (YouTube only), the car host just has nothing to show.
       EMBY_URL: ${EMBY_URL:-http://emby.invalid:8096}
+      # Who runs this server, named on the app's /privacy and /terms pages.
+      BSF_OPERATOR_NAME: ${BSF_OPERATOR_NAME:-}
+      BSF_OPERATOR_CONTACT: ${BSF_OPERATOR_CONTACT:-}
     ports:
       - ${CAR_PORT:-8097}:8080
       - ${APP_PORT:-${ADMIN_PORT:-8098}}:80

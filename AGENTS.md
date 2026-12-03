@@ -96,7 +96,12 @@ job (when deploy-pages says "No artifacts named github-pages", re-run just that 
   - `:80`, the admin site (needs the server). It proxies `/api` (WebSocket upgrade on `/api/stream/ws`),
     resolving `backend` per request through Docker DNS, so a backend-only recreate
     recovers in ~10 s. `/assets/` is immutable; everything else is `no-cache`, so
-    `inject.js` and the HTML pages update at once.
+    `inject.js` and the HTML pages update at once. `/privacy` and `/terms` (`privacy.html`,
+    `terms.html`, English and Chinese in one page, `src/legal/`) need no sign-in and no
+    backend; `docker/30-legal-pages.sh` fills in `BSF_OPERATOR_NAME`/`BSF_OPERATOR_CONTACT`
+    at each start, outside the web root so the car host doesn't serve them. Keep them true:
+    a change in what is stored, sent or asked for changes `privacy.html` (both languages
+    and the date).
   - `:8080`, the car host (`templates/car-host.conf.template`, `EMBY_URL` filled in by
     the image's entrypoint). It serves Emby's `/web/` and `/web/index.html` with the
     script tag added (`sub_filter`, `Accept-Encoding` cleared), the player's static files

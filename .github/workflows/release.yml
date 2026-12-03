@@ -78,7 +78,7 @@ jobs:
       - name: Emby player zip
         run: |
           mkdir -p release
-          cd frontend/dist && rm -f index.html && zip -qr ../../release/backseatfin-emby-player.zip .
+          cd frontend/dist && rm -f index.html privacy.html terms.html && zip -qr ../../release/backseatfin-emby-player.zip .
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x

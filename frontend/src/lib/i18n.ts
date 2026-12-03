@@ -56,6 +56,8 @@ const en = {
   noReports: 'No reports yet. Open the {path} page in the car, run the tests and submit.',
   // profiles, members, invites
   settings: 'Settings',
+  privacy: 'Privacy',
+  terms: 'Terms',
   home: 'Home',
   close: 'Close',
   cancel: 'Cancel',
@@ -180,6 +182,8 @@ const zh: Record<Key, string> = {
   noReports: '还没有记录。在车上打开 {path} 页面测试后提交。',
   // profiles, members, invites
   settings: '设置',
+  privacy: '隐私',
+  terms: '条款',
   home: '首页',
   close: '关闭',
   cancel: '取消',
@@ -305,6 +309,8 @@ const es: Record<Key, string> = {
   noReports: 'Aún no hay informes. Abre la página {path} en el coche, haz las pruebas y envíalas.',
   // profiles, members, invites
   settings: 'Ajustes',
+  privacy: 'Privacidad',
+  terms: 'Términos',
   home: 'Inicio',
   close: 'Cerrar',
   cancel: 'Cancelar',
@@ -430,6 +436,8 @@ const ja: Record<Key, string> = {
   noReports: 'レポートはまだありません。車で {path} ページを開き、テストを実行して送信してください。',
   // profiles, members, invites
   settings: '設定',
+  privacy: 'プライバシー',
+  terms: '利用規約',
   home: 'ホーム',
   close: '閉じる',
   cancel: 'キャンセル',
@@ -555,6 +563,8 @@ const ko: Record<Key, string> = {
   noReports: '아직 보고서가 없어요. 차량에서 {path} 페이지를 열고 테스트한 다음 제출하세요.',
   // profiles, members, invites
   settings: '설정',
+  privacy: '개인정보',
+  terms: '이용약관',
   home: '홈',
   close: '닫기',
   cancel: '취소',
@@ -680,6 +690,8 @@ const de: Record<Key, string> = {
   noReports: 'Noch keine Berichte. Öffne die Seite {path} im Auto, führe die Tests aus und sende sie ab.',
   // profiles, members, invites
   settings: 'Einstellungen',
+  privacy: 'Datenschutz',
+  terms: 'Nutzungsbedingungen',
   home: 'Start',
   close: 'Schließen',
   cancel: 'Abbrechen',
