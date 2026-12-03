@@ -365,6 +365,10 @@ hand, with Undo.
   units per 50; private, deleted and unavailable videos are dropped.
   `needs_google` (`connect`/`reconnect`/`not_in_account`) on the home shelf and in
   `/following` says why one can't be read; such a shelf stays with no videos.
+- In the app: `FollowingCard` lists the account's own playlists first (`own-playlists.tsx`,
+  each only there, rows keep their place while on screen), then the link field and the rest.
+  `needs_google` is a line leading to `/settings#google` (`google-line.tsx`); a `null` title
+  reads "Private playlist" (`format.ts: playlistTitle`; the player's own i18n).
 - Remove after play: a video turning finished (`history.FINISHED_TAIL_S`, false → true,
   wherever it was played) queues a `PlaylistRemoval` for each of the profile's followed
   playlists with the switch on that hold it (`PlaylistItem`); the local row goes at once
