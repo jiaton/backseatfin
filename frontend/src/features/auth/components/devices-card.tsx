@@ -42,7 +42,7 @@ export function DevicesCard({ profileId, title, approve = true, footer }: {
                   <li key={d.id} className="flex items-center gap-3 py-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">
-                        {d.name}
+                        {d.name || t('defaultBrowserName')}
                         {d.id === currentId && <span className="ml-2 text-xs text-muted-foreground">{t('thisDevice')}</span>}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
@@ -55,9 +55,9 @@ export function DevicesCard({ profileId, title, approve = true, footer }: {
                     <Button
                       variant="ghost"
                       size="icon-car"
-                      aria-label={t('revokeDevice', { name: d.name })}
+                      aria-label={t('revokeDevice', { name: d.name || t('defaultBrowserName') })}
                       onClick={() => {
-                        if (confirm(t('revokeConfirm', { name: d.name }))) revoke.mutate(d.id)
+                        if (confirm(t('revokeConfirm', { name: d.name || t('defaultBrowserName') }))) revoke.mutate(d.id)
                       }}
                     >
                       <Trash2 aria-hidden />

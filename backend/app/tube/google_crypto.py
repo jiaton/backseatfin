@@ -4,6 +4,7 @@ bound to the profile (associated data), so a row copied to another profile won't
 import base64
 import os
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 NONCE_BYTES = 12
@@ -38,5 +39,9 @@ def encrypt(key: bytes, profile_id: int, token: str) -> str:
 
 
 def decrypt(key: bytes, profile_id: int, stored: str) -> str:
-    raw = base64.urlsafe_b64decode(stored)
-    return AESGCM(key).decrypt(raw[:NONCE_BYTES], raw[NONCE_BYTES:], _aad(profile_id)).decode()
+    """TokenKeyError: stored under another key (or for another profile)."""
+    try:
+        raw = base64.urlsafe_b64decode(stored)
+        return AESGCM(key).decrypt(raw[:NONCE_BYTES], raw[NONCE_BYTES:], _aad(profile_id)).decode()
+    except (InvalidTag, ValueError):
+        raise TokenKeyError("the stored token doesn't open with this GOOGLE_TOKEN_KEY") from None

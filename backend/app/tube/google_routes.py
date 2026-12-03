@@ -1,4 +1,5 @@
-"""A profile's Google account and editing its own YouTube playlists (docs/google.md).
+"""A profile's Google account, and listing and editing its own YouTube playlists
+(docs/google.md).
 
 Without the four GOOGLE_* settings every route here answers 404, except `status`
 (`available: false`) and a video's `removals` (an empty list). Nothing here answers
@@ -13,15 +14,15 @@ from sqlmodel import Session
 
 from app.auth.deps import current_profile, require_auth, require_owner
 from app.auth.profiles import ProfileNotFoundError
-from app.container import disconnect_google, google_service, playlist_library, playlist_removals, profile_service
+from app.container import disconnect_google, google_playlists, google_service, playlist_library, playlist_removals, profile_service
 from app.core.db import get_session
 from app.tube.google_removals import NotFollowingPlaylistError, PlaylistRemovals, RemovalNotFoundError
-from app.tube.google_schemas import GoogleAccountStateOut, GoogleConnectOut, GoogleErrorOut, GoogleStatusOut
+from app.tube.google_schemas import GoogleAccountStateOut, GoogleConnectOut, GoogleErrorOut, GooglePlaylistOut, GoogleStatusOut
 from app.tube.google_service import ConnectError, GoogleActionError, GoogleService
 from app.tube.models import GoogleAccount, Playlist, PlaylistFollow, PlaylistRemoval
 from app.tube.schemas import TubeFollowedPlaylistOut, TubeRemovalOut, TubeRemoveAfterPlayIn
 from app.tube.urls import PLAYLIST_ID, VIDEO_ID
-from app.tube.views import playlist_card
+from app.tube.views import playlist_card, playlist_needs
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ def removal_out(session: Session, r: PlaylistRemoval) -> TubeRemovalOut:
     playlist = session.get(Playlist, r.playlist_id)
     assert r.id is not None
     return TubeRemovalOut(
-        id=r.id, playlist_id=r.playlist_id, playlist_title=playlist.title if playlist else None, video_id=r.video_id,
+        id=r.id, playlist_id=r.playlist_id, playlist_title=(playlist.title or None) if playlist else None, video_id=r.video_id,
         auto=r.auto, state=r.state,  # type: ignore[arg-type]
         last_error=r.last_error, created_at=r.created_at,
     )
@@ -140,6 +141,26 @@ async def google_disconnect_profile(profile_id: int, google: Google, session: Se
 # --- the profile's own playlists ------------------------------------------------------------
 
 
+@router.get("/api/google/playlists", response_model=list[GooglePlaylistOut], responses=GOOGLE_ERRORS, dependencies=[Depends(require_auth)])
+async def own_playlists(google: Google, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
+    """The account's own playlists, private ones too: the followed ones first, then in
+    YouTube's order (409 not_connected / reconnect)."""
+    assert google_playlists is not None
+    try:
+        playlists = await google_playlists.mine(session, profile)
+    except GoogleActionError as e:
+        raise google_http_error(e) from e
+    following = {p.playlist_id for p in playlist_library.followed(session, profile)}
+    switches = playlist_library.remove_after_play(session, profile)
+    return [
+        GooglePlaylistOut(
+            playlist_id=p.id, title=p.title, privacy=p.privacy, item_count=p.item_count, thumbnail_url=p.thumbnail_url,
+            following=p.id in following, remove_after_play=p.id in switches,
+        )
+        for p in sorted(playlists, key=lambda p: p.id not in following)
+    ]
+
+
 @router.put(
     "/api/tube/playlists/{playlist_id}/remove-after-play", response_model=TubeFollowedPlaylistOut,
     responses=GOOGLE_ERRORS, dependencies=[Depends(require_auth)],
@@ -163,11 +184,14 @@ async def set_remove_after_play(
 def followed_out(session: Session, profile_id: int, follow: PlaylistFollow, owned: bool | None) -> TubeFollowedPlaylistOut:
     playlist = session.get(Playlist, follow.playlist_id)
     assert playlist is not None
-    items = playlist_library.items(session, follow.playlist_id, 1)
+    items = playlist_library.shelf(session, profile_id, follow.playlist_id, 1)
     if owned is None:
         owned = bool(google_service and google_service.cached_owned(profile_id, follow.playlist_id))
-    card = playlist_card(playlist, items[0].video_id if items else None)
-    return TubeFollowedPlaylistOut(**card.model_dump(), owned=owned, remove_after_play=owned and follow.remove_after_play)
+    card = playlist_card(session, profile_id, playlist, items[0].video_id if items else None)
+    return TubeFollowedPlaylistOut(
+        **card.model_dump(), owned=owned, remove_after_play=owned and follow.remove_after_play,
+        needs_google=playlist_needs(session, profile_id, playlist),
+    )
 
 
 @router.delete(

@@ -14,7 +14,7 @@ export function useHome() {
 
 function useInvalidate() {
   const qc = useQueryClient()
-  // Home, channel and video pages all show follow / watch-later state.
+  // Home, channel and video pages all show follow state.
   return () => qc.invalidateQueries({ queryKey: tubeKeys.all, predicate: (q) => q.queryKey[1] !== 'search' })
 }
 
@@ -66,17 +66,6 @@ export function useFollowLink() {
       }
       throw new NotFollowableLinkError()
     },
-    onSuccess: invalidate,
-  })
-}
-
-export function useWatchLater(videoId: string) {
-  const invalidate = useInvalidate()
-  return useMutation({
-    mutationFn: (add: boolean) =>
-      add
-        ? unwrap(api.PUT('/api/tube/later/{video_id}', { params: { path: { video_id: videoId } } }))
-        : unwrap(api.DELETE('/api/tube/later/{video_id}', { params: { path: { video_id: videoId } } })),
     onSuccess: invalidate,
   })
 }

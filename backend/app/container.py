@@ -19,6 +19,7 @@ from app.stream.service import StreamService
 from app.tube.adapter import YtDlpTube
 from app.tube.google_adapter import HttpYouTubeAccount
 from app.tube.google_crypto import TokenKeyError, parse_key
+from app.tube.google_playlists import GooglePlaylists
 from app.tube.google_removals import PlaylistRemovals
 from app.tube.google_service import GoogleService
 from app.tube.history import TubeHistory, delete_profile_rows
@@ -54,7 +55,6 @@ subtitle_cache = SubtitleCache(emby_api, Path(settings.database_path).parent / "
 emby_playback = EmbyPlaybackService(emby_api, settings.emby_api_key, subtitle_cache)
 tube_service = TubeService(YtDlpTube(), HttpTubeWeb(), Path(settings.database_path).parent / "images")
 tube_library = TubeLibrary(tube_service)
-playlist_library = PlaylistLibrary(tube_service)
 tube_history = TubeHistory()
 inbox = Inbox()
 recommender = Recommender(tube_service)
@@ -74,6 +74,8 @@ def _google() -> GoogleService | None:
 
 
 google_service = _google()
+google_playlists = GooglePlaylists(google_service) if google_service else None
+playlist_library = PlaylistLibrary(tube_service, google_playlists)
 playlist_removals = PlaylistRemovals(google_service, _session) if google_service else None
 feed_refresh_loop = FeedRefreshLoop(
     tube_library, playlist_library, tube_service, _session, settings.feed_refresh_interval_seconds,
@@ -93,10 +95,12 @@ profile_service = ProfileService(_forget_profile_library)
 
 
 async def disconnect_google(session: Session, profile_id: int) -> None:
-    """Revoke the profile's Google account at Google and forget it (and its removals,
-    last: once the switches are off, nothing new is queued)."""
+    """Revoke the profile's Google account at Google and forget it (what was
+    read with it too, and its removals, last: once the switches are off, nothing new is queued)."""
     if google_service is not None:
         await google_service.disconnect(session, profile_id)
+    if google_playlists is not None:
+        google_playlists.forget(profile_id)
     if playlist_removals is not None:
         await playlist_removals.forget_profile(session, profile_id)
 

@@ -6,17 +6,20 @@ from collections.abc import Iterable
 from fastapi import HTTPException, status
 from sqlmodel import Session
 
-from app.container import tube_history
-from app.tube.models import Channel, FeedVideo, Playlist, PlaylistItem, ProfileInbox, ProfileLater, ProfileWatched
+from app.container import google_service, tube_history
+from app.tube.google_reads import NeedsGoogle, may_see, needs_google
+from app.tube.models import Channel, FeedVideo, Playlist, PlaylistItem, ProfileInbox, ProfileWatched
 from app.tube.ports import TubeUnavailableError, VideoCard
 from app.tube.schemas import TubeChannelCardOut, TubePlaylistCardOut, TubeVideoCardOut
 from app.tube.service import InvalidIdError
 from app.tube.urls import video_thumbnail
 
 
-# What plays next when a video ends: a YouTube playlist (its order), a followed
-# playlist's home row (newest added first), or "watch later".
-PLAY_LIST = re.compile(r"^(?:(playlist|shelf):([A-Za-z0-9_-]{10,64})|(later))$")
+# What plays next when a video ends: a YouTube playlist (its order) or a followed
+# playlist's home row (newest added first).
+PLAY_LIST = re.compile(r"^(playlist|shelf):([A-Za-z0-9_-]{10,64})$")
+# Lists that are gone, still in old links (history, bookmarks): nothing plays next.
+REMOVED_LISTS = {"later"}
 
 
 def list_playlist(play_list: str | None) -> str | None:
@@ -45,7 +48,7 @@ def cards(session: Session, profile_id: int, videos: Iterable[VideoCard]) -> lis
 
 
 def stored(
-    session: Session, profile_id: int, row: ProfileWatched | ProfileLater | ProfileInbox | FeedVideo | PlaylistItem,
+    session: Session, profile_id: int, row: ProfileWatched | ProfileInbox | FeedVideo | PlaylistItem,
 ) -> TubeVideoCardOut:
     return TubeVideoCardOut(
         id=row.video_id, title=row.title, channel_id=row.channel_id, channel_name=row.channel_name,
@@ -59,8 +62,14 @@ def channel_card(row: Channel) -> TubeChannelCardOut:
     return TubeChannelCardOut(id=row.channel_id, name=row.name, avatar_url=row.avatar_url)
 
 
-def playlist_card(row: Playlist, first_video: str | None = None) -> TubePlaylistCardOut:
+def playlist_needs(session: Session, profile_id: int, row: Playlist) -> NeedsGoogle | None:
+    """What the profile has to do for this followed playlist (nothing it can do while the
+    server has no Google set up)."""
+    return needs_google(session, row, profile_id) if google_service else None
+
+
+def playlist_card(session: Session, profile_id: int, row: Playlist, first_video: str | None = None) -> TubePlaylistCardOut:
     return TubePlaylistCardOut(
-        id=row.playlist_id, title=row.title, channel_name=row.channel_name,
+        id=row.playlist_id, title=(row.title or None) if may_see(session, row, profile_id) else None, channel_name=row.channel_name,
         thumbnail_url=video_thumbnail(first_video) if first_video else None,
     )

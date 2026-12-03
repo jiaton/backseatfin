@@ -38,4 +38,5 @@ def owner(session_factory) -> int:
         return owner_id(s)
 
 
+from tests.google_helpers import google  # noqa: E402,F401 (a fixture: a fake Google behind the app)
 from tests.profile_helpers import owner_client  # noqa: E402,F401 (a fixture: an API-key client, fake YouTube)

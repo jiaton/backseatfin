@@ -12,7 +12,7 @@ let following = false
 let playlistFollowed = false
 const server = setupServer(
   http.get('*/api/tube/home', () =>
-    HttpResponse.json({ continue_watching: [card], playlists: [], feed: following ? [{ ...card, id: 'bbbbbbbbbbb', position_seconds: null }] : [], recommended: [], later: [] }),
+    HttpResponse.json({ continue_watching: [card], playlists: [], feed: following ? [{ ...card, id: 'bbbbbbbbbbb', position_seconds: null }] : [], recommended: [] }),
   ),
   http.get('*/api/tube/following', () =>
     HttpResponse.json({ channels: [], playlists: playlistFollowed ? [{ id: 'PLx', title: 'Car list' }] : [] }),

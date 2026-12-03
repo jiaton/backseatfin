@@ -23,7 +23,6 @@ const server = setupServer(
       playlists: [{ playlist: { id: 'PLexample', title: 'car' }, videos: [card('vid00000003', 'Sent from the phone')] }],
       feed: [card('vid00000004', 'Fresh upload')],
       recommended: [],
-      later: [],
     }),
   ),
   http.get('*/api/tube/inbox', () =>
@@ -51,18 +50,16 @@ function show() {
   )
 }
 
-it('has a chip per shelf (the phone row after the playlists), in the shelves’ order, and an empty Saved shelf that says what it is for', async () => {
+it('has a chip per shelf (the phone row after the playlists), in the shelves’ order', async () => {
   show()
   const nav = await screen.findByRole('navigation', { name: 'Sections' })
-  expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Continue', 'car', 'From your phone', 'New from followed', 'Saved'])
+  expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Continue', 'car', 'From your phone', 'New from followed'])
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
     'Continue watching',
     'car',
     'From your phone',
     'New from channels you follow',
-    'Saved',
   ])
-  expect(screen.getByText("Tap 'Watch later' on a video to keep it here")).toBeTruthy()
   // A dismissed banner's video stays in the row.
   expect(screen.getByText('Sent over from the phone')).toBeTruthy()
   // The small search: a link to the search screen, no search box on home.

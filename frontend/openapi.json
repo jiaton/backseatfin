@@ -169,6 +169,62 @@
         "title": "GoogleErrorOut",
         "type": "object"
       },
+      "GooglePlaylistOut": {
+        "description": "One of the account's own playlists, to follow with PUT /api/tube/playlists/{id}/follow.",
+        "properties": {
+          "following": {
+            "title": "Following",
+            "type": "boolean"
+          },
+          "item_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Count"
+          },
+          "playlist_id": {
+            "title": "Playlist Id",
+            "type": "string"
+          },
+          "privacy": {
+            "$ref": "#/components/schemas/PlaylistPrivacy"
+          },
+          "remove_after_play": {
+            "description": "Videos are removed from it on YouTube once watched (only when following)",
+            "title": "Remove After Play",
+            "type": "boolean"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playlist_id",
+          "title",
+          "privacy",
+          "following",
+          "remove_after_play"
+        ],
+        "title": "GooglePlaylistOut",
+        "type": "object"
+      },
       "GoogleStatusOut": {
         "properties": {
           "available": {
@@ -289,9 +345,9 @@
             "type": "string"
           },
           "name": {
-            "default": "\u6d4f\u89c8\u5668",
+            "default": "",
+            "description": "This browser's device name; empty: the app words one",
             "maxLength": 60,
-            "minLength": 1,
             "title": "Name",
             "type": "string"
           }
@@ -301,6 +357,16 @@
         ],
         "title": "KeyLogin",
         "type": "object"
+      },
+      "NeedsGoogle": {
+        "description": "What a profile has to do so a followed private playlist updates again.",
+        "enum": [
+          "connect",
+          "reconnect",
+          "not_in_account"
+        ],
+        "title": "NeedsGoogle",
+        "type": "string"
       },
       "PairingApprove": {
         "properties": {
@@ -520,6 +586,15 @@
         ],
         "title": "PlayerSessionCreate",
         "type": "object"
+      },
+      "PlaylistPrivacy": {
+        "enum": [
+          "public",
+          "unlisted",
+          "private"
+        ],
+        "title": "PlaylistPrivacy",
+        "type": "string"
       },
       "ProfileIn": {
         "properties": {
@@ -919,6 +994,17 @@
             "title": "Id",
             "type": "string"
           },
+          "needs_google": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedsGoogle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A private playlist that can't be read now. connect: Google isn't connected; reconnect: Google refused the sign-in; not_in_account: the connected account doesn't have it (another account's, or deleted)"
+          },
           "owned": {
             "default": false,
             "description": "The profile's connected Google account owns it (false: not connected, or someone else's)",
@@ -943,8 +1029,16 @@
             "title": "Thumbnail Url"
           },
           "title": {
-            "title": "Title",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: a followed private playlist whose name was dropped until Google can read it again",
+            "title": "Title"
           },
           "video_count": {
             "anyOf": [
@@ -1005,13 +1099,6 @@
             "title": "Feed",
             "type": "array"
           },
-          "later": {
-            "items": {
-              "$ref": "#/components/schemas/TubeVideoCardOut"
-            },
-            "title": "Later",
-            "type": "array"
-          },
           "playlists": {
             "items": {
               "$ref": "#/components/schemas/TubePlaylistShelfOut"
@@ -1031,8 +1118,7 @@
           "continue_watching",
           "playlists",
           "feed",
-          "recommended",
-          "later"
+          "recommended"
         ],
         "title": "TubeHomeOut",
         "type": "object"
@@ -1132,8 +1218,16 @@
             "title": "Thumbnail Url"
           },
           "title": {
-            "title": "Title",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: a followed private playlist whose name was dropped until Google can read it again",
+            "title": "Title"
           },
           "video_count": {
             "anyOf": [
@@ -1180,8 +1274,19 @@
         "type": "object"
       },
       "TubePlaylistShelfOut": {
-        "description": "A followed playlist's newest videos (newest added first).",
+        "description": "A followed playlist's newest videos (newest added first). With `needs_google` set,\nshow it even when it has no videos.",
         "properties": {
+          "needs_google": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedsGoogle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A private playlist that can't be read now. connect: Google isn't connected; reconnect: Google refused the sign-in; not_in_account: the connected account doesn't have it (another account's, or deleted)"
+          },
           "playlist": {
             "$ref": "#/components/schemas/TubePlaylistCardOut"
           },
@@ -1490,10 +1595,6 @@
             "title": "Following",
             "type": "boolean"
           },
-          "later": {
-            "title": "Later",
-            "type": "boolean"
-          },
           "list_owned": {
             "default": false,
             "description": "The `list` asked with (playlist:<id> / shelf:<id>) is a playlist the profile's Google account owns: offer \"Remove from playlist\"",
@@ -1516,7 +1617,6 @@
           "chapters",
           "captions",
           "finished",
-          "later",
           "following"
         ],
         "title": "TubeVideoOut",
@@ -2182,6 +2282,52 @@
           }
         },
         "summary": "Google Disconnect",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/google/playlists": {
+      "get": {
+        "description": "The account's own playlists, private ones too: the followed ones first, then in\nYouTube's order (409 not_connected / reconnect).",
+        "operationId": "own_playlists_api_google_playlists_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GooglePlaylistOut"
+                  },
+                  "title": "Response Own Playlists Api Google Playlists Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Own Playlists",
         "tags": [
           "google"
         ]
@@ -2867,74 +3013,6 @@
           }
         },
         "summary": "Dismiss",
-        "tags": [
-          "tube"
-        ]
-      }
-    },
-    "/api/tube/later/{video_id}": {
-      "delete": {
-        "operationId": "remove_later_api_tube_later__video_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "video_id",
-            "required": true,
-            "schema": {
-              "title": "Video Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Remove Later",
-        "tags": [
-          "tube"
-        ]
-      },
-      "put": {
-        "operationId": "add_later_api_tube_later__video_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "video_id",
-            "required": true,
-            "schema": {
-              "title": "Video Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Later",
         "tags": [
           "tube"
         ]

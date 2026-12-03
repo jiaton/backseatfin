@@ -1,11 +1,12 @@
-"""A profile's own: watch history with resume positions, and "watch later"."""
+"""A profile's own watch history, with resume positions."""
 
 from collections.abc import Sequence
 from datetime import timedelta
 
 from sqlmodel import Session, col, delete, select
 
-from app.tube.models import PER_PROFILE, ProfileLater, ProfileWatched, utcnow
+from app.tube.legacy import ProfileLater
+from app.tube.models import PER_PROFILE, ProfileWatched, utcnow
 from app.tube.ports import VideoCard
 
 # Under this many seconds left, a video counts as watched (credits, end screens).
@@ -78,35 +79,10 @@ class TubeHistory:
             session.delete(row)
             session.commit()
 
-    # --- watch later --------------------------------------------------------------------
-
-    def is_later(self, session: Session, profile_id: int, video_id: str) -> bool:
-        return session.get(ProfileLater, (profile_id, video_id)) is not None
-
-    def later(self, session: Session, profile_id: int) -> Sequence[ProfileLater]:
-        return session.exec(
-            select(ProfileLater).where(col(ProfileLater.profile_id) == profile_id).order_by(col(ProfileLater.added_at).desc())
-        ).all()
-
-    def add_later(self, session: Session, profile_id: int, card: VideoCard) -> ProfileLater:
-        row = session.get(ProfileLater, (profile_id, card.id)) or ProfileLater(
-            profile_id=profile_id, video_id=card.id, title=card.title, channel_id=card.channel_id,
-            channel_name=card.channel_name, duration_seconds=card.duration_seconds,
-        )
-        session.add(row)
-        session.commit()
-        session.refresh(row)
-        return row
-
-    def remove_later(self, session: Session, profile_id: int, video_id: str) -> None:
-        if row := session.get(ProfileLater, (profile_id, video_id)):
-            session.delete(row)
-            session.commit()
-
 
 def delete_profile_rows(session: Session, profile_id: int) -> None:
-    """Everything a removed profile had: follows, history, watch later, searches (the
+    """Everything a removed profile had: follows, history, searches (the
     shared channel and playlist rows nobody follows any more are pruned by the caller)."""
-    for model in PER_PROFILE:
+    for model in (*PER_PROFILE, ProfileLater):
         session.exec(delete(model).where(col(model.profile_id) == profile_id))
     session.commit()

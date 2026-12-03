@@ -1,4 +1,4 @@
-"""A profile's own YouTube library: home, history, watch later, following."""
+"""A profile's own YouTube library: home, history, following."""
 
 import asyncio
 
@@ -12,7 +12,7 @@ from app.tube.library import NotFollowingError
 from app.tube.ports import TubeUnavailableError
 from app.tube.schemas import TubeChannelCardOut, TubeFollowedPlaylistOut, TubeFollowingOut, TubeHomeOut, TubePlaylistCardOut, TubePlaylistShelfOut, TubeVideoCardOut
 from app.tube.service import InvalidIdError
-from app.tube.views import PLAY_LIST, cards, channel_card, http_error, playlist_card, stored
+from app.tube.views import PLAY_LIST, REMOVED_LISTS, cards, channel_card, http_error, playlist_card, playlist_needs, stored
 
 router = APIRouter(prefix="/api/tube", tags=["tube"], dependencies=[Depends(require_auth)])
 
@@ -34,24 +34,23 @@ async def home(session: Session = Depends(get_session), profile: int = Depends(c
         pass  # what we have; the rest arrives next time
     continuing = tube_history.continue_watching(session, profile, CONTINUE_ROW)
     feed = tube_library.feed(session, profile, FEED_ROW)
-    later = tube_history.later(session, profile)[:HOME_ROW]
     if continuing:
         tube_service.prefetch(continuing[0].video_id)  # the likeliest next Play
     shelves = []
     for p in playlist_library.followed(session, profile):
-        items = playlist_library.items(session, p.playlist_id, HOME_ROW)
+        items = playlist_library.shelf(session, profile, p.playlist_id, HOME_ROW)
         shelves.append(TubePlaylistShelfOut(
-            playlist=playlist_card(p, items[0].video_id if items else None), videos=[stored(session, profile, i) for i in items],
+            playlist=playlist_card(session, profile, p, items[0].video_id if items else None),
+            videos=[stored(session, profile, i) for i in items], needs_google=playlist_needs(session, profile, p),
         ))
     # Recommendations are cached for a while: never repeat what another row shows now.
-    shown = {r.video_id for r in [*continuing, *feed, *later]} | {v.id for shelf in shelves for v in shelf.videos}
+    shown = {r.video_id for r in [*continuing, *feed]} | {v.id for shelf in shelves for v in shelf.videos}
     recommended = [c for c in await recommender.recommendations(session, profile) if c.id not in shown][:FEED_ROW]
     return TubeHomeOut(
         continue_watching=[stored(session, profile, w) for w in continuing],
         playlists=shelves,
         feed=[stored(session, profile, f) for f in feed],
         recommended=cards(session, profile, recommended),
-        later=[stored(session, profile, v) for v in later],
     )
 
 
@@ -61,25 +60,25 @@ async def next_video(
     session: Session = Depends(get_session), profile: int = Depends(current_profile),
 ):
     """The video after `after` in that list (null at its end)."""
+    if play_list in REMOVED_LISTS:
+        return None
     m = PLAY_LIST.match(play_list)
     if m is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "unknown list")
-    kind, playlist_id, later = m.groups()
+    kind, playlist_id = m.groups()
     seen = None  # a shelf's order (newest first)
-    if later:
-        order = [stored(session, profile, v) for v in tube_history.later(session, profile)]
-    elif kind == "shelf":
+    if kind == "shelf":
         items = playlist_library.shelf(session, profile, playlist_id, 500)
         order, seen = [stored(session, profile, i) for i in items], [i.seen_at for i in items]
     else:
         try:
-            order = cards(session, profile, (await tube_service.playlist(playlist_id)).videos)
+            order = cards(session, profile, (await playlist_library.page(session, profile, playlist_id)).videos)
         except (InvalidIdError, TubeUnavailableError) as e:
             raise http_error(e) from e
     ids = [v.id for v in order]
     if after in ids:
         start: int | None = ids.index(after) + 1
-    elif playlist_id and playlist_removals is not None:
+    elif playlist_removals is not None:
         # Taken out of the playlist meanwhile (its switch removes a video once it counts
         # as watched, before the end): go on from where it was.
         start = playlist_removals.continue_at(session, profile, playlist_id, after, seen, len(order))
@@ -100,7 +99,8 @@ async def following(session: Session = Depends(get_session), profile: int = Depe
         channels=[channel_card(c) for c in tube_library.followed(session, profile)],
         playlists=[
             TubeFollowedPlaylistOut(
-                **playlist_card(p).model_dump(), owned=p.playlist_id in owned,
+                **playlist_card(session, profile, p).model_dump(), owned=p.playlist_id in owned,
+                needs_google=playlist_needs(session, profile, p),
                 remove_after_play=p.playlist_id in owned and p.playlist_id in switches,
             )
             for p in playlists
@@ -123,20 +123,6 @@ def hide_from_continue(video_id: str, session: Session = Depends(get_session), p
     """Take a video off "continue watching" (it stays in the history) until it's played
     again. Idempotent; an unknown video is no error."""
     tube_history.hide(session, profile, video_id)
-
-
-@router.put("/later/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def add_later(video_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
-    try:
-        details = await tube_service.video(video_id)
-    except (InvalidIdError, TubeUnavailableError) as e:
-        raise http_error(e) from e
-    tube_history.add_later(session, profile, details.card)
-
-
-@router.delete("/later/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_later(video_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
-    tube_history.remove_later(session, profile, video_id)
 
 
 @router.put("/channels/{channel_id}/follow", response_model=TubeChannelCardOut)
@@ -165,8 +151,8 @@ async def follow_playlist(playlist_id: str, session: Session = Depends(get_sessi
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
     recommender.invalidate(profile)
-    items = playlist_library.items(session, playlist_id, 1)
-    return playlist_card(row, items[0].video_id if items else None)
+    items = playlist_library.shelf(session, profile, playlist_id, 1)
+    return playlist_card(session, profile, row, items[0].video_id if items else None)
 
 
 @router.delete("/playlists/{playlist_id}/follow", status_code=status.HTTP_204_NO_CONTENT)

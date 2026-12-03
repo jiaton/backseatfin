@@ -24,11 +24,11 @@ it('says how to fill it when empty', () => {
   const Wrapper = createWrapper()
   render(
     <Wrapper>
-      <Shelf id="shelf-later" title="Saved" empty="Tap 'Watch later' on a video to keep it here">
+      <Shelf id="shelf-a" title="car" empty="Add a video to it">
         {[]}
       </Shelf>
     </Wrapper>,
   )
-  expect(screen.getByText("Tap 'Watch later' on a video to keep it here")).toBeTruthy()
+  expect(screen.getByText('Add a video to it')).toBeTruthy()
   expect(screen.queryByRole('link')).toBeNull()
 })

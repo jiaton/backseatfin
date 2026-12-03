@@ -14,8 +14,8 @@ const CONTINUE_W = 'w-56'
 const CARD_W = 'w-72'
 
 /** The car's home screen: what to pick up again, the followed playlists (filled from the
- * phone), the videos sent from the phone, new uploads of followed channels, what was saved, recommendations. Every shelf
- * is one swipeable row; the chips in the top bar jump to them. */
+ * phone), the videos sent from the phone, new uploads of followed channels, recommendations.
+ * Every shelf is one swipeable row; the chips in the top bar jump to them. */
 export function TubeHomeScreen() {
   const { t } = useTubeT()
   const home = useHome()
@@ -33,13 +33,12 @@ const withVideos = (h: Home) => h.playlists.filter((p) => p.videos.length)
 /** The chips: one per shelf shown, in the order of the shelves. None for an empty home. */
 function homeSections(h: Home, sent: InboxItem[], t: TubeTranslate): Section[] {
   const playlists = withVideos(h)
-  if (!h.continue_watching.length && !playlists.length && !sent.length && !h.feed.length && !h.recommended.length && !h.later.length) return []
+  if (!h.continue_watching.length && !playlists.length && !sent.length && !h.feed.length && !h.recommended.length) return []
   return [
     ...(h.continue_watching.length ? [{ id: 'shelf-continue', label: t('chipContinue') }] : []),
     ...playlists.map((p) => ({ id: `shelf-pl-${p.playlist.id}`, label: p.playlist.title })),
     ...(sent.length ? [{ id: 'shelf-phone', label: t('fromPhone') }] : []),
     ...(h.feed.length ? [{ id: 'shelf-feed', label: t('chipFollowingNew') }] : []),
-    { id: 'shelf-later', label: t('saved') },
     ...(h.recommended.length ? [{ id: 'shelf-foryou', label: t('forYou') }] : []),
   ]
 }
@@ -76,9 +75,6 @@ function HomeShelves({ home: h, sent }: { home: Home; sent: InboxItem[] }) {
           {h.feed.map((v) => <VideoCard key={v.id} video={v} className={CARD_W} />)}
         </Shelf>
       )}
-      <Shelf id="shelf-later" title={t('saved')} hint={t('savedHint')} empty={t('savedEmpty')}>
-        {h.later.map((v) => <VideoCard key={v.id} video={v} className={CARD_W} list="later" />)}
-      </Shelf>
       {h.recommended.length > 0 && (
         <Shelf id="shelf-foryou" title={t('forYou')} hint={t('forYouHint')}>
           {h.recommended.map((v) => <VideoCard key={v.id} video={v} className={CARD_W} />)}

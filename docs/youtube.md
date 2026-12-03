@@ -97,12 +97,12 @@ usually forbid streaming video through them.
 ## Using it
 
 - **Home**: "Continue watching", your followed playlists, new videos from the channels
-  you follow, "Recommended for you" and "Watch later".
+  you follow and "Recommended for you".
 - **Search** finds videos, channels and playlists. Pasting a YouTube link opens what it
   points at.
 - **From the phone to the car**: YouTube's own playlists are the way in. Make a playlist
-  on YouTube (public or *unlisted*; private ones can't be read, since BackseatFin never
-  signs in to YouTube), then add it in Settings → Following (paste its link) or open it
+  on YouTube (public or *unlisted*; your own private ones need your Google account
+  connected, see [google.md](google.md)), then add it in Settings → Following (paste its link) or open it
   and tap "Show on home". Whatever you add to it on the phone is on the car's home screen
   the next time home opens.
 - **Follow a channel** from its page or a video's page; its new videos show on home.
@@ -113,8 +113,8 @@ usually forbid streaming video through them.
 - **Playing**: quality, pause (keeps the buffer), seeking, chapters; it rides out dead
   zones. While it loads it says what it's doing and how fast the network is. The back
   arrow returns to the video, which offers to resume.
-- **One after another**: a video started from a playlist (its page has "Play all"), a
-  followed playlist's home row or "Watch later" is followed by the next one in that list
+- **One after another**: a video started from a playlist (its page has "Play all") or
+  a followed playlist's home row is followed by the next one in that list
   ("Up next" counts down 8 seconds; Play now or Cancel). A video in the list that won't
   play (taken down since) offers a button for the one after it; nothing skips by itself.
 - **Captions**: the player's settings list the uploader's subtitles in the video's
@@ -123,7 +123,7 @@ usually forbid streaming video through them.
   time. (YouTube's machine translations of automatic captions aren't offered: YouTube
   refuses them to servers more often than not.)
 - **Live streams** play from the live edge (and don't go into "Continue watching").
-- **Remove watched videos from your own playlists** (optional): connect a profile's
+- **Follow your own private playlists, and remove watched videos from your playlists** (optional): connect a profile's
   Google account, see [google.md](google.md). Playing stays anonymous either way.
 
 ## When YouTube stops working

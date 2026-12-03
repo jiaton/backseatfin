@@ -2,7 +2,7 @@
 
 The owner's YouTube library is the owner's profile. Up to 10 friend profiles sit next
 to it, each with its own history and resume points, followed channels, followed
-playlists, watch later, searches and recommendations. Emby and Jellyfin are unchanged:
+playlists, searches and recommendations. Emby and Jellyfin are unchanged:
 friends use their own Emby/Jellyfin accounts there.
 
 This page describes what is built: the backend, and in the app the Members screens,
@@ -43,7 +43,7 @@ channel or playlist id alone:
 | table | key | from the old |
 |---|---|---|
 | `ProfileWatched` | (profile_id, video_id) | `watchedvideo` |
-| `ProfileLater` | (profile_id, video_id) | `latervideo` |
+| `ProfileLater` | (profile_id, video_id) | `latervideo` (Watch later, removed since: the table stays one release for rollbacks) |
 | `ChannelFollow` | (profile_id, channel_id) | `followedchannel` (who follows) |
 | `PlaylistFollow` | (profile_id, playlist_id) | `followedplaylist` (who follows) |
 | `ProfileSearch` | (profile_id, query) | `searchquery` |

@@ -8,8 +8,8 @@ from app.container import google_service, playlist_library, playlist_removals, r
 from app.core.db import get_session
 from app.tube.ports import SearchKind, TubeUnavailableError
 from app.tube.schemas import (
-    TubeCaptionTrackOut, TubeChannelCardOut, TubeChannelOut, TubeCueOut, TubeLinkOut, TubePlaylistOut, TubeProgressIn, TubeSearchOut,
-    TubeVideoOut,
+    TubeCaptionTrackOut, TubeChannelCardOut, TubeChannelOut, TubeCueOut, TubeLinkOut, TubePlaylistCardOut, TubePlaylistOut, TubeProgressIn,
+    TubeSearchOut, TubeVideoOut,
 )
 from app.tube.service import InvalidIdError
 from app.tube.urls import parse_link
@@ -64,7 +64,6 @@ async def video(
         chapters=details.chapters,
         captions=[TubeCaptionTrackOut.model_validate(c) for c in details.captions],
         finished=bool(watched and watched.finished),
-        later=tube_history.is_later(session, profile, video_id),
         following=bool(details.card.channel_id and tube_library.is_following(session, profile, details.card.channel_id)),
         list_owned=list_owned,
         list_remove_after_play=bool(list_owned and playlist_id in playlist_library.remove_after_play(session, profile)),
@@ -114,11 +113,11 @@ async def channel(channel_id: str, session: Session = Depends(get_session), prof
 @router.get("/playlists/{playlist_id}", response_model=TubePlaylistOut)
 async def playlist(playlist_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
-        page = await tube_service.playlist(playlist_id)
+        page = await playlist_library.page(session, profile, playlist_id)
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
     return TubePlaylistOut(
-        playlist=page.playlist, videos=cards(session, profile, page.videos),
+        playlist=TubePlaylistCardOut.model_validate(page.playlist), videos=cards(session, profile, page.videos),
         following=playlist_library.is_following(session, profile, playlist_id),
     )
 

@@ -5,7 +5,7 @@ import { listEnd, removeErrorKey } from './own-playlist'
 
 const page = (owned: boolean, auto: boolean): TubeVideo => ({
   video: { id: 'v1', title: 'Coastal Drive', is_live: false },
-  description: '', chapters: [], captions: [], finished: true, following: false, later: false,
+  description: '', chapters: [], captions: [], finished: true, following: false,
   list_owned: owned, list_remove_after_play: auto,
 })
 const removal = (over: Partial<TubeRemoval> = {}): TubeRemoval => ({
@@ -25,7 +25,6 @@ it('offers removing by hand only from an own playlist whose switch is off', asyn
   expect(listEnd('shelf:PLroad', page(true, false), api)?.offerRemove).toBe(true)
   expect(listEnd('playlist:PLroad', page(true, true), api)?.offerRemove).toBe(false) // the switch does it
   expect(listEnd('playlist:PLroad', page(false, false), api)?.offerRemove).toBe(false)
-  expect(listEnd('later', page(false, false), api)?.offerRemove).toBe(false)
   // The name comes from what the profile follows, asked only when the button is offered.
   expect(api.following).toHaveBeenCalledTimes(2)
   const end = listEnd('playlist:PLroad', page(true, false), api)!
@@ -38,7 +37,7 @@ it('finds what the switch did: this list’s removal first, undone and failed on
   const other = removal({ id: 3, playlist_id: 'PLother', playlist_title: 'Other' })
   const mine = removal({ id: 4 })
   expect(await listEnd('playlist:PLroad', page(true, true), fakeApi([other, mine]))!.removed()).toEqual(mine)
-  expect(await listEnd('later', page(false, false), fakeApi([other]))!.removed()).toEqual(other)
+  expect(await listEnd('shelf:PLroad', page(false, false), fakeApi([other]))!.removed()).toEqual(other)
   expect(await listEnd('playlist:PLroad', page(true, true), fakeApi([removal({ state: 'undone' }), removal({ state: 'failed' })]))!.removed()).toBeNull()
   const failing = { ...fakeApi(), removals: vi.fn(() => Promise.reject(new Error('offline'))) }
   expect(await listEnd('playlist:PLroad', page(true, true), failing)!.removed()).toBeNull()

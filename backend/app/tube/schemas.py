@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.types import UtcDatetime
+from app.tube.google_reads import NeedsGoogle
 
 
 class _Out(BaseModel):
@@ -33,7 +34,7 @@ class TubeChannelCardOut(_Out):
 
 class TubePlaylistCardOut(_Out):
     id: str
-    title: str
+    title: str | None = Field(description="null: a followed private playlist whose name was dropped until Google can read it again")
     channel_name: str | None = None
     video_count: int | None = None
     thumbnail_url: str | None = None
@@ -74,7 +75,6 @@ class TubeVideoOut(BaseModel):
     chapters: list[TubeChapterOut]
     captions: list[TubeCaptionTrackOut]
     finished: bool
-    later: bool
     following: bool
     list_owned: bool = Field(
         False, description="The `list` asked with (playlist:<id> / shelf:<id>) is a playlist the profile's Google account "
@@ -104,8 +104,16 @@ class TubePlaylistOut(BaseModel):
     following: bool
 
 
-class TubePlaylistShelfOut(BaseModel):
-    """A followed playlist's newest videos (newest added first)."""
+class _NeedsGoogle(BaseModel):
+    needs_google: NeedsGoogle | None = Field(
+        None, description="A private playlist that can't be read now. connect: Google isn't connected; reconnect: Google "
+        "refused the sign-in; not_in_account: the connected account doesn't have it (another account's, or deleted)",
+    )
+
+
+class TubePlaylistShelfOut(_NeedsGoogle):
+    """A followed playlist's newest videos (newest added first). With `needs_google` set,
+    show it even when it has no videos."""
 
     playlist: TubePlaylistCardOut
     videos: list[TubeVideoCardOut]
@@ -116,10 +124,9 @@ class TubeHomeOut(BaseModel):
     playlists: list[TubePlaylistShelfOut]
     feed: list[TubeVideoCardOut]
     recommended: list[TubeVideoCardOut]
-    later: list[TubeVideoCardOut]
 
 
-class TubeFollowedPlaylistOut(TubePlaylistCardOut):
+class TubeFollowedPlaylistOut(TubePlaylistCardOut, _NeedsGoogle):
     owned: bool = Field(False, description="The profile's connected Google account owns it (false: not connected, or someone else's)")
     remove_after_play: bool = Field(False, description="Videos are removed from it on YouTube once watched (only when owned)")
 

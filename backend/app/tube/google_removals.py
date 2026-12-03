@@ -20,20 +20,15 @@ from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, col, select
 
-from app.tube.google_ports import ForbiddenError, GoogleError
+from app.tube.google_ports import DROP_AFTER_DAYS, ForbiddenError, GoogleError
 from app.tube.google_service import GoogleActionError, GoogleService, action_error
-from app.tube.models import Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, utcnow
+from app.tube.models import Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, ReadVia, utcnow
 
 log = logging.getLogger(__name__)
 
 MAX_TRIES = 5
 # How long the player can still learn a video was removed (and offer Undo).
 RECENT_S = 6 * 3600
-# YouTube API Services: stored API data is kept 30 days at most.
-KEEP_DAYS = 30
-# The refresh loop deletes it, so it goes a day early: a run's wait (and a short outage)
-# never takes it past KEEP_DAYS.
-DROP_AFTER_DAYS = KEEP_DAYS - 1
 QUOTA_DAY = ZoneInfo("America/Los_Angeles")
 
 
@@ -60,15 +55,21 @@ def _restore_item(session: Session, removal: PlaylistRemoval) -> None:
         ))
 
 
+def _give_up(session: Session, removal: PlaylistRemoval) -> None:
+    """The removal's record goes; one still waiting puts its video back on the shelf. Not
+    on one read through Google: its next read does (this copy may be too old to keep)."""
+    playlist = session.get(Playlist, removal.playlist_id)
+    if removal.state == "pending" and playlist is not None and playlist.read_via != ReadVia.GOOGLE:
+        _restore_item(session, removal)
+    session.delete(removal)
+
+
 def prune_removals(session: Session) -> None:
-    """Data from YouTube's API isn't kept longer than KEEP_DAYS, whatever its state (one
-    still waiting is given up: its video is back on the shelf)."""
+    """Data from YouTube's API isn't kept longer than KEEP_DAYS, whatever its state."""
     for removal in session.exec(
         select(PlaylistRemoval).where(col(PlaylistRemoval.created_at) < utcnow() - timedelta(days=DROP_AFTER_DAYS))
     ).all():
-        if removal.state == "pending":
-            _restore_item(session, removal)
-        session.delete(removal)
+        _give_up(session, removal)
     session.commit()
 
 
@@ -294,7 +295,5 @@ class PlaylistRemovals:
         """Disconnected: nothing queued can run and nothing can be undone any more."""
         async with self._lock:  # not under a removal that is running
             for removal in session.exec(select(PlaylistRemoval).where(col(PlaylistRemoval.profile_id) == profile_id)).all():
-                if removal.state == "pending":
-                    _restore_item(session, removal)
-                session.delete(removal)
+                _give_up(session, removal)
             session.commit()
