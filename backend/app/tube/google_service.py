@@ -86,7 +86,7 @@ class GoogleService:
 
     @property
     def port(self) -> YouTubeAccountPort:
-        """For google_removals (same domain): calls that need an access_token() first."""
+        """For google_removals and google_titles (same domain): calls that need an access_token() first."""
         return self._port
 
     # --- the account ------------------------------------------------------------------

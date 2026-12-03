@@ -360,9 +360,9 @@ hand, with Undo.
 - Disconnect (`POST /api/google/disconnect`; the owner: `DELETE
   /api/profiles/{id}/google`) and profile removal (`container.remove_profile`) revoke at
   `oauth2.googleapis.com/revoke`, turn the switches off, delete the row and every `PlaylistRemoval` of the profile.
-  `FeedRefreshLoop` deletes removals older than 30 days (YouTube API Services' limit).
+  `FeedRefreshLoop` deletes removals after 29 days (YouTube API Services allow 30; `DROP_AFTER_DAYS`).
 - The channel's name is API data too (`google_titles.py`, same loop): re-read after 25
-  days, dropped (`channel_title` "", API `null`) once 30 days old. The channel id stays.
+  days, dropped (`channel_title` "", API `null`) after 29. The channel id stays.
 
 ## Emby and Jellyfin without a server
 

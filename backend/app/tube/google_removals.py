@@ -31,6 +31,9 @@ MAX_TRIES = 5
 RECENT_S = 6 * 3600
 # YouTube API Services: stored API data is kept 30 days at most.
 KEEP_DAYS = 30
+# The refresh loop deletes it, so it goes a day early: a run's wait (and a short outage)
+# never takes it past KEEP_DAYS.
+DROP_AFTER_DAYS = KEEP_DAYS - 1
 QUOTA_DAY = ZoneInfo("America/Los_Angeles")
 
 
@@ -61,7 +64,7 @@ def prune_removals(session: Session) -> None:
     """Data from YouTube's API isn't kept longer than KEEP_DAYS, whatever its state (one
     still waiting is given up: its video is back on the shelf)."""
     for removal in session.exec(
-        select(PlaylistRemoval).where(col(PlaylistRemoval.created_at) < utcnow() - timedelta(days=KEEP_DAYS))
+        select(PlaylistRemoval).where(col(PlaylistRemoval.created_at) < utcnow() - timedelta(days=DROP_AFTER_DAYS))
     ).all():
         if removal.state == "pending":
             _restore_item(session, removal)
