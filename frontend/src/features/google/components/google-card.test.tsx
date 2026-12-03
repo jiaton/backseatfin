@@ -74,6 +74,7 @@ it('shows the connected account, and disconnects after a confirm', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
   const sheet = screen.getByRole('dialog', { name: 'Disconnect Google?' })
   expect(sheet.textContent).toContain("Alex's channel")
+  expect(sheet.textContent).toContain("Your private playlists' videos leave home until you connect again.")
   expect(calls).not.toContain('disconnect') // nothing before the confirm
   fireEvent.click(sheet.querySelectorAll('button')[2]) // ×, Cancel, Disconnect
   await waitFor(() => expect(calls).toContain('disconnect'))

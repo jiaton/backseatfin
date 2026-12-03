@@ -81,6 +81,7 @@ export function GoogleMemberCard({ profileId, name }: { profileId: number; name:
       {confirming && (
         <Sheet title={t('googleDisconnectTitle')} onClose={() => setConfirming(false)}>
           <p className="text-base text-muted-foreground">{t('googleMemberDisconnectBody', { name })}</p>
+          <p className="text-base text-muted-foreground">{t('googleMemberDisconnectPrivate')}</p>
           {disconnect.error && (
             <p role="alert" className="text-sm text-destructive">
               {t('error', { message: disconnect.error.message })}
