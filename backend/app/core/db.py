@@ -1,9 +1,12 @@
+import logging
 from pathlib import Path
 
 from sqlalchemy import inspect, text
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.core.config import settings
+
+log = logging.getLogger(__name__)
 
 Path(settings.database_path).parent.mkdir(parents=True, exist_ok=True)
 engine = create_engine(
@@ -46,7 +49,7 @@ def init_db() -> None:
 LEGACY_TABLES = ("followedchannel", "watchedvideo", "latervideo", "followedplaylist", "searchquery")
 # Tables of features that are gone (0.2: YouTube → Emby downloads and the car test
 # page; downloaded files on disk are left alone), the legacy tables above, and the
-# local Watch later (removed in 1.5.0, its table kept one release for a rollback).
+# local Watch later (removed in 1.5.0, its table kept one release for a rollback and dropped in 1.5.1).
 REMOVED_TABLES = ("video", "playlistsource", "carreport", *LEGACY_TABLES, "profilelater")
 
 
@@ -77,8 +80,11 @@ def _check_upgrade_path() -> None:
 
 def _drop_removed_tables() -> None:
     with engine.begin() as conn:
+        tables = set(inspect(conn).get_table_names())
         for table in REMOVED_TABLES:  # code constants, never user input
-            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+            if table in tables:
+                conn.execute(text(f"DROP TABLE {table}"))
+                log.info("dropped removed table %s", table)
 
 
 def get_session():
