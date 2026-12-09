@@ -43,7 +43,7 @@ channel or playlist id alone:
 | table | key | from the old |
 |---|---|---|
 | `ProfileWatched` | (profile_id, video_id) | `watchedvideo` |
-| `ProfileLater` | (profile_id, video_id) | `latervideo` (Watch later, removed in 1.5.0; the table is dropped since 1.5.x, `REMOVED_TABLES`) |
+| `ProfileLater` | (profile_id, video_id) | `latervideo` (Watch later, removed in 1.5.0; the table is dropped since 1.5.1, `REMOVED_TABLES`) |
 | `ChannelFollow` | (profile_id, channel_id) | `followedchannel` (who follows) |
 | `PlaylistFollow` | (profile_id, playlist_id) | `followedplaylist` (who follows) |
 | `ProfileSearch` | (profile_id, query) | `searchquery` |
@@ -62,7 +62,7 @@ playlist that at least one profile follows, each once. When nobody follows one a
 
 1. Not done yet: create the owner's profile ("Owner", renameable) if missing, copy every
    old row into it (followed channels → `Channel` + `ChannelFollow`, playlists →
-   `Playlist` + `PlaylistFollow`, history, watch later, searches), give devices with no
+   `Playlist` + `PlaylistFollow`, history, watch later (since removed), searches), give devices with no
    profile to the owner, and add `DataMigration("profiles-1")`, all in one transaction.
    A row already there is never copied again.
 2. Done already: only make sure an owner profile exists.

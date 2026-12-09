@@ -182,7 +182,7 @@ count are in memory by design.
   `ChannelFollow`. Unfollowed by everyone (or the last follower's profile removed) →
   the shared rows go (`prune_unfollowed`).
 - **The local "Watch later" is gone** (after 1.4); its `profilelater` table is dropped
-  since 1.5.x (`REMOVED_TABLES`).
+  since 1.5.1 (`REMOVED_TABLES`).
 - **profiles-1** (1.1.0) copied the pre-profile tables (`followedchannel`,
   `watchedvideo`, `latervideo`, `followedplaylist`, `searchquery`) into the owner's
   profile and gave devices with `profile_id` NULL to the owner (NULL still reads as the

@@ -1,3 +1,5 @@
+import logging
+
 from sqlalchemy import create_engine, text
 
 import app.core.db as db
@@ -78,3 +80,18 @@ def test_playlists_from_before_read_via_are_read_anonymously_and_a_rollback_can_
             assert s.get(Playlist, "PLrollback").read_via == ReadVia.ANONYMOUS
     with Session(old) as s:
         assert s.get(Playlist, "PLold").read_via == ReadVia.ANONYMOUS
+
+
+def test_each_removed_table_actually_dropped_is_logged_once(tmp_path, monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="app.core.db")
+    eng = create_engine(f"sqlite:///{tmp_path}/v15.db")
+    with eng.begin() as c:  # profilelater is there, carreport and the rest are not
+        c.execute(text("CREATE TABLE profilelater (profile_id INTEGER NOT NULL, video_id VARCHAR NOT NULL, "
+                       "PRIMARY KEY (profile_id, video_id))"))
+    monkeypatch.setattr(db, "engine", eng)
+    db.init_db()
+    dropped = [r.getMessage() for r in caplog.records if r.getMessage().startswith("dropped removed table")]
+    assert dropped == ["dropped removed table profilelater"]
+    caplog.clear()
+    db.init_db()
+    assert not [r for r in caplog.records if r.getMessage().startswith("dropped removed table")]
