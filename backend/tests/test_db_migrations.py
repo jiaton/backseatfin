@@ -29,15 +29,34 @@ def test_tables_of_removed_features_are_dropped_and_the_rest_kept(tmp_path, monk
     assert {"device", "profile", "profilewatched", "channelfollow"} <= tables
 
 
-def test_the_watch_later_table_stays_this_release_for_a_rollback(tmp_path, monkeypatch):
-    eng = create_engine(f"sqlite:///{tmp_path}/v14.db")
+def _snapshot(conn):
+    """Every table but profilelater, with all its rows."""
+    tables = sorted(r[0] for r in conn.execute(text("SELECT name FROM sqlite_master WHERE type='table'")))
+    return {t: sorted(map(tuple, conn.execute(text(f"SELECT * FROM {t}")))) for t in tables if t != "profilelater"}
+
+
+def test_the_watch_later_table_is_dropped_and_nothing_else_changes(tmp_path, monkeypatch):
+    eng = create_engine(f"sqlite:///{tmp_path}/v15.db")
     monkeypatch.setattr(db, "engine", eng)
     db.init_db()
-    with eng.begin() as c:
-        c.execute(text("INSERT INTO profilelater (profile_id, video_id, title, added_at) VALUES (1, 'v', 'Saved', '2026-12-01 10:00:00')"))
+    with eng.begin() as c:  # what 1.5.0 left: its model is gone, so by hand
+        c.execute(text("CREATE TABLE profilelater (profile_id INTEGER NOT NULL, video_id VARCHAR NOT NULL, "
+                       "title VARCHAR NOT NULL, channel_id VARCHAR, channel_name VARCHAR, duration_seconds INTEGER, "
+                       "added_at DATETIME NOT NULL, PRIMARY KEY (profile_id, video_id))"))
+        c.execute(text("INSERT INTO profilelater (profile_id, video_id, title, added_at) "
+                       "VALUES (1, 'v', 'Saved', '2026-12-01 10:00:00'), (2, 'w', 'Also', '2026-12-02 10:00:00')"))
+        c.execute(text("INSERT INTO profile (name, is_owner, created_at) VALUES ('Friend', 0, '2026-12-01 09:00:00')"))
+        c.execute(text("INSERT INTO channelfollow (profile_id, channel_id, followed_at) "
+                       "VALUES (1, 'UCa', '2026-12-01 09:00:00'), (2, 'UCb', '2026-12-01 09:00:00')"))
+        before = _snapshot(c)
+    assert before["profile"] and len(before["channelfollow"]) == 2
     db.init_db()
     with eng.begin() as c:
-        assert c.execute(text("SELECT title FROM profilelater")).scalar_one() == "Saved"
+        assert "profilelater" not in {r[0] for r in c.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
+        assert _snapshot(c) == before
+    db.init_db()  # idempotent
+    with eng.begin() as c:
+        assert _snapshot(c) == before
 
 
 def test_playlists_from_before_read_via_are_read_anonymously_and_a_rollback_can_still_add_one(tmp_path, monkeypatch):

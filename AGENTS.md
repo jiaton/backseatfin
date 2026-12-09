@@ -181,9 +181,8 @@ count are in memory by design.
   `FeedVideo`, `PlaylistItem`. A profile's feed = `FeedVideo` joined with its
   `ChannelFollow`. Unfollowed by everyone (or the last follower's profile removed) →
   the shared rows go (`prune_unfollowed`).
-- **The local "Watch later" is gone** (after 1.4). `ProfileLater` lives in `tube/legacy.py`,
-  which only `delete_profile_rows` uses, so a rollback still finds its table. **Pending, next
-  release:** add `profilelater` to `REMOVED_TABLES` and delete that file.
+- **The local "Watch later" is gone** (after 1.4); its `profilelater` table is dropped
+  since 1.5.x (`REMOVED_TABLES`).
 - **profiles-1** (1.1.0) copied the pre-profile tables (`followedchannel`,
   `watchedvideo`, `latervideo`, `followedplaylist`, `searchquery`) into the owner's
   profile and gave devices with `profile_id` NULL to the owner (NULL still reads as the

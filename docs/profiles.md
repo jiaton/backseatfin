@@ -43,7 +43,7 @@ channel or playlist id alone:
 | table | key | from the old |
 |---|---|---|
 | `ProfileWatched` | (profile_id, video_id) | `watchedvideo` |
-| `ProfileLater` | (profile_id, video_id) | `latervideo` (Watch later, removed since: the table stays one release for rollbacks) |
+| `ProfileLater` | (profile_id, video_id) | `latervideo` (Watch later, removed in 1.5.0; the table is dropped since 1.5.x, `REMOVED_TABLES`) |
 | `ChannelFollow` | (profile_id, channel_id) | `followedchannel` (who follows) |
 | `PlaylistFollow` | (profile_id, playlist_id) | `followedplaylist` (who follows) |
 | `ProfileSearch` | (profile_id, query) | `searchquery` |

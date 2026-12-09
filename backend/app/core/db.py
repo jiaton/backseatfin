@@ -26,7 +26,6 @@ def _ensure_column(table: str, column: str, ddl_type: str) -> None:
 def init_db() -> None:
     # Import table modules so their metadata is registered before create_all.
     import app.auth.models  # noqa: F401
-    import app.tube.legacy  # noqa: F401
     import app.tube.models  # noqa: F401
     from app.core import migrations
 
@@ -46,8 +45,9 @@ def init_db() -> None:
 # ("profiles-1"); dropped since.
 LEGACY_TABLES = ("followedchannel", "watchedvideo", "latervideo", "followedplaylist", "searchquery")
 # Tables of features that are gone (0.2: YouTube → Emby downloads and the car test
-# page; downloaded files on disk are left alone), and the legacy tables above.
-REMOVED_TABLES = ("video", "playlistsource", "carreport", *LEGACY_TABLES)
+# page; downloaded files on disk are left alone), the legacy tables above, and the
+# local Watch later (removed in 1.5.0, its table kept one release for a rollback).
+REMOVED_TABLES = ("video", "playlistsource", "carreport", *LEGACY_TABLES, "profilelater")
 
 
 class UnmigratedDatabaseError(RuntimeError):
