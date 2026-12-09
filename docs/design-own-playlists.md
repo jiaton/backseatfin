@@ -147,8 +147,8 @@ Data, in two steps like the profiles migration:
 1. This release: `ProfileLater` is no longer read or written. Its model moves to a legacy
    module used by nothing but `delete_profile_rows`. A rollback to the previous release
    still finds its table.
-2. **Pending, next release:** add `profilelater` to `REMOVED_TABLES` and delete
-   `tube/legacy.py`.
+2. Done (the release after): `profilelater` is in `REMOVED_TABLES` and `tube/legacy.py`
+   is deleted.
 
 ## Code layout
 
@@ -159,7 +159,7 @@ Data, in two steps like the profiles migration:
   what goes when.
 - `tube/google_routes.py` gains the `GET /api/google/playlists` route.
 - `tube/models.py` gains `Playlist.read_via`, `reader_profile_id` and `last_read_at`; `tube/legacy.py`
-  keeps `ProfileLater`'s table.
+  kept `ProfileLater`'s table for one release (deleted since).
 - `tube/playlists.py` picks the reader.
 - `openapi.json` and `schema.d.ts` are regenerated.
 - Frontend:

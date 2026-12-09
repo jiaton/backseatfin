@@ -5,7 +5,6 @@ from datetime import timedelta
 
 from sqlmodel import Session, col, delete, select
 
-from app.tube.legacy import ProfileLater
 from app.tube.models import PER_PROFILE, ProfileWatched, utcnow
 from app.tube.ports import VideoCard
 
@@ -83,6 +82,6 @@ class TubeHistory:
 def delete_profile_rows(session: Session, profile_id: int) -> None:
     """Everything a removed profile had: follows, history, searches (the
     shared channel and playlist rows nobody follows any more are pruned by the caller)."""
-    for model in (*PER_PROFILE, ProfileLater):
+    for model in PER_PROFILE:
         session.exec(delete(model).where(col(model.profile_id) == profile_id))
     session.commit()

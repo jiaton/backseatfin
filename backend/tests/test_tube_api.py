@@ -4,7 +4,6 @@ from fastapi.testclient import TestClient
 from app.container import tube_service
 from app.core.db import get_session
 from app.main import app
-from app.tube.legacy import ProfileLater
 from app.tube.models import ProfileWatched
 from tests.test_tube_service import VID, FakeSource, FakeWeb
 
@@ -68,10 +67,7 @@ def test_next_follows_a_followed_playlist_row(client, session_factory, owner):
     assert nxt("nonsense", "aaaaaaaaaaa").status_code == 422
 
 
-def test_the_local_watch_later_is_gone_and_its_old_links_still_play(client, session_factory, owner):
-    with session_factory() as s:
-        s.add(ProfileLater(profile_id=owner, video_id=VID, title="BBB"))  # what the last release saved
-        s.commit()
+def test_the_local_watch_later_is_gone_and_its_old_links_still_play(client, owner):
     assert client.put(f"/api/tube/later/{VID}", headers=KEY).status_code == 404
     assert client.delete(f"/api/tube/later/{VID}", headers=KEY).status_code == 404
     assert "later" not in client.get("/api/tube/home", headers=KEY).json()

@@ -19,7 +19,6 @@ from app.tube.google_ports import (
 )
 from app.tube.google_reads import forget_reads
 from app.tube.google_removals import prune_removals
-from app.tube.legacy import ProfileLater
 from app.tube.models import GoogleAccount, Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, ProfileSearch, ReadVia
 from app.tube.ports import TubeUnavailableError
 from tests.google_helpers import KEY, MINE, OTHERS, REFRESH, SECOND, connected, one_loop_run
@@ -547,17 +546,6 @@ def test_no_token_is_logged_while_reading(owner_client, mine, hidden, google, se
     logged = "\n".join(r.getMessage() for r in caplog.records if not r.name.startswith("httpx"))
     assert "own playlists of profile" in logged
     assert REFRESH not in logged and "access-" not in logged
-
-
-def test_a_removed_profile_takes_its_old_watch_later_rows_along(owner_client, session_factory, owner):
-    _, friend = add_friend(owner_client)
-    with session_factory() as s:
-        for profile in (owner, friend):
-            s.add(ProfileLater(profile_id=profile, video_id=A, title="Saved"))
-        s.commit()
-    assert owner_client.delete(f"/api/profiles/{friend}").status_code == 204
-    with session_factory() as s:
-        assert [r.profile_id for r in s.exec(select(ProfileLater)).all()] == [owner]
 
 
 # --- the adapter's mapping (no network) -------------------------------------------------------
