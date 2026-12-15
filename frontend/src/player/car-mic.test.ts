@@ -164,6 +164,173 @@ test('on at page load (not a tap): not asked until the first tap', async () => {
   b.stop()
 })
 
+// --- at page load, with the permission already granted -------------------------------
+
+test('on at page load and granted: opened without a tap, held, the session set again', async () => {
+  mic.perm.value = 'granted'
+  const b = buttons()
+  void b.start()
+  expect(mic.getUserMedia).not.toHaveBeenCalled() // not before the permission is known
+  await flush()
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  session.metadata = null
+  mic.grant()
+  await flush()
+  expect(mic.live()).toBe(2)
+  expect(session.metadata).toMatchObject({ title: 'Film' })
+  for (let i = 0; i < 3; i++) void b.start({ tap: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  b.stop()
+  expect(mic.live()).toBe(0)
+})
+
+for (const [what, set] of [
+  ['prompt', () => (mic.perm.value = 'prompt')],
+  ['denied', () => (mic.perm.value = 'denied')],
+  ['a query that fails', () => mic.query.mockRejectedValue(new TypeError('not a permission'))],
+  ['a query that throws', () => mic.query.mockImplementation(() => { throw new TypeError('no') })],
+  ['no Permissions API', () => Object.defineProperty(navigator, 'permissions', { value: undefined, configurable: true })],
+] as const) {
+  test(`at page load, ${what}: not asked`, async () => {
+    set()
+    const b = buttons()
+    await b.start()
+    await flush()
+    expect(mic.getUserMedia).not.toHaveBeenCalled()
+    b.stop()
+  })
+}
+
+for (const [why, end] of [
+  ['switched off', (b: ReturnType<typeof buttons>) => b.stop()],
+  ['left (Back, pagehide)', (b: ReturnType<typeof buttons>) => b.detach()],
+] as const) {
+  test(`${why} while the permission is read: never opened`, async () => {
+    mic.perm.value = 'granted'
+    const b = buttons()
+    void b.start()
+    end(b)
+    await flush()
+    expect(mic.getUserMedia).not.toHaveBeenCalled()
+  })
+  test(`${why} while the page-load call is pending: closed on arrival`, async () => {
+    mic.perm.value = 'granted'
+    const b = buttons()
+    void b.start()
+    await flush()
+    end(b)
+    mic.grant()
+    await flush()
+    expect(mic.streams).toHaveLength(1)
+    expect(mic.live()).toBe(0)
+    expect(b.diag().micOpen).toBe(false)
+  })
+}
+
+test('a tap while the permission is read opens it at once, and only once', async () => {
+  mic.perm.value = 'granted'
+  const b = buttons()
+  void b.start()
+  void b.start({ tap: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  await flush()
+  mic.grant()
+  await flush()
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  expect(mic.live()).toBe(2)
+  b.stop()
+})
+
+test('a failure at page load leaves the first tap free to ask; a failure in the tap is final', async () => {
+  mic.perm.value = 'granted'
+  const b = buttons()
+  void b.start()
+  await flush()
+  mic.deny('NotReadableError')
+  await flush()
+  expect(b.diag().mic).toBe('NotReadableError')
+  void b.start({ tap: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
+  mic.deny('NotReadableError')
+  await flush()
+  void b.start({ tap: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
+  b.stop()
+})
+
+test('a tap while the page-load call is pending: should that fail, it is asked for the tap', async () => {
+  mic.perm.value = 'granted'
+  const b = buttons()
+  void b.start()
+  await flush()
+  void b.start({ tap: true }) // pointerdown
+  void b.start({ tap: true }) // click
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  mic.deny('AbortError')
+  await flush()
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
+  mic.grant()
+  await flush()
+  expect(mic.live()).toBe(2)
+  b.stop()
+})
+
+test('play() refused at page load: the microphone opens, and the first tap brings the session', async () => {
+  mic.perm.value = 'granted'
+  vi.mocked(HTMLMediaElement.prototype.play).mockImplementationOnce(() => Promise.reject(new DOMException('no tap', 'NotAllowedError')))
+  const b = buttons()
+  void b.start()
+  await flush()
+  mic.grant()
+  await flush()
+  expect(b.diag()).toMatchObject({ play: 'NotAllowedError', micOpen: true })
+  expect(session.metadata).toBeNull()
+  await b.start({ tap: true })
+  expect(session.metadata).toMatchObject({ title: 'Film' })
+  expect(handlers.get('play')).toBeTypeOf('function')
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  b.stop()
+})
+
+test('back from the back/forward cache: the permission is read again, the old value not trusted', async () => {
+  mic.perm.value = 'granted'
+  const b = buttons()
+  void b.start()
+  await flush()
+  mic.grant()
+  await flush()
+  b.detach()
+  mic.perm.value = 'prompt' // withdrawn while away
+  b.revive()
+  await flush()
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  b.detach()
+  mic.perm.value = 'granted'
+  b.revive()
+  await flush()
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
+  mic.grant()
+  await flush()
+  expect(mic.live()).toBe(2)
+  b.detach()
+  expect(mic.live()).toBe(0)
+})
+
+test('off and on again while it is asked: asked anew, the first stream closed on arrival', async () => {
+  const b = buttons()
+  void b.start({ switched: true })
+  b.stop()
+  void b.start({ switched: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
+  mic.grant()
+  mic.grant()
+  await flush()
+  expect(mic.streams).toHaveLength(2)
+  expect(mic.live()).toBe(2) // the second one's
+  b.stop()
+  expect(mic.live()).toBe(0)
+})
+
 test('held open while on, however long; later taps (pointerdown, click) never ask again', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
   const b = buttons()
@@ -331,6 +498,22 @@ test("under Emby's layer (same origin): asked of the top page, whose tracks Back
   b.detach() // Back: before the layer goes
   expect(topMic.live()).toBe(0)
   expect(topMic.touched()).toEqual([])
+})
+
+test("under Emby's layer, at page load: the top page's permission decides, and its microphone opens", async () => {
+  const { topMic, frame } = fakeTop()
+  topMic.perm.value = 'granted'
+  const b = buttons({ self: frame })
+  void b.start()
+  await flush()
+  expect(topMic.getUserMedia).toHaveBeenCalledTimes(1)
+  expect(mic.query).not.toHaveBeenCalled()
+  topMic.grant()
+  await flush()
+  expect(topMic.live()).toBe(2)
+  b.detach()
+  expect(topMic.live()).toBe(0)
+  expect(mic.getUserMedia).not.toHaveBeenCalled()
 })
 
 test('a top-level page (YouTube, Jellyfin) asks its own navigator', async () => {

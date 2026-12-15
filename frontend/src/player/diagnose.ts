@@ -1,6 +1,8 @@
 import type { CarMediaDiag } from './car-buttons'
+import { HOLD_RATE } from './car-position'
 import type { EngineStats } from './engines/types'
 import type { StringKey } from './i18n'
+import { formatClock } from './params'
 
 /** One sentence on how playback is going and, when it stutters, why: the network, the
  * server, or this device's decoder. Shown at the top of the stats panel. */
@@ -56,6 +58,14 @@ function micText(d: Readonly<CarMediaDiag>, now: number) {
   return `mic perm ${d.micPerm} · gUM ${gum} · ${state}`
 }
 
+/** What the card's progress bar was last told: "1:40 / 10:00 · rate 1", "held" for a
+ * paused video (HOLD_RATE), "live" without a length; else "cleared" or the error name. */
+function positionText(p: CarMediaDiag['position']) {
+  if (typeof p !== 'object') return p ?? 'unset'
+  const length = Number.isFinite(p.duration) ? formatClock(p.duration) : 'live'
+  return `${formatClock(p.position)} / ${length} · rate ${p.playbackRate}${p.playbackRate === HOLD_RATE ? ' (held)' : ''}`
+}
+
 /** The stats panel's "car media" line: why the car does or doesn't show its media card,
  * readable from one photo. Technical English like the panel's other lines. */
 export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
@@ -64,5 +74,6 @@ export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
     `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'} · host ${d.host} · metadata ${d.metadata}${d.otherTitle ? ` ("${d.otherTitle}")` : ''}`,
     `          play() ${d.play} · loop ${d.elPaused === false ? 'playing' : 'paused'} · state ${d.state} · ${micText(d, now)}`,
     `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}`,
+    `          position ${positionText(d.position)}`,
   ].join('\n')
 }

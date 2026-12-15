@@ -1,4 +1,5 @@
 import { createMicHold, type MicDiag, type MicNavigator } from './car-mic'
+import { createPositionReporter, type PositionDiag, type VideoPosition } from './car-position'
 
 /** Optional (off by default, a switch in the settings sheet): the car's media card and its
  * play/pause button. The player has no media element (canvas + Web Audio), and a car
@@ -12,22 +13,28 @@ import { createMicHold, type MicDiag, type MicNavigator } from './car-mic'
  * open did. The reference app's card shows only in its Live mode, which holds the mic.
  *
  * The recipe that shows the card in a Tesla (Chromium 148):
- * - play() and getUserMedia() are called synchronously inside a tap; metadata and
- *   handlers only once play() resolved (set before, the car didn't pick them up).
+ * - play() and getUserMedia() are called synchronously inside a tap, or at page load
+ *   where the browser allows them without one; metadata and handlers only once play()
+ *   resolved (set before, the car didn't pick them up).
  * - playbackState stays 'playing' the whole time the switch is on, whatever the video
  *   does: Chrome offers controls only for a session that plays.
- * - Every handler is set (play, pause, stop, previous/next too, which show greyed);
- *   the card's button only ever sends "play", so play and pause both toggle.
+ * - Every handler is set (play, pause, stop, previous/next = −10/+10 s, which the car's
+ *   older software showed greyed); the card's button only ever sends "play", so play and
+ *   pause both toggle.
+ * - The video's own position and length are set too (car-position.ts), or the card's
+ *   progress bar follows the 10 s loop.
  * - Metadata, state and handlers are set again when another media element on the page
  *   stops, since Chrome may hand the session away and back, and once the mic is granted.
  * - The car pausing the loop itself is a press too; the loop is played again 300 ms
  *   later, at most 5 times in 30 s.
  * - One element for the page's life (a new one per piece lost the presses).
  *
- * The microphone: asked on the first tap with the switch on (never at page load, which
- * isn't a tap), and on switching on; held until switched off, stop(), Back or pagehide.
- * A failure (denied, dismissed, no mediaDevices) is recorded and not asked again on taps
- * of this page; switching on asks again unless the browser says the permission is denied.
+ * The microphone: opened at page load when its permission is already granted (no prompt
+ * can appear then; the same when back from the back/forward cache), else on the first tap
+ * with the switch on, and on switching on; held until switched off, stop(), Back or
+ * pagehide. A failure in a tap (denied, dismissed, no mediaDevices) is recorded and not
+ * asked again on taps of this page; one at page load leaves the first tap free to ask.
+ * Switching on asks again unless the browser says the permission is denied.
  *
  * Chrome gives a tab one media session: the top page's. On the Emby car host the player
  * is an iframe layer over Emby's own page (same origin), and a session set in the
@@ -176,6 +183,8 @@ export interface CarButtonsPlayer {
   play(): void
   pause(): void
   seekBy(seconds: number): void
+  /** Where the video is, for the card's progress bar. */
+  position?(): VideoPosition
 }
 
 /** What the loop and the Media Session did, for one photo of the stats panel in the
@@ -204,6 +213,8 @@ export interface CarMediaDiag {
   /** Unasked pauses of the loop, and the re-plays they got. */
   carPauses: number
   replays: number
+  /** The position state last set (the card's progress bar), or why there's none. */
+  position?: PositionDiag
   /** The microphone (car-mic.ts), once the switch was first turned on. */
   micPerm?: MicDiag['micPerm']
   mic?: MicDiag['mic']
@@ -229,6 +240,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
   const now = opts.now ?? Date.now
   const host = carMediaHost(opts.self)
   const session = host.session
+  const position = createPositionReporter(session)
   let el: HTMLAudioElement | null = null
   let listeners: [string, EventListener][] = []
   let on = false
@@ -305,6 +317,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
    * asked and hasn't failed on this page. */
   function holdMic(m: NonNullable<typeof mic>, switched: boolean) {
     if (switched ? m.dueOnSwitch() : m.dueOnTap()) m.holdMic(assert)
+    else m.tapWhileAsked(assert)
   }
 
   function replayLater() {
@@ -373,11 +386,20 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     if (session) session.playbackState = state
   }
 
-  /** Metadata, handlers and 'playing', once the loop plays. */
+  /** The session is ours to set: switched on, on this page, and the loop plays. */
+  const holding = () => on && !detached && !!el && !el.paused && diag.play === 'ok'
+
+  function syncPosition() {
+    const at = holding() && player.position?.()
+    if (at) position.set(at)
+  }
+
+  /** Metadata, handlers, 'playing' and the position, once the loop plays. */
   function assert() {
-    if (!on || detached || !el || el.paused || diag.play !== 'ok') return
+    if (!holding()) return
     handlers(true)
     declare('playing')
+    syncPosition()
     void describe()
   }
 
@@ -445,12 +467,13 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       return on
     },
     diag(): Readonly<CarMediaDiag> {
-      return { ...diag, ...metadataNow(), ...mic?.diag(), on, elPaused: el?.paused, actions: { ...diag.actions } }
+      return { ...diag, ...metadataNow(), ...mic?.diag(), on, elPaused: el?.paused, position: position.last, actions: { ...diag.actions } }
     },
-    /** Starts the loop, and in a tap holds the microphone open. Without a tap on the page
-     * yet, the browser refuses play(): call again from a tap (synchronously in its
-     * handler). Returns once play() settled. `switched`: the viewer just turned the switch
-     * on. `tap`: called in a tap. Neither (the page loading): the microphone isn't asked. */
+    /** Starts the loop, and holds the microphone open. Without a tap on the page yet, the
+     * browser may refuse play(): call again from a tap (synchronously in its handler).
+     * Returns once play() settled. `switched`: the viewer just turned the switch on.
+     * `tap`: called in a tap. Neither (the page loading): the microphone is opened only
+     * if its permission is already granted. */
     start({ switched = false, tap = false }: { switched?: boolean; tap?: boolean } = {}): Promise<void> {
       on = true
       if (detached) return Promise.resolve()
@@ -466,6 +489,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       }
       // Right after the loop's play(), in the same tap: nothing awaited before either.
       if (switched || tap) holdMic(m, switched)
+      else m.openIfGranted(assert)
       return started
     },
     stop() {
@@ -476,6 +500,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       mic?.releaseMic()
       handlers(false)
       if (session) session.metadata = null
+      position.clear()
       declare('none')
     },
     /** The video started or paused: the card keeps saying 'playing' (Chrome shows
@@ -483,6 +508,8 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     sync() {
       assert()
     },
+    /** The video jumped, or waits for data: only the progress bar changes. */
+    syncPosition,
     /** Leaving (Back, pagehide): pause the loop, take our listeners off it, close the
      * microphone, clear the session. Our functions die with this page; the element, the
      * session and the microphone's tracks may not. Idempotent. */
@@ -507,14 +534,15 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
           session.metadata = null
           session.playbackState = 'none'
         }
+        position.clear()
       } catch {
         // the top page went first
       }
       diag.state = 'none'
       el = null
     },
-    /** Back from the back/forward cache: the next start() (a tap) picks up again and
-     * opens the microphone again (a new page as far as it goes). */
+    /** Back from the back/forward cache: like a page load (the microphone's permission is
+     * read again, and opens it only if granted; else the next tap does). */
     revive() {
       if (!detached) return
       detached = false

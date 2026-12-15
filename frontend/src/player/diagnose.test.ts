@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 
+import { HOLD_RATE } from './car-position'
 import { carMediaLine, diagnose, type PlayerState } from './diagnose'
 
 const playing = (stats: PlayerState['stats'] = { framesDrawn: 100 }): PlayerState => ({ paused: false, retrying: false, started: true, stats })
@@ -47,7 +48,18 @@ it('words the car media line from the diagnostics, nothing secret in it', () => 
   expect(line).toContain('car media on · mediaSession yes · in iframe · host frame · metadata none')
   expect(line).toContain('play() NotAllowedError · loop paused · state unset · mic –')
   expect(line).toContain('actions play×2 (last play 6s ago) · car pauses 0 · replays 0')
-  expect(line.split('\n')).toHaveLength(3)
+  expect(line).toContain('position unset')
+  expect(line.split('\n')).toHaveLength(4)
+})
+
+it("shows the progress bar's last position: playing, held, live, cleared or the error", () => {
+  const base = { on: true, session: true, framed: false, host: 'frame', metadata: 'ours', play: 'ok', elPaused: false, actions: {}, state: 'playing', carPauses: 0, replays: 0 } as const
+  const last = (position: Parameters<typeof carMediaLine>[0]['position']) => carMediaLine({ ...base, position }, 0).split('\n')[3].trim()
+  expect(last({ position: 100.4, duration: 600, playbackRate: 1 })).toBe('position 1:40 / 10:00 · rate 1')
+  expect(last({ position: 100.4, duration: 600, playbackRate: HOLD_RATE })).toBe('position 1:40 / 10:00 · rate 0.000001 (held)')
+  expect(last({ position: 5, duration: Infinity, playbackRate: 1 })).toBe('position 0:05 / live · rate 1')
+  expect(last('cleared')).toBe('position cleared')
+  expect(last('TypeError')).toBe('position TypeError')
 })
 
 it('says where the session lives and whose metadata it holds', () => {

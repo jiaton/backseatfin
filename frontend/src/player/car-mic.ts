@@ -20,10 +20,14 @@
  * frame whose microphone is blocked gets NotAllowedError.) The tracks then live in the
  * top's realm, so leaving (Back, pagehide) must stop them before the layer goes.
  *
- * The call is synchronous in the tap (no await before it). A failure is recorded by its
- * error name and not tried again on taps of this page, only on switching on (and not even
- * then when the browser says the permission is denied). No mediaDevices (an insecure
- * context) is recorded as 'unavailable'. */
+ * When: in a tap, synchronously (no await before the call), or, with the switch already
+ * on, when the page loads and the permission reads 'granted', so no prompt can appear
+ * (`openIfGranted`: every video is a new page, and without this the card stayed away until
+ * the first tap). Any other permission (prompt, denied, unknown, no Permissions API) waits
+ * for a tap. A failure is recorded by its error name; after a failure in a tap, taps of
+ * this page don't ask again, only switching on does (and not even that when the browser
+ * says the permission is denied). A failure at page load doesn't count: the first tap
+ * still asks. No mediaDevices (an insecure context) is recorded as 'unavailable'. */
 
 export interface MicDiag {
   /** The microphone permission, read in the host page: granted, denied, prompt, or unknown. */
@@ -44,26 +48,31 @@ export function createMicHold(nav: MicNavigator, opts: { now?: () => number } = 
   const now = opts.now ?? Date.now
   /** The open stream: kept ONLY to stop its tracks. Never read. */
   let stream: MediaStream | null = null
-  let want = false // a stream that arrives while this is false is stopped at once
-  let attempt = 0
-  let failed = false // the last call failed: taps don't ask again
+  let attempt = 0 // the call that counts: a stream from an earlier one is stopped at once
+  let failed = false // the last call in a tap failed: taps don't ask again
+  let loading = 0 // openIfGranted() calls, and what cancels them
+  let loadAsked = false // the pending call was made at page load…
+  let tapped: (() => void) | null = null // …and a tap came meanwhile: it asks if that fails
+  let status: PermissionStatus | undefined
+  let query = 0
   const diag: MicDiag = { micPerm: 'unknown', mic: 'none', micOpen: false }
 
-  function readPermission() {
+  /** Settles once the permission is known ('unknown' when it can't be read). */
+  async function readPermission(): Promise<void> {
+    const mine = ++query
+    let s: PermissionStatus | undefined
     try {
-      const q = nav?.permissions?.query({ name: 'microphone' as PermissionName })
-      void q?.then(
-        (s) => {
-          diag.micPerm = s.state
-          s.onchange = () => (diag.micPerm = s.state)
-        },
-        () => (diag.micPerm = 'unknown'),
-      )
+      s = await nav?.permissions?.query({ name: 'microphone' as PermissionName })
     } catch {
-      diag.micPerm = 'unknown'
+      // not a permission this browser can read
     }
+    if (mine !== query) return // asked again meanwhile
+    if (status) status.onchange = null
+    status = s
+    diag.micPerm = s?.state ?? 'unknown'
+    if (s) s.onchange = () => (diag.micPerm = s.state)
   }
-  readPermission()
+  let permission = readPermission()
 
   /** Stops every track. The one thing ever done with the stream. */
   function stopTracks(s: MediaStream) {
@@ -72,7 +81,12 @@ export function createMicHold(nav: MicNavigator, opts: { now?: () => number } = 
 
   /** Close the microphone: every track stopped. Idempotent. */
   function releaseMic() {
-    want = false
+    loading++
+    tapped = null
+    if (diag.mic === 'pending') {
+      attempt++ // its stream is closed on arrival
+      diag.mic = 'none' // and a new call needn't wait for it
+    }
     if (!stream) return
     const s = stream
     stream = null
@@ -87,69 +101,83 @@ export function createMicHold(nav: MicNavigator, opts: { now?: () => number } = 
 
   /** Open the microphone, synchronously in the caller's tap, and hold it until
    * releaseMic(). `onOpen` runs once granted (the caller re-asserts its media session
-   * then). Returns false when not asked. */
-  function holdMic(onOpen?: () => void): boolean {
+   * then). `atLoad`: no tap, so a failure doesn't stop the first one from asking.
+   * Returns false when not asked. */
+  function holdMic(onOpen?: () => void, atLoad = false): boolean {
     releaseMic()
+    loadAsked = atLoad
     const devices = nav?.mediaDevices
     if (typeof devices?.getUserMedia !== 'function') {
       diag.mic = 'unavailable'
-      failed = true
+      failed = !atLoad
       return false
     }
     const mine = ++attempt
-    want = true
     diag.mic = 'pending'
     let asked: Promise<MediaStream>
     try {
       asked = devices.getUserMedia({ audio: true }) // nothing awaited before this
     } catch (e) {
       diag.mic = (e as Error)?.name || 'Error'
-      failed = true
-      want = false
+      failed = !atLoad
       return true
     }
     void Promise.resolve(asked).then(
       (s) => {
-        if (mine !== attempt || !want) {
-          stopTracks(s) // released (or asked again) meanwhile: closed at once
-          if (mine === attempt) diag.mic = 'ok'
-          return
-        }
+        if (mine !== attempt) return stopTracks(s) // released (or asked again) meanwhile: closed at once
         stream = s
         failed = false
+        tapped = null
         diag.mic = 'ok'
         diag.micOpen = true
         diag.micOpenedAt = now()
-        readPermission()
+        void readPermission()
         onOpen?.()
       },
       (e: unknown) => {
         if (mine !== attempt) return
         diag.mic = (e as Error)?.name || 'Error'
-        failed = true
-        want = false
-        readPermission()
+        failed = !atLoad
+        void readPermission()
+        tapped?.() // the tap that found this call pending
       },
     )
     return true
   }
 
+  /** A tap may open it: not open or being asked, no tap failed on this page, and the
+   * browser doesn't say the permission is denied. */
+  function dueOnTap() {
+    return !failed && diag.micPerm !== 'denied' && !stream && diag.mic !== 'pending'
+  }
+
   return {
     holdMic,
     releaseMic,
-    /** A tap may open it: not open or being asked, it hasn't failed on this page, and the
-     * browser doesn't say the permission is denied. */
-    dueOnTap() {
-      return !failed && diag.micPerm !== 'denied' && !stream && diag.mic !== 'pending'
+    dueOnTap,
+    /** The page loaded with the switch on: open it once the permission is known to be
+     * granted, else leave it to a tap. Cancelled by releaseMic() and by a tap's holdMic(). */
+    openIfGranted(onOpen?: () => void) {
+      const mine = ++loading
+      void permission.then(() => {
+        if (mine === loading && diag.micPerm === 'granted' && dueOnTap()) holdMic(onOpen, true)
+      })
+    },
+    /** A tap while the page-load call is still pending: should that fail, ask for the tap. */
+    tapWhileAsked(onOpen?: () => void) {
+      if (loadAsked && diag.mic === 'pending') tapped = () => holdMic(onOpen)
     },
     /** Switching on: asked again after a failure too, unless the browser says the
      * permission is denied (asking then would only fail again). */
     dueOnSwitch() {
       return diag.micPerm !== 'denied' && !stream && diag.mic !== 'pending'
     },
-    /** Back from the back/forward cache: a new page, so taps may ask again. */
+    /** Back from the back/forward cache: a new page, so taps may ask again, and the
+     * permission is read again (it may have changed meanwhile). */
     newPage() {
       failed = false
+      diag.micPerm = 'unknown'
+      permission = readPermission()
     },
     get open() {
       return !!stream

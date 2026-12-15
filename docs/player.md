@@ -242,14 +242,49 @@ capture. The reference app we compared with shows its card only in its Live mode
 holds the microphone too, and even there the card is flaky.
 
 What the switch does now: the loop and the session as before, plus
-`getUserMedia({audio: true})` in a tap (switching on, or the first tap with it on),
-held until switch-off, Back or `pagehide`, in the page that holds the session (Emby's
+`getUserMedia({audio: true})` in a tap (switching on, or the first tap with it on) or,
+when the permission is already granted, at page load (below), held until switch-off, Back or `pagehide`, in the page that holds the session (Emby's
 top page under the layer, same origin; else the player's own page). The stream is only
 opened and its tracks stopped: never read, recorded, processed or sent (`car-mic.ts`,
-and a test checks it). A refusal is not asked again on taps of that page, and not at all
+and a test checks it). A refusal in a tap is not asked again on taps of that page, and not at all
 while the browser reports the permission as denied. The switch's label and note say
 all of this in every language; the stats panel's `car media` lines show the
 permission, the getUserMedia result and whether the microphone is open.
+
+### At page load, and the progress bar (2026-12-15)
+
+**The card came only after a tap.** Every video is a new page, and the microphone was
+never asked for at page load. Now, with the switch on, the page reads the microphone
+permission when it loads (and when it comes back from the back/forward cache) and opens
+the microphone if it is `granted`: no prompt can appear then. `prompt`, `denied` or
+a permission that can't be read wait for a tap as before. A failure at page load doesn't
+stop the first tap from asking. That this brings the card without a tap in the car
+is expected, not yet confirmed there.
+
+**The card's progress bar followed our 10 s loop.** The session now gets the video's
+position and length (`setPositionState`, `car-position.ts`). Measured in Chromium 153
+(Linux, headed) by what the browser publishes outside the page (MPRIS over D-Bus):
+
+| Position state | Result |
+|---|---|
+| none, or cleared | the loop: 0–10 s, over and over |
+| rate 1 | moves in real time, within about 0.2 s of the video |
+| rate 0 | TypeError; the value before it runs on |
+| rate 1e-9, 1e-6 | accepted; the published position doesn't move (10 s watched) |
+| rate 1, same position set every second | jitters by up to a second |
+| duration Infinity | accepted; the position runs, no end |
+| duration NaN or negative; position negative or past the duration | TypeError |
+
+`playbackState` has to stay `playing` while the video is paused, so a paused (or waiting)
+video is held with rate 1e-6. Live and unknown lengths get an infinite duration, since
+clearing would bring the loop's bar back. Whether the Tesla reads this state or the
+element's own time only the car can tell; the stats panel's `position` line says what was
+last set.
+
+**Previous / next** on the card are −10 s / +10 s, through the same seek as the player's
+own buttons: in the buffer or the kept past there is no new stream, and quick presses add
+up. While the video is paused a seek lets the held stream go, as everywhere else, so
+playing on opens a new one.
 
 ## Later
 - Lower the quality by itself when the network can't carry the stream (1 Mbps above).

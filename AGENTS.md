@@ -653,18 +653,28 @@ hand, with Undo.
          `/api/tube/image`), album "BackseatFin". playbackState stays `playing` the
          whole time the switch is on, whatever the video does (Chrome offers controls
          only for a playing session); every handler is set (play, pause, stop, prev/next
-         greyed), and `play` and `pause` both toggle (the card only ever sends `play`);
+         = −10/+10 s, greyed on the car's older software), and `play` and `pause` both toggle (the card only ever sends `play`);
          metadata/handlers only after play() resolves; set again when another media
          element on the page stops and once the microphone is granted. A native pause
          of the loop counts as a press and is re-played 300 ms later, at most 5 times in
          30 s.
+       - **sets the video's position** (`car-position.ts`: `setPositionState` on the same
+         session): without it the card's progress bar follows the 10 s loop. Set on
+         start, pause/resume, seek, waiting for data and whenever the session is set
+         again, never per frame; cleared on switch-off and `detach()`. The session says
+         `playing` through a pause, so a paused or waiting video is held still with
+         `HOLD_RATE` (1e-6): rate 0 throws a TypeError, a tiny one publishes a position
+         that doesn't move (Chromium 153, read over MPRIS). Live or unknown length = an
+         infinite duration; clearing would bring the loop's bar back.
        - **holds the microphone open** (`car-mic.ts: holdMic()/releaseMic()`):
          `getUserMedia({audio: true})` synchronously in a tap, right after the loop's
-         play(): on switching on, and on the first tap with the switch already on (the
-         page loading is no tap: never asked then). Held while the switch is on; every
+         play(): on switching on, and on the first tap with the switch already on. At page
+         load (and back from the bfcache) it's opened without a tap only when the
+         permission, read anew, is `granted`, so no prompt can appear: every video is a
+         new page, and the card stayed away until a tap. A failure there doesn't count:
+         the first tap still asks. Held while the switch is on; every
          track stopped on switch-off, `stop()`, Back and `pagehide` (`detach()`).
-         Reopened per page (each video's player page; a page back from the bfcache
-         asks again at its next tap). A failure (denied, dismissed, no device;
+         Reopened per page (each video's player page). A failure in a tap (denied, dismissed, no device;
          `unavailable` = no mediaDevices, i.e. not a secure context) is recorded by name
          and never asked again on taps of that page; switching on asks again, unless the
          permission reads `denied` (then nothing asks at all). **The stream is only
@@ -690,7 +700,8 @@ hand, with Undo.
          host top/frame, whose metadata the session holds now; play() result or error
          name, loop playing/paused, the declared state, `mic perm granted · gUM ok ·
          open 3s` (or `closed 8s ago`, `never opened`, the error name; `mic –` before
-         the switch was ever on); the actions received, car pauses and re-plays.
+         the switch was ever on); the actions received, car pauses and re-plays; the position state as last set
+         (`position 1:40 / 10:00 · rate 1`, `(held)`, `live`, `cleared` or the error name).
        - **Ruled out** (1.2.1–1.2.6, each tried in the car, none brought the card): the
          silent loop + Media Session alone; an audible synthetic tone before it (0.4 s,
          1/2/3/5 s) and as a continuous audible loop beside it; a real decoded mp3 clip;

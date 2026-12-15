@@ -611,17 +611,19 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     play: () => void video.play(),
     pause: () => video.pause(),
     seekBy: (s) => (video.currentTime += s),
+    position: () => ({ position: video.currentTime, duration: video.duration, moving: !video.paused && video.readyState >= 4 && !video.buffering }),
   })
   // Needs a tap before it may play: tried now, then on every tap until it runs. start()
   // calls play() synchronously, inside the event. A touch's pointerdown comes before the
   // browser counts the tap as one (that's pointerup/touchend), so click tries too.
-  if (loadCarButtons()) void carButtons.start() // not a tap: never opens the microphone
+  if (loadCarButtons()) void carButtons.start() // not a tap: opens the microphone only if already allowed
   const retryCarButtons = () => carButtons.on && void carButtons.start({ tap: true })
   document.addEventListener('pointerdown', retryCarButtons, { capture: true })
   document.addEventListener('click', retryCarButtons, { capture: true })
   if (statsOn) showStats(true) // its last line reads carButtons
   video.addEventListener('playing', () => carButtons.sync())
   video.addEventListener('pause', () => carButtons.sync())
+  for (const type of ['waiting', 'seeked', 'durationchange']) video.addEventListener(type, () => carButtons.syncPosition())
   window.addEventListener('pagehide', () => carButtons.detach())
   window.addEventListener('pageshow', (e) => e.persisted && carButtons.revive())
 
