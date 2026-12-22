@@ -9,12 +9,13 @@ import { tubeKeys } from './keys'
 
 const PROGRESS_MS = 1000
 
-/** How far the server is with the batch running on this playlist (asked while `running`). */
-export function useBatchProgress(playlistId: string, running: boolean) {
+/** How far the server is with the batch running on this playlist: asked while `running`,
+ * and when its answer was `lost`, until the server says it's over (null). */
+export function useBatchProgress(playlistId: string, running: boolean, lost: boolean) {
   return useQuery({
     queryKey: tubeKeys.batch(playlistId),
     queryFn: () => unwrap(api.GET('/api/tube/playlists/{playlist_id}/batch', { params: { path: { playlist_id: playlistId } } })),
-    enabled: running,
+    enabled: (query) => running || (lost && query.state.data !== null),
     refetchInterval: PROGRESS_MS,
     retry: false,
     gcTime: 0,

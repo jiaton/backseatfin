@@ -979,7 +979,8 @@ sessions count as a friend's unless their Emby user id is in `PRIORITY_EMBY_USER
 revoked/unknown cookie, rejected Emby token, unauthenticated WS).
 `GET /api/auth/session` is always 200; a wrong pairing code from a signed-in phone is
 404; a wrong/expired/used invite is 404 (too many: 429); a valid friend device on an
-owner-only route is 404 (a valid credential isn't a wrong one); the frontend never retries 4xx. So users can ban on repeated 401/403 in their
+owner-only route is 404 (a valid credential isn't a wrong one); Google's refusals are 409/503 and YouTube's bot
+check 503 (`youtube_blocked`); the frontend never retries 4xx. So users can ban on repeated 401/403 in their
 reverse proxy's log (`docs/reverse-proxy.md`) without the car banning itself. Keep
 all of this true.
 
@@ -1082,7 +1083,7 @@ English first, then Chinese. A test checks the Chinese table has every key.
   beyond the tab-scoped hand-off, or a log line (the one exception: the first start's
   one-time setup code).
 - A 401/403 for "not signed in yet" (see the fail2ban contract), or for anything Google
-  refused (409/503 with a reason instead).
+  refused (409/503 with a reason instead) or YouTube's bot check (503 `youtube_blocked`).
 - Gating car-only behaviour on the User-Agent (the car's UA has no "Tesla" token).
 - Imports in `src/inject/` beyond `./parse`, or any in `src/immich/inject.ts` (each must build
   to one standalone file).

@@ -15,6 +15,7 @@ const video = (n: number) => ({ id: id(n), title: `Video ${n}`, is_live: false }
 let page: PlaylistPage
 let asked: string[][]
 let pageReads: number
+let progressReads: number
 let progress: BatchProgress | null
 /** Lets the server's answer to a removal or an undo go. */
 let release: () => void
@@ -32,7 +33,10 @@ const server = setupServer(
     pageReads++
     return HttpResponse.json(page)
   }),
-  http.get('*/api/tube/playlists/:id/batch', () => HttpResponse.json(progress)),
+  http.get('*/api/tube/playlists/:id/batch', () => {
+    progressReads++
+    return HttpResponse.json(progress)
+  }),
   http.post('*/api/tube/playlists/:id/items/remove', async ({ request }) => {
     const { video_ids } = (await request.json()) as { video_ids: string[] }
     asked.push(video_ids)
@@ -52,6 +56,7 @@ beforeEach(() => {
   }
   asked = []
   pageReads = 0
+  progressReads = 0
   progress = { action: 'removing', done: 1, total: 3 }
   hold = null
   onRemove = (ids) => HttpResponse.json(batch(all(ids, 'removed')))
@@ -255,6 +260,9 @@ it('a proxy that gave up: says the server may still be at it, and reads the page
   progress = null
   await waitFor(() => expect(titles()).toEqual(['Video 1', 'Video 3', 'Video 5']), { timeout: 3000 })
   expect(pageReads).toBe(3)
+  const asked = progressReads
+  await new Promise((r) => setTimeout(r, 1500)) // regression: it went on asking every second
+  expect(progressReads).toBe(asked)
 })
 
 it('the Undo is gone with the page', async () => {

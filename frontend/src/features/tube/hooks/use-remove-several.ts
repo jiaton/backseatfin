@@ -31,7 +31,7 @@ export function useRemoveSeveral(page: PlaylistPage) {
   const running = remove.isPending ? 'removing' : undo.isPending ? 'restoring' : null
   // No answer came, but the server may still be at it: followed until it's over.
   const lost = !running && outcome?.kind === 'error' && isGatewayError(outcome.error)
-  const progress = useBatchProgress(page.playlist.id, running !== null || lost)
+  const progress = useBatchProgress(page.playlist.id, running !== null, lost)
   const over = lost && progress === null
   useEffect(() => {
     if (over) reread()
