@@ -134,6 +134,8 @@ class YtDlpTube:
                 acodec=_acodec(f),
                 height=_int(f.get("height")), width=_int(f.get("width")), kbps=f.get("tbr"),
                 protocol=f.get("protocol") or "https",
+                language=f.get("language"), language_preference=_int(f.get("language_preference")),
+                note=f.get("format_note"),
             )
             for f in info.get("formats") or []
             if f.get("url") and f.get("format_id")

@@ -233,8 +233,13 @@ count are in memory by design.
   the plain files (DASH `https`) only when HLS doesn't answer. HLS is short segment
   requests, so no hour-long connection for YouTube to cut, and on 2026-10-23 every file
   URL of one client answered 403 while HLS played; seeks start in ~1 s either way.
-  Within a kind: the largest H.264 that fits the quality level and the window
-  (portrait: short side vs height); sound AAC `140` (never `-drc`) for files, the
+  Sound language first (`formats.py: _track_rank`): many videos have dubs, one format per
+  language (`140-0`, `140-1`…, `234-0`…), and ids and bitrates say nothing about which is
+  which. The original track (yt-dlp's `language_preference` 10 or "original" in the note),
+  else the default (5), else any; a descriptive one only when there's nothing else. HLS
+  dubs have no `language_preference`, only a note ("… - dubbed"). No language data: all
+  tracks are equal. Then, within a kind: the largest H.264 that fits the quality level
+  and the window (portrait: short side vs height); sound AAC `140` (never `-drc`) for files, the
   highest HLS audio id (no codec name, `adapter.py: _acodec`) for HLS; no H.264 at all
   → the best other video, transcoded. Live streams: see below.
 - **Following by link**: Settings → Following has a field for a playlist or channel

@@ -74,6 +74,11 @@ class MediaFormat:
     width: int | None = None
     kbps: float | None = None
     protocol: str = "https"
+    # A sound track's language and what yt-dlp makes of it: 10 = the original, 5 = the
+    # default, -10 = descriptive; -1 or None (HLS dubs) = nothing known.
+    language: str | None = None
+    language_preference: int | None = None
+    note: str | None = None  # YouTube's name for it: "English - original", "Korean - dubbed"
 
 
 @dataclass(frozen=True)
