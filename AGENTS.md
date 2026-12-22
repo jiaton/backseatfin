@@ -200,7 +200,9 @@ count are in memory by design.
   updating yt-dlp (`YTDLP_AUTO_UPDATE`). The update installs `yt-dlp[default]` with its
   dependencies, never `--no-deps yt-dlp`: each release needs one exact `yt-dlp-ejs` (the JS
   challenge solver), and with another one formats go missing. Other packages move only when
-  yt-dlp needs them newer. At startup `tube/ytdlp_version.py` logs both versions, as a
+  yt-dlp needs them newer, and websockets (under uvicorn) never to a new major. Only the
+  download has a timeout: an install killed halfway leaves a yt-dlp the app can't import.
+  `pip check`'s result is logged after it. At startup `tube/ytdlp_version.py` logs both versions, as a
   WARNING when they don't match (`tests/test_ytdlp_version.py` checks the command too).
 - Streams: `-re` paced; the WS route closes the generator with `aclosing` so ffmpeg dies
   with the socket. Every URL input gets `-reconnect` (`_RECONNECT`): YouTube resets long
