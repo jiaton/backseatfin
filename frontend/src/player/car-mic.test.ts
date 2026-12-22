@@ -104,7 +104,7 @@ function fakeAudio() {
 }
 
 function player() {
-  return { title: 'Film', artist: 'Emby', paused: () => false, play: vi.fn(), pause: vi.fn(), seekBy: vi.fn() }
+  return { title: 'Film', artist: 'Emby', paused: () => false, play: vi.fn(), pause: vi.fn(), seekBy: vi.fn(), seekTo: vi.fn() }
 }
 
 let mic: ReturnType<typeof fakeMic>

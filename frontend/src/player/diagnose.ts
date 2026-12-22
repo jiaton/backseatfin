@@ -1,4 +1,4 @@
-import type { CarMediaDiag } from './car-buttons'
+import type { CarAction, CarMediaDiag } from './car-buttons'
 import { HOLD_RATE } from './car-position'
 import type { EngineStats } from './engines/types'
 import type { StringKey } from './i18n'
@@ -68,6 +68,19 @@ function positionText(p: CarMediaDiag['position']) {
   return `${formatClock(p.position)} / ${length} · rate ${p.playbackRate}${p.playbackRate === HOLD_RATE ? ' (held)' : ''}`
 }
 
+const clock = (at: number) => new Date(at).toTimeString().slice(0, 8)
+
+/** One action with what came with it: "seekto 0.0 → −10 s 12:03:02", "seekto 754.2 fast …". */
+function actionText(a: CarAction) {
+  const details = [
+    a.seekTime == null ? '' : ` ${a.seekTime.toFixed(1)}`,
+    a.seekOffset == null ? '' : ` offset ${a.seekOffset}`,
+    a.fastSeek ? ' fast' : '',
+    a.asPrevious ? ' → −10 s' : '',
+  ]
+  return `${a.name}${details.join('')} ${clock(a.at)}`
+}
+
 /** The stats panel's "car media" line: why the car does or doesn't show its media card,
  * readable from one photo. Technical English like the panel's other lines. */
 export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
@@ -75,7 +88,8 @@ export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
   return [
     `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'} · host ${d.host} · metadata ${d.metadata}${d.otherTitle ? ` ("${d.otherTitle}")` : ''}`,
     `          play() ${d.play} · loop ${d.elPaused === false ? 'playing' : 'paused'} · state ${d.state} · ${micText(d, now)}`,
-    `          actions ${actions}${d.lastAction ? ` (last ${d.lastAction.name} ${ago(d.lastAction.at, now)})` : ''} · car pauses ${d.carPauses} · replays ${d.replays}`,
+    `          actions ${actions} · car pauses ${d.carPauses} · replays ${d.replays}`,
+    `          last ${d.log.map(actionText).join(' · ') || 'none'}`,
     `          position ${positionText(d.position)}`,
   ].join('\n')
 }

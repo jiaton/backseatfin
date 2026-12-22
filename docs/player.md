@@ -290,6 +290,21 @@ own buttons: in the buffer or the kept past there is no new stream, and quick pr
 up. While the video is paused a seek lets the held stream go, as everywhere else, so
 playing on opens a new one.
 
+**The first press of previous did nothing** (1.7.x, 2026-12-22; next always worked). The
+likely reason, not confirmed yet: knowing the position, the car treats the first press like
+a music player does, "restart this track", and sends `seekto` 0, which had no handler. Now:
+
+- `seekto` is handled: a real seek, for the card's bar.
+- A `seekto` under 1 s, while more than 15 s into the video and not part of a drag, goes
+  −10 s instead (`car-seekto.ts`): obeying it would restart the film. A drag is one with
+  `fastSeek`, or within 2 s of a `seekto` to somewhere else. Misread: a single tap on the
+  very start of the car's bar. The player's own bar still goes there.
+- The stats panel's `last` line shows the last 5 actions as they arrived, newest first:
+  `last previoustrack 12:03:04 · seekto 0.0 → −10 s 12:03:02` ("→ −10 s": taken as previous;
+  "fast": `fastSeek`).
+
+To check in the car: open the stats panel, press previous once, wait, and read that line.
+
 ### Without the microphone: the default since 2026-12-22
 
 Confirmed in the car on 2026-12-22: **current Tesla software shows the card with only the

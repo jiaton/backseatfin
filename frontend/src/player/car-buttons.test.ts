@@ -24,6 +24,7 @@ function fakePlayer() {
     play: vi.fn(() => (p.isPaused = false)),
     pause: vi.fn(() => (p.isPaused = true)),
     seekBy: vi.fn(),
+    seekTo: vi.fn(),
   })
 }
 
@@ -77,7 +78,7 @@ function fakeAudio() {
   return state
 }
 
-const ALL = ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'previoustrack', 'nexttrack']
+const ALL = ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'previoustrack', 'nexttrack', 'seekto']
 
 beforeEach(() => {
   session.metadata = null
@@ -133,7 +134,7 @@ test("'play' and 'pause' both toggle, and the diagnostics count them", async () 
   handlers.get('seekforward')!({ action: 'seekforward' })
   expect(player.seekBy).toHaveBeenCalledWith(10)
   expect(buttons.diag().actions).toEqual({ play: 2, pause: 2, seekforward: 1 })
-  expect(buttons.diag().lastAction?.name).toBe('seekforward')
+  expect(buttons.diag().log.map((a) => a.name)).toEqual(['seekforward', 'pause', 'pause', 'play', 'play'])
 })
 
 test('a rejected play() is recorded by error name, and a later tap tries again', async () => {
@@ -192,6 +193,81 @@ test('another media element on the page stopping makes it claim the session agai
   expect(handlers.get('play')).toBeTypeOf('function')
   other.remove()
   buttons.stop()
+})
+
+// --- the action log, and seekto --------------------------------------------------------
+
+async function carAt(position: number) {
+  fakeAudio()
+  let t = 1000
+  const player = { ...fakePlayer(), position: () => ({ position, duration: 6000, moving: true }) }
+  const buttons = createCarButtons(player, { now: () => t })
+  await buttons.start()
+  const press = (action: MediaSessionAction, details: object = {}, afterMs = 5000) => {
+    t += afterMs
+    handlers.get(action)!({ action, ...details })
+  }
+  return { player, buttons, press }
+}
+
+test('the last 5 actions are kept with their details, newest first', async () => {
+  const { buttons, press } = await carAt(100)
+  press('nexttrack')
+  press('nexttrack')
+  press('seekforward', { seekOffset: 30 })
+  press('seekto', { seekTime: 754.2, fastSeek: true })
+  press('seekto', { seekTime: 0, fastSeek: false })
+  press('previoustrack')
+  expect(buttons.diag().log).toEqual([
+    { name: 'previoustrack', at: 31_000 },
+    { name: 'seekto', at: 26_000, seekTime: 0, fastSeek: false, asPrevious: true },
+    { name: 'seekto', at: 21_000, seekTime: 754.2, fastSeek: true },
+    { name: 'seekforward', at: 16_000, seekOffset: 30 },
+    { name: 'nexttrack', at: 11_000 },
+  ])
+  expect(buttons.diag().actions).toMatchObject({ nexttrack: 2, seekto: 2 })
+  buttons.stop()
+})
+
+test('seekto is a real seek; without a time it only gets logged', async () => {
+  const { player, buttons, press } = await carAt(100)
+  press('seekto', { seekTime: 754.2 })
+  expect(player.seekTo).toHaveBeenLastCalledWith(754.2)
+  press('seekto')
+  expect(player.seekTo).toHaveBeenCalledTimes(1)
+  expect(player.seekBy).not.toHaveBeenCalled()
+  expect(buttons.diag().actions.seekto).toBe(2)
+  buttons.stop()
+})
+
+test('a lone seekto 0 well into the video is the car\'s "previous": −10 s, each time it\'s pressed', async () => {
+  const { player, buttons, press } = await carAt(100)
+  press('seekto', { seekTime: 0 })
+  press('seekto', { seekTime: 0 }, 300) // pressed again at once: never the start of the film
+  press('seekto', { seekTime: 0.4, fastSeek: false }, 300)
+  expect(player.seekBy.mock.calls).toEqual([[-10], [-10], [-10]])
+  expect(player.seekTo).not.toHaveBeenCalled()
+  buttons.stop()
+})
+
+test('a seekto 0 that is a drag, or near the start, really goes to the start', async () => {
+  const deep = await carAt(100)
+  deep.press('seekto', { seekTime: 0, fastSeek: true })
+  deep.press('seekto', { seekTime: 0 }, 200) // the finger lifted
+  deep.press('seekto', { seekTime: 40 }) // a drag without fastSeek
+  deep.press('seekto', { seekTime: 12 }, 200)
+  deep.press('seekto', { seekTime: 0 }, 200)
+  expect(deep.player.seekTo.mock.calls).toEqual([[0], [0], [40], [12], [0]])
+  expect(deep.player.seekBy).not.toHaveBeenCalled()
+  deep.press('seekto', { seekTime: 0 }) // 5 s later: a press again
+  expect(deep.player.seekBy).toHaveBeenCalledWith(-10)
+  deep.buttons.stop()
+
+  const near = await carAt(12)
+  near.press('seekto', { seekTime: 0 })
+  expect(near.player.seekTo).toHaveBeenCalledWith(0)
+  expect(near.player.seekBy).not.toHaveBeenCalled()
+  near.buttons.stop()
 })
 
 // --- Emby's layer: the loop and the session in the top page (same origin) ------------

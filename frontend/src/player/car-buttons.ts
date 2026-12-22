@@ -1,4 +1,5 @@
 import { createMicHold, type MicDiag, type MicNavigator } from './car-mic'
+import { createRestartDetector } from './car-seekto'
 import { createPositionReporter, type PositionDiag, type VideoPosition } from './car-position'
 
 /** Optional (off by default, a switch in the settings sheet): the car's media card and its
@@ -22,8 +23,9 @@ import { createPositionReporter, type PositionDiag, type VideoPosition } from '.
  *   resolved (set before, the car didn't pick them up).
  * - playbackState stays 'playing' the whole time the switch is on, whatever the video
  *   does: Chrome offers controls only for a session that plays.
- * - Every handler is set (play, pause, stop, previous/next = −10/+10 s); the card's
- *   button only ever sends "play", so play and pause both toggle.
+ * - Every handler is set (play, pause, stop, previous/next = −10/+10 s, seekto); the
+ *   card's button only ever sends "play", so play and pause both toggle. A `seekto` to the
+ *   start may be the car's "previous" (car-seekto.ts).
  * - The video's own position and length are set too (car-position.ts), or the card's
  *   progress bar follows the 10 s loop.
  * - Metadata, state and handlers are set again when another media element on the page
@@ -66,6 +68,8 @@ const SEEK_S = 10
 const REPLAY_DELAY_MS = 300
 const REPLAY_MAX = 5
 const REPLAY_WINDOW_MS = 30_000
+/** Actions kept for the stats panel. */
+const LOG_MAX = 5
 const REASSERT_MS = [500, 2000, 5000]
 /** The top window's property holding the loop across hand-offs. */
 export const TOP_LOOP_KEY = '__bsfCarLoop'
@@ -206,8 +210,21 @@ export interface CarButtonsPlayer {
   play(): void
   pause(): void
   seekBy(seconds: number): void
+  /** To a position in the video, in seconds. */
+  seekTo(seconds: number): void
   /** Where the video is, for the card's progress bar. */
   position?(): VideoPosition
+}
+
+/** One Media Session action as the browser gave it. */
+export interface CarAction {
+  name: string
+  at: number
+  seekTime?: number
+  seekOffset?: number
+  fastSeek?: boolean
+  /** A `seekto` taken as "previous" (car-seekto.ts). */
+  asPrevious?: boolean
 }
 
 /** What the loop and the Media Session did, for one photo of the stats panel in the
@@ -228,9 +245,9 @@ export interface CarMediaDiag {
   play: 'none' | 'pending' | 'ok' | string
   /** The loop element's paused state (undefined before it exists). */
   elPaused?: boolean
-  /** Media Session actions received: count per action, and the last one. */
+  /** Media Session actions received: count per action, and the last few, newest first. */
   actions: Record<string, number>
-  lastAction?: { name: string; at: number }
+  log: readonly CarAction[]
   /** The playbackState we last declared. */
   state: MediaSessionPlaybackState | 'unset'
   /** Unasked pauses of the loop, and the re-plays they got. */
@@ -303,10 +320,13 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     host: host.where,
     play: 'none',
     actions: {},
+    log: [],
     state: 'unset',
     carPauses: 0,
     replays: 0,
   }
+
+  const isRestart = createRestartDetector()
 
   const toggle = () => (player.paused() ? player.play() : player.pause())
 
@@ -383,12 +403,31 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     if (src && on && !detached) session.metadata = new host.Metadata({ ...info, artwork: [{ src }] })
   }
 
-  function action(name: string, run: () => void): MediaSessionActionHandler {
-    return () => {
-      diag.actions[name] = (diag.actions[name] ?? 0) + 1
-      diag.lastAction = { name, at: now() }
-      run()
+  function received(name: string, d: Partial<MediaSessionActionDetails> = {}): CarAction {
+    diag.actions[name] = (diag.actions[name] ?? 0) + 1
+    const entry: CarAction = { name, at: now() }
+    if (d.seekTime != null) entry.seekTime = d.seekTime
+    if (d.seekOffset != null) entry.seekOffset = d.seekOffset
+    if (d.fastSeek != null) entry.fastSeek = d.fastSeek
+    diag.log = [entry, ...diag.log].slice(0, LOG_MAX)
+    return entry
+  }
+
+  function action(name: string, run: (d: MediaSessionActionDetails) => void): MediaSessionActionHandler {
+    return (d) => {
+      received(name, d)
+      run(d)
     }
+  }
+
+  /** The card's bar, or its "previous" (car-seekto.ts). */
+  const seekTo: MediaSessionActionHandler = (d) => {
+    const entry = received('seekto', d)
+    if (d.seekTime == null || !Number.isFinite(d.seekTime)) return
+    if (isRestart(d, player.position?.().position, entry.at)) {
+      entry.asPrevious = true
+      player.seekBy(-SEEK_S)
+    } else player.seekTo(d.seekTime)
   }
 
   function handlers(set: boolean) {
@@ -397,10 +436,11 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       ['play', action('play', toggle)], // all the car's button sends
       ['pause', action('pause', toggle)],
       ['stop', action('stop', () => player.pause())],
-      ['seekbackward', (d) => action('seekbackward', () => player.seekBy(-(d.seekOffset ?? SEEK_S)))(d)],
-      ['seekforward', (d) => action('seekforward', () => player.seekBy(d.seekOffset ?? SEEK_S))(d)],
+      ['seekbackward', action('seekbackward', (d) => player.seekBy(-(d.seekOffset ?? SEEK_S)))],
+      ['seekforward', action('seekforward', (d) => player.seekBy(d.seekOffset ?? SEEK_S))],
       ['previoustrack', action('previoustrack', () => player.seekBy(-SEEK_S))],
       ['nexttrack', action('nexttrack', () => player.seekBy(SEEK_S))],
+      ['seekto', seekTo],
     ]
     for (const [name, handler] of actions) {
       try {

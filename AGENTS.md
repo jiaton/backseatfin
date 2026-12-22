@@ -714,7 +714,7 @@ hand, with Undo.
          `/api/tube/image`), album "BackseatFin". playbackState stays `playing` the
          whole time the switch is on, whatever the video does (Chrome offers controls
          only for a playing session); every handler is set (play, pause, stop, prev/next
-         = −10/+10 s), and `play` and `pause` both toggle (the card only ever sends `play`);
+         = −10/+10 s, seekbackward/seekforward, `seekto`), and `play` and `pause` both toggle (the card only ever sends `play`);
          metadata/handlers only after play() resolves; set again when another media
          element on the page stops and once the microphone is granted. A native pause
          of the loop counts as a press and is re-played 300 ms later, at most 5 times in
@@ -727,6 +727,11 @@ hand, with Undo.
          `HOLD_RATE` (1e-6): rate 0 throws a TypeError, a tiny one publishes a position
          that doesn't move (Chromium 153, read over MPRIS; the Tesla reads it too). Live or unknown length = an
          infinite duration; clearing would bring the loop's bar back.
+       - **takes a lone `seekto` ~0 as "previous"** (`car-seekto.ts`): −10 s when more than
+         15 s in and not part of a drag (`fastSeek`, or a different `seekto` within 2 s);
+         any other `seekto` is a real seek. In the car the first press of previous did
+         nothing (1.7.x, 2026-12-22), probably a "restart this track" sent as `seekto` 0; that
+         is **not confirmed yet**: the stats panel's `last` line shows what arrived.
        - with "Use the microphone" on, **holds the microphone open** (`car-mic.ts: holdMic()/releaseMic()`):
          `getUserMedia({audio: true})` synchronously in a tap, right after the loop's
          play(): on switching on, and on the first tap with the switch already on. At page
@@ -761,7 +766,7 @@ hand, with Undo.
          host top/frame, whose metadata the session holds now; play() result or error
          name, loop playing/paused, the declared state, `mic perm granted · gUM ok ·
          open 3s` (or `closed 8s ago`, `never opened`, the error name; `mic –` before
-         the switch was ever on; `mic off` with "Use the microphone" off, the default); the actions received, car pauses and re-plays; the position state as last set
+         the switch was ever on; `mic off` with "Use the microphone" off, the default); the actions received (counts, car pauses and re-plays); `last` = the last 5 with their details and the time; the position state as last set
          (`position 1:40 / 10:00 · rate 1`, `(held)`, `live`, `cleared` or the error name).
        - **Ruled out** (1.2.1–1.2.6, each tried in the car, none brought the card): the
          silent loop + Media Session alone; an audible synthetic tone before it (0.4 s,

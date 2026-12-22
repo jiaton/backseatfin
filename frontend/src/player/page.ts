@@ -639,6 +639,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     play: () => void video.play(),
     pause: () => video.pause(),
     seekBy: (s) => (video.currentTime += s),
+    seekTo: (s) => (video.currentTime = s),
     position: () => ({ position: video.currentTime, duration: video.duration, moving: !video.paused && video.readyState >= 4 && !video.buffering }),
   }, { mic: loadCarMic() })
   // Needs a tap before it may play: tried now, then on every tap until it runs. start()

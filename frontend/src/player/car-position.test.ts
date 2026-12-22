@@ -115,7 +115,7 @@ async function playing(duration = 600) {
   const position = (): VideoPosition => ({ position: v.currentTime, duration: v.duration, moving: !v.paused && v.readyState >= 4 && !v.buffering })
   const b = createCarButtons({
     title: 'Film', artist: 'Emby', paused: () => v.paused, play: () => void v.play(), pause: () => v.pause(),
-    seekBy: (s) => (v.currentTime += s), position,
+    seekBy: (s) => (v.currentTime += s), seekTo: (s) => (v.currentTime = s), position,
   })
   for (const type of ['playing', 'pause']) v.addEventListener(type, () => b.sync())
   for (const type of ['waiting', 'seeked', 'durationchange']) v.addEventListener(type, () => b.syncPosition())
