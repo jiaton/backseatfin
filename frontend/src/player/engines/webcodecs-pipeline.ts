@@ -2,6 +2,7 @@ import { avcCodecString } from './annexb'
 import { type AacConfig, type AudioSample, TsDemuxer, type VideoSample } from './mpegts'
 
 import { AAC_CODEC, H264_CODEC } from './detect'
+import { drawFrame, type Rotation } from './rotation'
 import { splicedDemuxer } from './splice'
 import type { EngineCallbacks, EngineErrorKind, EngineStats, StreamEngine } from './types'
 
@@ -102,6 +103,9 @@ export interface InputStats {
    * stretch of the stream not held back), kbit/s, and how many such measurements. */
   networkKbps?: number
   networkSamples?: number
+  /** The stream's own bitrate, from an input that knows it (a file is read ahead of what
+   * it hands on, so bytes arriving per media second would say too much). */
+  streamKbps?: number
 }
 
 /** The decoding half of a WebCodecs engine. An input (WebSocket, HLS) feeds it MPEG-TS
@@ -110,6 +114,10 @@ export interface Pipeline extends StreamEngine {
   push(bytes: Uint8Array): void
   pushVideo(sample: VideoSample, config: VideoDecoderConfig): void
   pushAudio(sample: AudioSample): void
+  /** Counts bytes an input reads itself (a file's range reads) instead of push()ing. */
+  received(bytes: number): void
+  /** Turns the picture this far clockwise (a file's rotation metadata; 0 otherwise). */
+  setRotation(rotation: Rotation): void
   /** End of input: emit what the demuxer still holds. */
   flush(): void
   /** Seconds the stream's first picture lies *after* the requested start (negative:
@@ -188,6 +196,7 @@ export function createPipeline(canvas: HTMLCanvasElement, cb: EngineCallbacks, o
   let lateFrames = 0
   let skippedChunks = 0
   let startOffset = 0
+  let rotation: Rotation = 0
   let lastReceived: number | null = null // pts of the newest video received
   let fedUpTo = Number.NEGATIVE_INFINITY // pts of the newest video handed to the decoder
   let lastAudioEnd: number | null = null // where the newest sound received ends
@@ -612,11 +621,7 @@ export function createPipeline(canvas: HTMLCanvasElement, cb: EngineCallbacks, o
       due = frames.shift()!
     }
     if (!due) return
-    if (canvas.width !== due.displayWidth || canvas.height !== due.displayHeight) {
-      canvas.width = due.displayWidth
-      canvas.height = due.displayHeight
-    }
-    ctx2d?.drawImage(due, 0, 0)
+    drawFrame(canvas, ctx2d, due, rotation)
     lastDrawnTs = due.timestamp / 1e6
     due.close()
     lastFrameAt = performance.now()
@@ -681,6 +686,11 @@ export function createPipeline(canvas: HTMLCanvasElement, cb: EngineCallbacks, o
     }
   }
 
+  const countArrival = (bytes: number) => {
+    arrivals.push({ at: performance.now(), bytes, media: lastReceived })
+    if (arrivals.length > 4000) arrivals.splice(0, 2000)
+  }
+
   const pipeline: Pipeline = {
     pushVideo: onVideo,
     pushAudio: onAudio,
@@ -693,8 +703,16 @@ export function createPipeline(canvas: HTMLCanvasElement, cb: EngineCallbacks, o
       } catch (err) {
         fail(`demux: ${err instanceof Error ? err.message : String(err)}`, 'decode')
       }
-      arrivals.push({ at: performance.now(), bytes: bytes.length, media: lastReceived })
-      if (arrivals.length > 4000) arrivals.splice(0, 2000)
+      countArrival(bytes.length)
+    },
+    received: (bytes) => {
+      if (destroyed) return
+      if (starved) lastFrameAt = performance.now() // data still coming: not a stall
+      bytesTotal += bytes
+      countArrival(bytes)
+    },
+    setRotation: (degrees) => {
+      rotation = degrees
     },
     flush: () => demuxer.flush(),
     setStartOffset: (seconds) => {

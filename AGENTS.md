@@ -874,7 +874,9 @@ file: no transcoding, no BackseatFin server, no Immich API key (`docs/immich.md`
   engine through `PlaybackSource.engineFactory`: `engines/file-engine.ts` reads the file by
   range requests with mediabunny (MPL-2.0, in its own chunk; license in `public/vendor/`),
   ≤ 12 s ahead, into the shared WebCodecs pipeline (`pushVideo`/`pushAudio`,
-  `startPosition`). Any codec the browser decodes, AAC-LC sound or none. `fixedQuality`: no
+  `startPosition`). Any codec the browser decodes, AAC-LC sound or none. The track's
+  rotation (clockwise degrees) turns the drawing (`engines/rotation.ts`), and sizes are the
+  displayed ones. `fixedQuality`: no
   quality levels or advice.
 - No personal hosts in code: addresses only through `IMMICH_URL` and the user's own proxy.
 

@@ -2,6 +2,7 @@ import { EncodedPacketSink, Input, MP4, QTFF, UrlSource, type EncodedPacket } fr
 import { sleep } from './hls-engine'
 import { splitStart } from './hls'
 import type { AacConfig } from './mpegts'
+import { normalizeRotation } from './rotation'
 import type { EngineCallbacks, StreamEngine } from './types'
 import { createPipeline, type Pipeline } from './webcodecs-pipeline'
 
@@ -14,7 +15,20 @@ class FileResponseError extends Error {
   }
 }
 
-function openFile(url: string) {
+/** Reports the body's bytes as they're read. The response stays the same object: the
+ * reader also looks at its url, type and headers. */
+function countBytes(response: Response, onBytes: (bytes: number) => void) {
+  const body = response.body?.pipeThrough(new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    transform(chunk, controller) {
+      onBytes(chunk.length)
+      controller.enqueue(chunk)
+    },
+  }))
+  if (body) Object.defineProperty(response, 'body', { value: body })
+  return response
+}
+
+function openFile(url: string, onBytes?: (bytes: number) => void) {
   return new Input({
     formats: [MP4, QTFF],
     source: new UrlSource(url, {
@@ -24,7 +38,7 @@ function openFile(url: string) {
       fetchFn: async (input, init) => {
         const result = await fetch(input, init)
         if (!result.ok) throw new FileResponseError(result.status)
-        return result
+        return onBytes ? countBytes(result, onBytes) : result
       },
     }),
   })
@@ -61,7 +75,7 @@ function aacConfig(config: AudioDecoderConfig | null): AacConfig {
 export function createFileEngine(canvas: HTMLCanvasElement, url: string, cb: EngineCallbacks): StreamEngine {
   const { url: file, start } = splitStart(url)
   const pipeline = createPipeline(canvas, cb, { reorder: true, startPosition: start })
-  const input = openFile(file)
+  const input = openFile(file, pipeline.received)
   const abort = new AbortController()
   pipeline.onDestroy = () => {
     abort.abort()
@@ -94,12 +108,16 @@ async function feed(
 async function readFile(input: Input, start: number, pipeline: Pipeline, signal: AbortSignal) {
   const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()])
   if (!video) throw new Error('Immich file has no video track')
-  const [videoConfig, audioConfig, origin] = await Promise.all([
+  const [videoConfig, audioConfig, origin, rotation] = await Promise.all([
     video.getDecoderConfig(),
     audio?.getDecoderConfig(),
     video.getFirstTimestamp(),
+    video.getRotation(),
   ])
   if (!videoConfig) throw new Error('Immich video codec is unsupported')
+  // Phones film sideways and only note how to turn the picture (clockwise, as mediabunny
+  // reports it); the decoder's frames come out as filmed.
+  pipeline.setRotation(normalizeRotation(rotation))
   const audioParams = audio ? aacConfig(audioConfig ?? null) : null
   const picture = new EncodedPacketSink(video)
   const sound = audio && new EncodedPacketSink(audio)
@@ -107,15 +125,20 @@ async function readFile(input: Input, start: number, pipeline: Pipeline, signal:
   const [key, firstAudio] = await Promise.all([picture.getKeyPacket(target), sound?.getPacket(target)])
   const firstVideo = key ?? (await picture.getFirstKeyPacket())
   const position = () => target + pipeline.elapsed()
-  let decodeTime = (firstVideo?.timestamp ?? origin) - origin
+  const from = (firstVideo?.timestamp ?? origin) - origin
+  let decodeTime = from
+  let fed = 0 // bytes of picture and sound handed on
   await Promise.all([
     feed(picture, firstVideo, position, (packet) => {
       pipeline.pushVideo({ pts: packet.timestamp - origin, dts: decodeTime, key: packet.type === 'key', data: packet.data }, videoConfig)
       decodeTime += packet.duration
+      fed += packet.byteLength
+      if (decodeTime - from >= 0.4) pipeline.inputStats.streamKbps = Math.round((fed * 8) / (decodeTime - from) / 1000)
     }, signal),
     sound && audioParams
       ? feed(sound, firstAudio ?? (await sound.getFirstPacket()), position, (packet) => {
         pipeline.pushAudio({ pts: packet.timestamp - origin, data: packet.data, config: audioParams })
+        fed += packet.byteLength
       }, signal)
       : undefined,
   ])

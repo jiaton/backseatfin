@@ -7,6 +7,7 @@ same origin, so Immich checks access on every request. The prototype has no Immi
 API keys, account enrollment, or separate media server.
 
 This path supports browser-decodable video and AAC-LC audio, as well as silent videos.
+A phone's rotation metadata is honoured, so portrait clips play upright.
 It does not transcode or expose a quality picker. When Immich uses its HLS viewer, Play
 still hands off to the separate playback-file endpoint. Assets that Immich can only
 serve through real-time transcode, public share links, and panorama video are outside
