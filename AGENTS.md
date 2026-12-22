@@ -197,7 +197,11 @@ count are in memory by design.
   every channel and playlist at least one profile follows (each once, however many
   follow it), runs the due playlist removals (Google), then prunes the image cache.
 - The container drops to `PUID:PGID` (`backend/entrypoint.sh`, default 1000:1000) after
-  updating yt-dlp (`YTDLP_AUTO_UPDATE`).
+  updating yt-dlp (`YTDLP_AUTO_UPDATE`). The update installs `yt-dlp[default]` with its
+  dependencies, never `--no-deps yt-dlp`: each release needs one exact `yt-dlp-ejs` (the JS
+  challenge solver), and with another one formats go missing. Other packages move only when
+  yt-dlp needs them newer. At startup `tube/ytdlp_version.py` logs both versions, as a
+  WARNING when they don't match (`tests/test_ytdlp_version.py` checks the command too).
 - Streams: `-re` paced; the WS route closes the generator with `aclosing` so ffmpeg dies
   with the socket. Every URL input gets `-reconnect` (`_RECONNECT`): YouTube resets long
   connections, and without it a reset on the sound input left silent video playing on. Emby input = the original file via `/Videos/{id}/stream?static=true`

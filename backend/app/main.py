@@ -17,6 +17,7 @@ from app.tube.google_routes import router as google_router
 from app.tube.inbox_routes import router as tube_inbox_router
 from app.tube.library_routes import router as tube_library_router
 from app.tube.routes import router as tube_router
+from app.tube.ytdlp_version import log_versions
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("backseatfin")
@@ -61,6 +62,7 @@ def _first_start_code() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    log_versions()
     init_db()
     _first_start_code()
     subtitle_cache.prune()
