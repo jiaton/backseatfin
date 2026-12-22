@@ -1,10 +1,10 @@
-import { QueryState } from '@/components/ui/query-state'
 import { Play } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { usePlaylist } from '@/features/tube/api/use-browse'
 import { FollowPlaylistButton } from '@/features/tube/components/follow-playlist-button'
 import { TubePage } from '@/features/tube/components/tube-page'
+import { TubeQueryState } from '@/features/tube/components/tube-query-state'
 import { VideoRow } from '@/features/tube/components/video-row'
 import { playerHref, playlistPath, playlistTitle } from '@/features/tube/lib/format'
 import { useTubeT } from '@/features/tube/lib/strings'
@@ -14,7 +14,7 @@ export function TubePlaylistScreen({ id }: { id: string }) {
   const page = usePlaylist(id)
   return (
     <TubePage>
-      <QueryState query={page}>
+      <TubeQueryState query={page}>
         {({ playlist, videos, following }) => (
           <div className="flex max-w-5xl flex-col gap-5">
             <div className="flex flex-wrap items-center gap-5">
@@ -38,7 +38,7 @@ export function TubePlaylistScreen({ id }: { id: string }) {
             {videos.map((v) => <VideoRow key={v.id} video={v} list={`playlist:${playlist.id}`} />)}
           </div>
         )}
-      </QueryState>
+      </TubeQueryState>
     </TubePage>
   )
 }

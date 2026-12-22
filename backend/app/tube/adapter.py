@@ -1,6 +1,7 @@
 """yt-dlp implementation of TubeSourcePort — the only module here that imports yt_dlp."""
 
 import logging
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, quote_plus, urlparse
 
@@ -18,6 +19,7 @@ from app.tube.ports import (
     PlaylistPage,
     SearchKind,
     SearchResults,
+    TubeBlockedError,
     TubeUnavailableError,
     VideoCard,
     VideoDetails,
@@ -30,6 +32,13 @@ _FLAT = {**_BASE, "extract_flat": "in_playlist"}
 # YouTube's search filters (the "sp" parameter of its results page).
 _SEARCH_FILTER = {SearchKind.CHANNELS: "EgIQAg%3D%3D", SearchKind.PLAYLISTS: "EgIQAw%3D%3D"}
 _HIDDEN_TITLES = {"[Private video]", "[Deleted video]"}
+# How YouTube words its bot check (lower case, straight apostrophes).
+_BOT_CHECK = ("confirm you're not a bot", "this helps protect our community")
+
+
+def _is_bot_check(message: str) -> bool:
+    text = message.replace("\u2019", "'").lower()
+    return any(wording in text for wording in _BOT_CHECK)
 
 
 def _abs(url: str | None) -> str | None:
@@ -97,6 +106,8 @@ class YtDlpTube:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=False)
         except DownloadError as e:
+            if _is_bot_check(str(e)):
+                raise TubeBlockedError("YouTube asked the server to confirm it's not a bot") from e
             raise TubeUnavailableError(str(e).removeprefix("ERROR: ")) from e
         if not info:
             raise TubeUnavailableError(f"nothing at {url}")
@@ -125,8 +136,9 @@ class YtDlpTube:
             for e in entries if e.get("id")
         ])
 
-    def video(self, video_id: str) -> VideoDetails:
-        info = self._extract(f"https://www.youtube.com/watch?v={video_id}", _BASE)
+    def video(self, video_id: str, clients: Sequence[str] | None = None) -> VideoDetails:
+        opts = {**_BASE, "extractor_args": {"youtube": {"player_client": list(clients)}}} if clients else _BASE
+        info = self._extract(f"https://www.youtube.com/watch?v={video_id}", opts)
         formats = [
             MediaFormat(
                 format_id=str(f["format_id"]), url=f["url"],

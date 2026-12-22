@@ -41,9 +41,14 @@ class FakeSource:
         self.playlist_videos = [VideoCard("aaaaaaaaaaa", "First added"), VideoCard("bbbbbbbbbbb", "Second added")]
         self.channel_videos = [VideoCard(VID, "BBB", duration_seconds=635)]
         self.search_videos: list[VideoCard] = []
+        self.fail: list[Exception] = []  # what the next video() calls raise, in order
+        self.clients: list = []
 
-    def video(self, video_id):
+    def video(self, video_id, clients=None):
         self.video_calls += 1
+        self.clients.append(clients)
+        if self.fail:
+            raise self.fail.pop(0)
         return _details(self.live, tag=str(self.video_calls))
 
     def channel(self, channel_id, limit):

@@ -814,6 +814,38 @@
         "title": "TrackOut",
         "type": "object"
       },
+      "TubeBlockedDetail": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "const": "youtube_blocked",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "TubeBlockedDetail",
+        "type": "object"
+      },
+      "TubeBlockedOut": {
+        "description": "503: YouTube's bot check stopped the server; it usually lets it through again\nwithin a minute. Never 401/403 (fail2ban), nor 404: the video is there.",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/TubeBlockedDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "TubeBlockedOut",
+        "type": "object"
+      },
       "TubeCaptionTrackOut": {
         "properties": {
           "auto": {
@@ -2658,6 +2690,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Channel",
@@ -2733,6 +2775,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Follow Channel",
@@ -3123,6 +3175,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Next Video",
@@ -3165,6 +3227,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Playlist",
@@ -3245,7 +3317,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GoogleErrorOut"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/GoogleErrorOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TubeBlockedOut"
+                    }
+                  ],
+                  "title": "Response 503 Follow Playlist Api Tube Playlists  Playlist Id  Follow Put"
                 }
               }
             },
@@ -3511,6 +3591,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Search",
@@ -3553,6 +3643,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Send",
@@ -3613,6 +3713,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Video",
@@ -3669,6 +3779,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Captions",
@@ -3714,6 +3834,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBlockedOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Progress",

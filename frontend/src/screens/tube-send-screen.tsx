@@ -8,6 +8,7 @@ import { sendErrorKey, useInbox, useLinkTarget, useSendToCar } from '@/features/
 import { InstallHint, LinkField, RecentSends, SendPreview, SentCard } from '@/features/tube/components/send-parts'
 import { firstLink } from '@/features/tube/lib/share'
 import { useTubeT } from '@/features/tube/lib/strings'
+import { isYoutubeBlocked } from '@/lib/api/client'
 import { navigate } from '@/lib/router'
 
 /** The phone's "Send to car" page. YouTube's Share opens it (installed as an app: the
@@ -40,7 +41,12 @@ export function TubeSendScreen({ shared }: { shared: string }) {
     (text.trim() && !link ? 'sendNoLink' : null) ||
     (target.data && target.data.kind !== 'video' ? 'sendOnlyVideo' : null) ||
     (target.isError ? 'sendNoLink' : null)
-  const failed = send.error && !sendErrorKey(send.error) ? t('sendFailed', { message: send.error.message }) : null
+  const blocked = isYoutubeBlocked(send.error ?? video.error)
+  const failed = blocked
+    ? t('youtubeBlocked')
+    : send.error && !sendErrorKey(send.error)
+      ? t('sendFailed', { message: send.error.message })
+      : null
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-xl flex-col gap-5 px-4 pb-10">
@@ -57,13 +63,13 @@ export function TubeSendScreen({ shared }: { shared: string }) {
           <h1 className="sr-only">{t('sendTitle')}</h1>
           {video.data ? (
             <SendPreview video={video.data.video} shared={!!shared && text === shared} />
-          ) : link && !refusal ? (
+          ) : link && !refusal && !blocked ? (
             <p role="status" className="flex items-center gap-2 text-base text-muted-foreground">
               <LoaderCircle aria-hidden className="size-5 animate-spin" />
               {t('lookingUp')}
             </p>
           ) : (
-            !refusal && <p className="text-base text-muted-foreground">{t('sendEmpty')}</p>
+            !refusal && !blocked && <p className="text-base text-muted-foreground">{t('sendEmpty')}</p>
           )}
           {refusal && (
             <p role="alert" className="text-base text-destructive">

@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 
-import { ApiError, isUnauthorized } from '@/lib/api/client'
+import { ApiError, isUnauthorized, isYoutubeBlocked } from '@/lib/api/client'
 
 export const SESSION_KEY = ['auth', 'session'] as const
 
@@ -16,7 +16,11 @@ export function createQueryClient() {
     defaultOptions: {
       queries: {
         // Don't retry 4xx: retrying a 401 only piles up entries in the fail2ban log.
-        retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+        // Nor YouTube's bot check: the server has just tried three times, and more requests
+        // only prolong it. Trying again is the viewer's button.
+        retry: (count, error) => !(error instanceof ApiError && error.status < 500) && !isYoutubeBlocked(error) && count < 2,
+        refetchOnWindowFocus: (query) => !isYoutubeBlocked(query.state.error),
+        refetchOnReconnect: (query) => !isYoutubeBlocked(query.state.error),
       },
     },
   })

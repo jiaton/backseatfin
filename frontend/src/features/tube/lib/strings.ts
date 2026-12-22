@@ -123,6 +123,8 @@ const en = {
   needsOtherAccount: "No longer in your Google account (deleted, or another account's)",
   shelfEmpty: 'No videos to show right now',
   googleBusy: 'Google is busy. Try again later.',
+  youtubeBlocked: 'YouTube blocked the server for a moment. Try again in a minute.',
+  retry: 'Retry',
 }
 export type TubeKey = keyof typeof en
 /** Every key (for tests). */
@@ -247,6 +249,8 @@ const zh: Record<TubeKey, string> = {
   needsOtherAccount: '已不在你的 Google 账号里（已删除，或属于另一个账号）',
   shelfEmpty: '现在没有可显示的视频',
   googleBusy: 'Google 正忙，请稍后再试。',
+  youtubeBlocked: 'YouTube 暂时拦截了服务器，请一分钟后再试。',
+  retry: '重试',
 }
 
 const es: Record<TubeKey, string> = {
@@ -368,6 +372,8 @@ const es: Record<TubeKey, string> = {
   needsOtherAccount: 'Ya no está en tu cuenta de Google (eliminada o de otra cuenta)',
   shelfEmpty: 'Ahora no hay vídeos que mostrar',
   googleBusy: 'Google está ocupado. Inténtalo más tarde.',
+  youtubeBlocked: 'YouTube ha bloqueado el servidor por un momento. Inténtalo de nuevo en un minuto.',
+  retry: 'Reintentar',
 }
 
 const ja: Record<TubeKey, string> = {
@@ -489,6 +495,8 @@ const ja: Record<TubeKey, string> = {
   needsOtherAccount: 'Google アカウントにありません（削除されたか、別のアカウントのもの）',
   shelfEmpty: '今は表示できる動画がありません',
   googleBusy: 'Google が混み合っています。後でもう一度お試しください。',
+  youtubeBlocked: 'YouTube がサーバーを一時的にブロックしました。1 分ほどしてからもう一度お試しください。',
+  retry: '再試行',
 }
 
 const ko: Record<TubeKey, string> = {
@@ -610,6 +618,8 @@ const ko: Record<TubeKey, string> = {
   needsOtherAccount: '내 Google 계정에 더 이상 없음(삭제되었거나 다른 계정의 것)',
   shelfEmpty: '지금은 표시할 동영상이 없습니다',
   googleBusy: 'Google이 사용 중입니다. 나중에 다시 시도하세요.',
+  youtubeBlocked: 'YouTube가 서버를 잠시 차단했습니다. 1분 후에 다시 시도해 주세요.',
+  retry: '다시 시도',
 }
 
 const de: Record<TubeKey, string> = {
@@ -731,6 +741,8 @@ const de: Record<TubeKey, string> = {
   needsOtherAccount: 'Nicht mehr in deinem Google-Konto (gelöscht oder aus einem anderen Konto)',
   shelfEmpty: 'Im Moment keine Videos zum Anzeigen',
   googleBusy: 'Google ist ausgelastet. Versuch es später noch einmal.',
+  youtubeBlocked: 'YouTube hat den Server kurz blockiert. Versuch es in einer Minute noch einmal.',
+  retry: 'Erneut versuchen',
 }
 
 export const TUBE_TABLES: Record<Lang, Record<TubeKey, string>> = { en, zh, es, ja, ko, de }

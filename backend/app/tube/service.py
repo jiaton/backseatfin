@@ -10,6 +10,7 @@ from pathlib import Path
 from app.stream.ports import (
     OutputFormat,
     ResolvedInput,
+    SourceBlockedError,
     SourceUnavailableError,
     StreamRequest,
     StreamSpec,
@@ -25,6 +26,7 @@ from app.tube.ports import (
     PlaylistPage,
     SearchKind,
     SearchResults,
+    TubeBlockedError,
     TubeSourcePort,
     TubeUnavailableError,
     TubeWebPort,
@@ -32,6 +34,7 @@ from app.tube.ports import (
     VideoDetails,
 )
 from app.tube.urls import CHANNEL_ID, PLAYLIST_ID, VIDEO_ID, is_youtube_caption, is_youtube_image
+from app.tube.video_loader import VIEWER_ATTEMPTS, VideoLoader
 
 log = logging.getLogger(__name__)
 
@@ -44,10 +47,20 @@ VIDEO_DEFAULT_TTL_S = 3600
 SEARCH_LIMIT = 30
 LIST_LIMIT = 60
 IMAGE_CACHE_FILES = 4000
+# The API's and the stream's reason for a bot check; the app words it.
+BLOCKED_REASON = "youtube_blocked"
 
 
 class InvalidIdError(Exception):
     pass
+
+
+def _video_ttl(d: VideoDetails) -> float:
+    return max(60.0, d.expires_at - time.time() - URL_MARGIN_S) if d.expires_at else VIDEO_DEFAULT_TTL_S
+
+
+def _source_error(e: Exception) -> SourceUnavailableError:
+    return SourceBlockedError(BLOCKED_REASON) if isinstance(e, TubeBlockedError) else SourceUnavailableError(str(e))
 
 
 def _check(pattern, value: str, what: str) -> str:
@@ -62,7 +75,7 @@ class TubeService:
         self._web = web
         self._image_dir = image_dir
         self._searches: TtlCache[SearchResults] = TtlCache(200)
-        self._videos: TtlCache[VideoDetails] = TtlCache(300)
+        self._videos = VideoLoader(lambda video_id, clients: self._source.video(video_id, clients), _video_ttl)
         self._channels: TtlCache[ChannelPage] = TtlCache(200)
         self._playlists: TtlCache[PlaylistPage] = TtlCache(100)
         self._captions: TtlCache[list[Cue]] = TtlCache(50)
@@ -78,12 +91,19 @@ class TubeService:
         )
 
     async def video(self, video_id: str) -> VideoDetails:
+        """For a viewer who is waiting: a bot check is tried again (video_loader.py)."""
+        return await self._videos.load(_check(VIDEO_ID, video_id, "video"))
+
+    async def card(self, video_id: str) -> VideoCard:
+        """Just what the video is, for the progress reports every 10 s of playing: never
+        asks YouTube again for a video whose stream URLs merely expired, and asks once,
+        not at all while it's blocked."""
         _check(VIDEO_ID, video_id, "video")
-
-        def ttl(d: VideoDetails) -> float:
-            return max(60.0, d.expires_at - time.time() - URL_MARGIN_S) if d.expires_at else VIDEO_DEFAULT_TTL_S
-
-        return await self._videos.get(video_id, lambda: asyncio.to_thread(self._source.video, video_id), ttl)
+        if known := self._videos.known(video_id):
+            return known.card
+        if self._videos.backing_off(video_id):
+            raise TubeBlockedError("YouTube asked the server to confirm it's not a bot")
+        return (await self._videos.load(video_id, attempts=1)).card
 
     async def captions(self, video_id: str, track_id: str) -> list[Cue]:
         """A caption track's cues (cached with the video; YouTube's caption URLs expire with
@@ -108,9 +128,10 @@ class TubeService:
         return await self._web.channel_feed(channel_id)
 
     def prefetch(self, video_id: str) -> None:
-        """Start extracting a video now (a page about to offer Play), so Play is quick."""
-        if VIDEO_ID.match(video_id) and self._videos.peek(video_id) is None:
-            task = asyncio.create_task(self.video(video_id))
+        """Start extracting a video now (a page about to offer Play), so Play is quick.
+        One attempt, and none while YouTube's bot check is keeping the video."""
+        if VIDEO_ID.match(video_id) and self._videos.peek(video_id) is None and not self._videos.backing_off(video_id):
+            task = asyncio.create_task(self._videos.load(video_id, attempts=1))
             task.add_done_callback(lambda t: t.cancelled() or t.exception())
 
     async def channel(self, channel_id: str) -> ChannelPage:
@@ -169,21 +190,23 @@ class TubeService:
         return all(await asyncio.gather(*(self._web.url_works(u) for u in urls)))
 
     async def resolve(self, source_id: str, request: StreamRequest, viewer: Viewer, output: OutputFormat) -> ResolvedInput:
+        was_cached = self._videos.peek(source_id) is not None
         try:
             details = await self.video(source_id)
         except (InvalidIdError, TubeUnavailableError) as e:
-            raise SourceUnavailableError(str(e)) from e
+            raise _source_error(e) from e
         live = details.card.is_live
         width, height, kbps = output_size(output, request)
         choice = await self._playable(details, height, width)
         if choice is None and details.formats:
-            # Expired or revoked early: extract again (once).
+            # Expired or revoked early: extract again (once; with a bot check's retries only
+            # if this stream start hasn't extracted already).
             log.info("stream URLs for %s stopped working; extracting again", source_id)
             self._videos.drop(source_id)
             try:
-                details = await self.video(source_id)
+                details = await self._videos.load(source_id, attempts=VIEWER_ATTEMPTS if was_cached else 1)
             except TubeUnavailableError as e:
-                raise SourceUnavailableError(str(e)) from e
+                raise _source_error(e) from e
             choice = await self._playable(details, height, width)
             if choice is None:  # let ffmpeg try anyway and say what's wrong
                 choice = pick_stream(details.formats, height, width, hls=True) or pick_stream(details.formats, height, width)

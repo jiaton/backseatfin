@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, s
 from app.auth.deps import claimant_for, require_ws_player, viewer_for
 from app.auth.service import Principal
 from app.container import stream_service
-from app.stream.ports import OutputFormat, Quality, SourceUnavailableError, StreamRequest, UnknownSourceError
+from app.stream.ports import OutputFormat, Quality, SourceBlockedError, SourceUnavailableError, StreamRequest, UnknownSourceError
 from app.stream.service import TooManyStreamsError
 
 log = logging.getLogger(__name__)
@@ -122,6 +122,9 @@ async def stream_ws(
                     control.sent(len(chunk))
                     await control.wait()
         except TooManyStreamsError as e:
+            await websocket.close(code=status.WS_1013_TRY_AGAIN_LATER, reason=str(e))
+            return
+        except SourceBlockedError as e:
             await websocket.close(code=status.WS_1013_TRY_AGAIN_LATER, reason=str(e))
             return
         except (UnknownSourceError, SourceUnavailableError) as e:

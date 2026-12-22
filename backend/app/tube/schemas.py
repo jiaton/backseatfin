@@ -69,6 +69,18 @@ class TubeCueOut(_Out):
     text: str
 
 
+class TubeBlockedDetail(BaseModel):
+    reason: Literal["youtube_blocked"]
+    message: str
+
+
+class TubeBlockedOut(BaseModel):
+    """503: YouTube's bot check stopped the server; it usually lets it through again
+    within a minute. Never 401/403 (fail2ban), nor 404: the video is there."""
+
+    detail: TubeBlockedDetail
+
+
 class TubeVideoOut(BaseModel):
     video: TubeVideoCardOut
     description: str

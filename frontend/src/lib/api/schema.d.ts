@@ -1269,6 +1269,24 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TubeBlockedDetail */
+        TubeBlockedDetail: {
+            /** Message */
+            message: string;
+            /**
+             * Reason
+             * @constant
+             */
+            reason: "youtube_blocked";
+        };
+        /**
+         * TubeBlockedOut
+         * @description 503: YouTube's bot check stopped the server; it usually lets it through again
+         *     within a minute. Never 401/403 (fail2ban), nor 404: the video is there.
+         */
+        TubeBlockedOut: {
+            detail: components["schemas"]["TubeBlockedDetail"];
+        };
         /** TubeCaptionTrackOut */
         TubeCaptionTrackOut: {
             /**
@@ -2342,6 +2360,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
+                };
+            };
         };
     };
     follow_channel_api_tube_channels__channel_id__follow_put: {
@@ -2371,6 +2398,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
                 };
             };
         };
@@ -2695,6 +2731,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
+                };
+            };
         };
     };
     playlist_api_tube_playlists__playlist_id__get: {
@@ -2724,6 +2769,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
                 };
             };
         };
@@ -2763,7 +2817,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GoogleErrorOut"];
+                    "application/json": components["schemas"]["GoogleErrorOut"] | components["schemas"]["TubeBlockedOut"];
                 };
             };
         };
@@ -2979,6 +3033,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
+                };
+            };
         };
     };
     send_api_tube_send_post: {
@@ -3010,6 +3073,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
                 };
             };
         };
@@ -3045,6 +3117,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
+                };
+            };
         };
     };
     captions_api_tube_videos__video_id__captions__track_id__get: {
@@ -3075,6 +3156,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
                 };
             };
         };
@@ -3108,6 +3198,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBlockedOut"];
                 };
             };
         };

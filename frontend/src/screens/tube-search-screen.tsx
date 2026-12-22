@@ -1,8 +1,8 @@
-import { QueryState } from '@/components/ui/query-state'
 import { useSearch } from '@/features/tube/api/use-browse'
 import { ChannelCard } from '@/features/tube/components/channel-card'
 import { PlaylistRow } from '@/features/tube/components/playlist-row'
 import { TubePage } from '@/features/tube/components/tube-page'
+import { TubeQueryState } from '@/features/tube/components/tube-query-state'
 import { VideoRow } from '@/features/tube/components/video-row'
 import { useTubeT } from '@/features/tube/lib/strings'
 import type { SearchKind } from '@/features/tube/types'
@@ -29,7 +29,7 @@ export function TubeSearchScreen({ q, kind }: { q: string; kind: SearchKind }) {
           </button>
         ))}
       </div>
-      <QueryState query={results}>
+      <TubeQueryState query={results}>
         {(r) => {
           const count = r.videos.length + r.channels.length + r.playlists.length
           if (!count) return <p className="text-lg text-muted-foreground">{t('noResults')}</p>
@@ -41,7 +41,7 @@ export function TubeSearchScreen({ q, kind }: { q: string; kind: SearchKind }) {
             </div>
           )
         }}
-      </QueryState>
+      </TubeQueryState>
     </TubePage>
   )
 }

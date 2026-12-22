@@ -12,6 +12,8 @@ import 'media-chrome/dist/lang/es.js'
 import 'media-chrome/dist/lang/zh-CN.js'
 import { setLanguage } from 'media-chrome/dist/utils/i18n.js'
 
+import { YOUTUBE_BLOCKED } from '@/lib/api/blocked'
+
 import { createCarButtons, loadCarButtons, loadCarMic, saveCarButtons, saveCarMic } from './car-buttons'
 import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video'
 import { createCaptionLayer, type Cue, loadCaptionLang, saveCaptionLang } from './captions'
@@ -68,6 +70,7 @@ function errorText(error: CarVideoError | null): string {
     case 'outage':
       return t('errOutage')
     case 'refused':
+      if (error.message === YOUTUBE_BLOCKED) return t('errBlocked')
       if (error.closeCode === 1013) return t('errBusy')
       if (error.closeCode === 1011) return t('errServer')
       return t('errUnavailable', { detail: error.message })
@@ -105,14 +108,20 @@ function icon(name: keyof typeof ICONS): SVGSVGElement {
 }
 
 /** A page with just a message and the way back (nothing to play, not signed in…).
- * `home`: where "back" goes (the media server's web app, or our own home). */
-export function showMessage(key: StringKey, server: string, vars: Record<string, string> = {}, home = '/web/') {
+ * `home`: where "back" goes (the media server's web app, or our own home). `retry`: for
+ * what may work in a moment, a Retry button that calls it. */
+export function showMessage(key: StringKey, server: string, vars: Record<string, string> = {}, home = '/web/', retry?: () => void) {
   const main = h(
     'main',
     { class: 'cm-message' },
     h('p', {}, t(key, { server, ...vars })),
     h('a', { href: home }, t('backTo', { server })),
   )
+  if (retry) {
+    const button = h('button', { class: 'cm-button cm-primary' }, t('retry'))
+    button.addEventListener('click', retry)
+    main.lastElementChild!.before(button)
+  }
   document.body.replaceChildren(main)
   return main
 }

@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
 
-import { ApiError } from '@/lib/api/client'
+import { ApiError, isYoutubeBlocked } from '@/lib/api/client'
 import { createWrapper } from '@/test/render'
 
 import { useSearch, useVideo } from './use-browse'
@@ -33,4 +33,21 @@ it("passes YouTube's reason through when a video is gone", async () => {
   await waitFor(() => expect(result.current.isError).toBe(true))
   expect(result.current.error).toBeInstanceOf(ApiError)
   expect(result.current.error?.message).toContain('unavailable')
+})
+
+it("doesn't try again by itself when YouTube blocked the server", async () => {
+  let calls = 0
+  server.use(
+    http.get('*/api/tube/videos/:id', () => {
+      calls++
+      return HttpResponse.json({ detail: { reason: 'youtube_blocked', message: 'bot check' } }, { status: 503 })
+    }),
+  )
+  const { result } = renderHook(() => useVideo('xxxxxxxxxxx'), { wrapper: createWrapper() })
+  await waitFor(() => expect(result.current.isError).toBe(true))
+  expect(isYoutubeBlocked(result.current.error)).toBe(true)
+  window.dispatchEvent(new Event('visibilitychange'))
+  window.dispatchEvent(new Event('online'))
+  await new Promise((r) => setTimeout(r, 50))
+  expect(calls).toBe(1)
 })

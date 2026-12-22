@@ -9,9 +9,9 @@ from sqlmodel import Session
 from app.container import google_service, tube_history
 from app.tube.google_reads import NeedsGoogle, needs_google, visible_title
 from app.tube.models import Channel, FeedVideo, Playlist, PlaylistItem, ProfileInbox, ProfileWatched
-from app.tube.ports import TubeUnavailableError, VideoCard
-from app.tube.schemas import TubeChannelCardOut, TubePlaylistCardOut, TubeVideoCardOut
-from app.tube.service import InvalidIdError
+from app.tube.ports import TubeBlockedError, TubeUnavailableError, VideoCard
+from app.tube.schemas import TubeBlockedDetail, TubeBlockedOut, TubeChannelCardOut, TubePlaylistCardOut, TubeVideoCardOut
+from app.tube.service import BLOCKED_REASON, InvalidIdError
 from app.tube.urls import video_thumbnail
 
 
@@ -28,9 +28,16 @@ def list_playlist(play_list: str | None) -> str | None:
     return m.group(2) if m else None
 
 
+# What http_error answers a bot check with, for the routes' API schema.
+BLOCKED = {status.HTTP_503_SERVICE_UNAVAILABLE: {"model": TubeBlockedOut}}
+
+
 def http_error(e: Exception) -> HTTPException:
     if isinstance(e, InvalidIdError):
         return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+    if isinstance(e, TubeBlockedError):
+        detail = TubeBlockedDetail(reason=BLOCKED_REASON, message=str(e))
+        return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail.model_dump())
     if isinstance(e, TubeUnavailableError):
         # 404, not 5xx: YouTube said no (private, removed…); the page shows the reason.
         return HTTPException(status.HTTP_404_NOT_FOUND, str(e))

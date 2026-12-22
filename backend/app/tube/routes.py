@@ -13,12 +13,12 @@ from app.tube.schemas import (
 )
 from app.tube.service import InvalidIdError
 from app.tube.urls import parse_link
-from app.tube.views import cards, http_error, list_playlist
+from app.tube.views import BLOCKED, cards, http_error, list_playlist
 
 router = APIRouter(prefix="/api/tube", tags=["tube"], dependencies=[Depends(require_auth)])
 
 
-@router.get("/search", response_model=TubeSearchOut)
+@router.get("/search", response_model=TubeSearchOut, responses=BLOCKED)
 async def search(q: str = Query(min_length=1, max_length=200), kind: SearchKind = SearchKind.VIDEOS,
                  session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
@@ -42,7 +42,7 @@ def link(url: str = Query(min_length=1, max_length=500)):
     return TubeLinkOut(kind=parsed[0], id=parsed[1])
 
 
-@router.get("/videos/{video_id}", response_model=TubeVideoOut)
+@router.get("/videos/{video_id}", response_model=TubeVideoOut, responses=BLOCKED)
 async def video(
     video_id: str, play_list: str | None = Query(None, alias="list", max_length=80),
     session: Session = Depends(get_session), profile: int = Depends(current_profile),
@@ -70,7 +70,7 @@ async def video(
     )
 
 
-@router.get("/videos/{video_id}/captions/{track_id}", response_model=list[TubeCueOut])
+@router.get("/videos/{video_id}/captions/{track_id}", response_model=list[TubeCueOut], responses=BLOCKED)
 async def captions(video_id: str, track_id: str):
     """A caption track as timed lines (the player draws them over the picture)."""
     try:
@@ -80,17 +80,17 @@ async def captions(video_id: str, track_id: str):
     return [TubeCueOut.model_validate(c) for c in cues]
 
 
-@router.post("/videos/{video_id}/progress", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/videos/{video_id}/progress", status_code=status.HTTP_204_NO_CONTENT, responses=BLOCKED)
 async def progress(video_id: str, body: TubeProgressIn, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
-        details = await tube_service.video(video_id)
+        card = await tube_service.card(video_id)
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
-    if details.card.is_live:
+    if card.is_live:
         return  # nothing to resume in a live stream
     before = tube_history.watched(session, profile, video_id)
     was_finished = bool(before and before.finished)
-    row = tube_history.record_progress(session, profile, details.card, body.position_seconds, body.duration_seconds)
+    row = tube_history.record_progress(session, profile, card, body.position_seconds, body.duration_seconds)
     if before is None:
         recommender.invalidate(profile)
     if row.finished and not was_finished and playlist_removals is not None:
@@ -98,7 +98,7 @@ async def progress(video_id: str, body: TubeProgressIn, session: Session = Depen
         playlist_removals.after_finished(session, profile, video_id)
 
 
-@router.get("/channels/{channel_id}", response_model=TubeChannelOut)
+@router.get("/channels/{channel_id}", response_model=TubeChannelOut, responses=BLOCKED)
 async def channel(channel_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         page = await tube_service.channel(channel_id)
@@ -110,7 +110,7 @@ async def channel(channel_id: str, session: Session = Depends(get_session), prof
     )
 
 
-@router.get("/playlists/{playlist_id}", response_model=TubePlaylistOut)
+@router.get("/playlists/{playlist_id}", response_model=TubePlaylistOut, responses=BLOCKED)
 async def playlist(playlist_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         page = await playlist_library.page(session, profile, playlist_id)

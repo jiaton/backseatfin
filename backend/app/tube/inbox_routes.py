@@ -12,7 +12,7 @@ from app.tube.ports import TubeUnavailableError
 from app.tube.schemas import TubeInboxItemOut, TubeInboxOut, TubeSendIn
 from app.tube.service import InvalidIdError
 from app.tube.urls import find_link
-from app.tube.views import http_error, stored
+from app.tube.views import BLOCKED, http_error, stored
 
 router = APIRouter(prefix="/api/tube", tags=["tube"], dependencies=[Depends(require_auth)])
 
@@ -28,7 +28,7 @@ def _out(session: Session, profile: int, rows: list[ProfileInbox], cursor: int) 
     return TubeInboxOut(items=[_item(session, profile, r) for r in rows], cursor=cursor)
 
 
-@router.post("/send", response_model=TubeInboxItemOut)
+@router.post("/send", response_model=TubeInboxItemOut, responses=BLOCKED)
 async def send(body: TubeSendIn, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     """Send a YouTube video to this profile's cars. A channel or playlist link, or text
     without a YouTube link, is 422 with the reason."""

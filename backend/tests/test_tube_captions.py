@@ -48,7 +48,7 @@ def test_captions_are_fetched_only_from_youtubes_timedtext(url, ok):
 
 def test_service_serves_a_tracks_cues_and_refuses_unknown_tracks(tmp_path):
     class Src(FakeSource):
-        def video(self, video_id):
+        def video(self, video_id, clients=None):
             d = _details()
             return type(d)(card=d.card, formats=d.formats, captions=[
                 CaptionTrack("sub:en", "en", "English", False, "https://www.youtube.com/api/timedtext?fmt=json3"),

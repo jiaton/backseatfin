@@ -14,9 +14,12 @@ from app.tube.google_service import GoogleActionError
 from app.tube.library import NotFollowingError
 from app.tube.models import ReadVia
 from app.tube.ports import TubeUnavailableError
-from app.tube.schemas import TubeChannelCardOut, TubeFollowedPlaylistOut, TubeFollowingOut, TubeHomeOut, TubePlaylistCardOut, TubePlaylistShelfOut, TubeVideoCardOut
+from app.tube.schemas import (
+    TubeBlockedOut, TubeChannelCardOut, TubeFollowedPlaylistOut, TubeFollowingOut, TubeHomeOut, TubePlaylistCardOut, TubePlaylistShelfOut,
+    TubeVideoCardOut,
+)
 from app.tube.service import InvalidIdError
-from app.tube.views import PLAY_LIST, REMOVED_LISTS, cards, channel_card, http_error, playlist_card, playlist_needs, stored
+from app.tube.views import BLOCKED, PLAY_LIST, REMOVED_LISTS, cards, channel_card, http_error, playlist_card, playlist_needs, stored
 
 router = APIRouter(prefix="/api/tube", tags=["tube"], dependencies=[Depends(require_auth)])
 
@@ -59,7 +62,7 @@ async def home(session: Session = Depends(get_session), profile: int = Depends(c
     )
 
 
-@router.get("/next", response_model=TubeVideoCardOut | None)
+@router.get("/next", response_model=TubeVideoCardOut | None, responses=BLOCKED)
 async def next_video(
     play_list: str = Query(alias="list", max_length=80), after: str = Query(max_length=20),
     session: Session = Depends(get_session), profile: int = Depends(current_profile),
@@ -130,7 +133,7 @@ def hide_from_continue(video_id: str, session: Session = Depends(get_session), p
     tube_history.hide(session, profile, video_id)
 
 
-@router.put("/channels/{channel_id}/follow", response_model=TubeChannelCardOut)
+@router.put("/channels/{channel_id}/follow", response_model=TubeChannelCardOut, responses=BLOCKED)
 async def follow_channel(channel_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         row = await tube_library.follow(session, profile, channel_id)
@@ -149,7 +152,7 @@ def unfollow_channel(channel_id: str, session: Session = Depends(get_session), p
     recommender.invalidate(profile)
 
 
-@router.put("/playlists/{playlist_id}/follow", response_model=TubePlaylistCardOut, responses={503: {"model": GoogleErrorOut}})
+@router.put("/playlists/{playlist_id}/follow", response_model=TubePlaylistCardOut, responses={503: {"model": GoogleErrorOut | TubeBlockedOut}})
 async def follow_playlist(playlist_id: str, session: Session = Depends(get_session), profile: int = Depends(current_profile)):
     try:
         row = await playlist_library.follow(session, profile, playlist_id)

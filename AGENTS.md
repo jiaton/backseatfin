@@ -233,6 +233,23 @@ count are in memory by design.
   prefetches the first "continue watching" video. Before each stream picture and sound are
   each checked with a 1-byte range request (~40 ms); when neither the HLS nor the file
   pair answers, the video is extracted again.
+- **YouTube's bot check** (`tube/video_loader.py`): now and then YouTube answers the
+  server "Sign in to confirm you're not a bot" and lets the same video through seconds
+  later. `adapter.py: _BOT_CHECK` holds its wordings → `TubeBlockedError` (a
+  `TubeUnavailableError`). A viewer's load (video page, Play, send) makes at most 3
+  attempts, one after the other, each as other yt-dlp clients (`ATTEMPT_CLIENTS`), 1.5 and
+  2 s apart, and starts none that would end past 8 s; other errors are never retried. A
+  retry set must give separate H.264 and sound with no sign-in or PO token (web_safari,
+  mweb and tv don't, 2026-12). Then the video backs off 10 min, doubling to 1 h, forgotten
+  on success (in memory): prefetch (1 attempt) and progress reports leave it alone, a
+  viewer's own load doesn't. Progress takes the video's card from the cache even when its
+  URLs have expired (`TubeService.card`), so playing never extracts every 10 s.
+  Each check logs one INFO line, `bot check: video <id> attempt <n> clients <…>`.
+  The API answers 503 `{reason: "youtube_blocked"}` (`views.py: http_error`), the stream
+  closes with 1013 and that reason; the app words it with a Retry button and never retries
+  by itself (`lib/query-client.ts`; the player's splice waits a minute).
+  Channel and playlist lists (feed loop, recommendations) go through YouTube's browse
+  pages, where no check has been seen; one there isn't retried until the next round.
 - **Format choice** (`tube/formats.py`, order in `service.py: _playable`): **HLS first**,
   the plain files (DASH `https`) only when HLS doesn't answer. HLS is short segment
   requests, so no hour-long connection for YouTube to cut, and on 2026-10-23 every file

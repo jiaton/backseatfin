@@ -174,6 +174,11 @@ class SourceUnavailableError(Exception):
     """The source exists as a kind but this item can't be streamed (missing, no access)."""
 
 
+class SourceBlockedError(SourceUnavailableError):
+    """It can't be streamed right now but may be in a moment. The message is a
+    machine-readable reason (e.g. "youtube_blocked"), which the player words."""
+
+
 class SourceResolverPort(Protocol):
     async def resolve(self, source_id: str, request: StreamRequest, viewer: Viewer, output: OutputFormat) -> ResolvedInput:
         ...

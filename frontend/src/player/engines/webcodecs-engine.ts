@@ -1,3 +1,5 @@
+import { YOUTUBE_BLOCKED } from '@/lib/api/blocked'
+
 import type { EngineCallbacks, StreamEngine } from './types'
 import { createPipeline, MEASURE_MIN_BYTES, MEASURE_MIN_MS, measured, PROBE_EXTRA_S, type PipelineOptions } from './webcodecs-pipeline'
 
@@ -20,6 +22,9 @@ export const PAUSE_HOLD_MS = 60_000
 export const REFILL_AHEAD_S = 10
 /** …retried this often while it fails. */
 const RETRY_MS = 2000
+// YouTube's bot check: the server has just tried three times. What's buffered plays on;
+// if it runs out first, the player asks once more and then shows why, with Retry.
+const BLOCKED_RETRY_MS = 60_000
 /** With less than this buffered, there's nothing to continue from: reconnect instead. */
 const MIN_RESUME_S = 2
 const CHECK_MS = 500
@@ -139,7 +144,9 @@ export function createWebCodecsEngine(canvas: HTMLCanvasElement, url: string, cb
     const next = new URL(url)
     next.searchParams.set('t', (startSeconds + at).toFixed(3))
     reconnects++
-    connect(next.href)
+    connect(next.href, (e) => {
+      if (e.reason === YOUTUBE_BLOCKED) nextAttemptAt = performance.now() + BLOCKED_RETRY_MS
+    })
   }
 
   const tick = () => {

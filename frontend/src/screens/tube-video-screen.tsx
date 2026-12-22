@@ -1,7 +1,6 @@
 import { Play } from 'lucide-react'
 
 import { Link } from '@/components/ui/link'
-import { QueryState } from '@/components/ui/query-state'
 import { useChannel, useSeededCard, useVideo } from '@/features/tube/api/use-browse'
 import { Avatar } from '@/features/tube/components/avatar'
 import { FollowButton } from '@/features/tube/components/follow-button'
@@ -9,6 +8,7 @@ import { PlayButtons } from '@/features/tube/components/play-buttons'
 import { RemoveFromPlaylist } from '@/features/tube/components/remove-from-playlist'
 import { Thumbnail } from '@/features/tube/components/thumbnail'
 import { TubePage } from '@/features/tube/components/tube-page'
+import { TubeQueryState } from '@/features/tube/components/tube-query-state'
 import { VideoMeta } from '@/features/tube/components/video-meta'
 import { VideoTabs } from '@/features/tube/components/video-tabs'
 import { channelPath, listPlaylistId, playerHref, videoPath } from '@/features/tube/lib/format'
@@ -67,9 +67,9 @@ export function TubeVideoScreen({ id, list }: { id: string; list?: string }) {
           </div>
         </>
       )}
-      <QueryState query={page}>
+      <TubeQueryState query={page}>
         {(p) => <VideoTabs videoId={id} chapters={p.chapters} description={p.description} more={more} position={resumeAt} list={list} />}
-      </QueryState>
+      </TubeQueryState>
     </TubePage>
   )
 }

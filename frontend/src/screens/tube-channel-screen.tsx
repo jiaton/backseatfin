@@ -1,8 +1,8 @@
-import { QueryState } from '@/components/ui/query-state'
 import { useChannel } from '@/features/tube/api/use-browse'
 import { Avatar } from '@/features/tube/components/avatar'
 import { FollowButton } from '@/features/tube/components/follow-button'
 import { TubePage } from '@/features/tube/components/tube-page'
+import { TubeQueryState } from '@/features/tube/components/tube-query-state'
 import { VideoSection } from '@/features/tube/components/video-section'
 import { formatCount, imageUrl } from '@/features/tube/lib/format'
 import { useTubeT } from '@/features/tube/lib/strings'
@@ -12,7 +12,7 @@ export function TubeChannelScreen({ id }: { id: string }) {
   const page = useChannel(id)
   return (
     <TubePage>
-      <QueryState query={page}>
+      <TubeQueryState query={page}>
         {({ channel, banner_url, videos, following }) => (
           <div className="flex flex-col gap-6">
             {banner_url && (
@@ -33,7 +33,7 @@ export function TubeChannelScreen({ id }: { id: string }) {
             <VideoSection title={t('videos')} videos={videos} showChannel={false} />
           </div>
         )}
-      </QueryState>
+      </TubeQueryState>
     </TubePage>
   )
 }

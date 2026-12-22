@@ -1,6 +1,7 @@
 """What the tube domain needs from the outside world: YouTube (via yt-dlp), YouTube's
 channel feeds, and plain HTTP (thumbnails, checking a stream URL still works)."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
@@ -9,6 +10,11 @@ from typing import Protocol
 
 class TubeUnavailableError(Exception):
     """YouTube refused or doesn't have it (private, removed, region-locked, bad id)."""
+
+
+class TubeBlockedError(TubeUnavailableError):
+    """YouTube asked the server to prove it isn't a bot. It comes and goes: the video
+    itself is fine, and the same request may work a moment later."""
 
 
 class SearchKind(str, Enum):
@@ -131,7 +137,10 @@ class TubeSourcePort(Protocol):
 
     def search(self, query: str, kind: SearchKind, limit: int) -> SearchResults: ...
 
-    def video(self, video_id: str) -> VideoDetails: ...
+    def video(self, video_id: str, clients: Sequence[str] | None = None) -> VideoDetails:
+        """clients: which YouTube apps to ask as (yt-dlp's names); None = its default.
+        A bot check raises TubeBlockedError."""
+        ...
 
     def channel(self, channel_id: str, limit: int) -> ChannelPage: ...
 

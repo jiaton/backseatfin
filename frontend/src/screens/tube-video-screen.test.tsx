@@ -128,3 +128,26 @@ it('a private playlist whose name is gone is called "Private playlist"', async (
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
   expect((await screen.findByRole('status')).textContent).toContain('Removed from Private playlist')
 })
+
+it.each([
+  ['en', 'YouTube blocked the server for a moment. Try again in a minute.', 'Retry'],
+  ['zh', 'YouTube 暂时拦截了服务器，请一分钟后再试。', '重试'],
+])('YouTube blocked the server (%s): says so, and Retry loads the video', async (lang, text, retry) => {
+  const saved = vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(lang)
+  let tries = 0
+  server.use(
+    http.get('*/api/tube/videos/:id', () => {
+      tries++
+      // once blocked, then the handler above answers
+      return tries === 1 ? HttpResponse.json({ detail: { reason: 'youtube_blocked', message: 'bot check' } }, { status: 503 }) : undefined
+    }),
+  )
+  show()
+  expect((await screen.findByRole('alert')).textContent).toContain(text)
+  expect(tries).toBe(1)
+  fireEvent.click(screen.getByRole('button', { name: retry }))
+  await screen.findByRole('heading', { name: VIDEO.title })
+  expect(screen.queryByText(text)).toBeNull()
+  expect(tries).toBe(2)
+  saved.mockRestore()
+})

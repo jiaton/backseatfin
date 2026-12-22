@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch'
 
+import { YOUTUBE_BLOCKED } from '@/lib/api/blocked'
 import type { paths } from '@/lib/api/schema'
 import { API_PREFIX } from '@/player/net'
 
@@ -48,5 +49,8 @@ export async function unwrap<T>(
 
 /** The API's reason for a refusal (see ApiError.reason), if any. */
 export const errorReason = (e: unknown) => (e instanceof ApiError ? e.reason : undefined)
+
+/** YouTube's bot check stopped the server (see YOUTUBE_BLOCKED). */
+export const isYoutubeBlocked = (e: unknown) => errorReason(e) === YOUTUBE_BLOCKED
 
 export const isUnauthorized = (e: unknown) => e instanceof ApiError && e.status === 401

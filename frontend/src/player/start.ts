@@ -1,4 +1,6 @@
 // Shared start-up for the car player: read the hand-off, pick who transcodes, mount.
+import { YOUTUBE_BLOCKED } from '@/lib/api/blocked'
+
 import { fetchTubeNext, HttpError } from './api'
 import { pickEngine } from './engines/detect'
 import { currentT, mountPlayer, showMessage } from './page'
@@ -94,7 +96,10 @@ export async function startTube() {
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 0
     if (status === 401) return showMessage('signedOut', server, {}, '/')
-    const page = showMessage('loadFailed', server, { detail: e instanceof Error ? e.message : String(e) }, '/')
+    const page =
+      e instanceof HttpError && e.reason === YOUTUBE_BLOCKED
+        ? showMessage('errBlocked', server, {}, '/', () => window.location.reload())
+        : showMessage('loadFailed', server, { detail: e instanceof Error ? e.message : String(e) }, '/')
     // E.g. a video taken down since it was added: the rest of the list still plays.
     if (upNext) void offerNext(page, currentT(), upNext)
   }

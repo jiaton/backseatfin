@@ -17,9 +17,10 @@ class TtlCache(Generic[T]):
         self._max = max_entries
         self._clock = clock
 
-    def peek(self, key: str) -> T | None:
+    def peek(self, key: str, expired: bool = False) -> T | None:
+        """expired: also an entry past its time that hasn't been pushed out yet."""
         hit = self._entries.get(key)
-        if hit and hit[0] > self._clock():
+        if hit and (expired or hit[0] > self._clock()):
             self._entries.move_to_end(key)
             return hit[1]
         return None
