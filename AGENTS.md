@@ -691,22 +691,19 @@ hand, with Undo.
        menus are desktop-sized.
      - **Car media buttons** (`car-buttons.ts` + `car-mic.ts`, a switch in the sheet,
        **off by default**, remembered in `backseatfin:car-buttons`): the car's media
-       card and its play/pause buttons. **In every version tested so far the Tesla shows
-       that card only while the page holds the microphone open**, so this feature uses
-       the microphone by default. The switch's label says so in every language ("(may
-       need the microphone)", 中文 "（可能需要麦克风）"), and a note says that depending on
-       the car's software the card may only show while the microphone is open, that it
-       stays open while the player is open, and that nothing is ever recorded, listened
-       to or sent.
-       **"Use the microphone"** (`backseatfin:car-mic`, on by default, only off is
-       stored; shown under the switch while that's on) is an experiment, pending a test
-       in the car (2026-12): a new Tesla software version shows previous/next on the
-       card, and may show the card with the loop and the session alone. The microphone
-       stays the default until that's confirmed. Off (`useMic(false)`): an open
-       microphone is closed at once, one being asked for closes on arrival, and
-       `car-mic.ts` isn't touched again (no hold made, no getUserMedia, no permission
+       card and its play/pause buttons. **The microphone isn't used by default**: current
+       Tesla software shows the card for the loop and the session alone (confirmed in the
+       car, 2026-12-22); older software showed it only while the page held the microphone open.
+       **"Use the microphone (older car software)"** (`backseatfin:car-mic`, shown under the
+       switch while that's on) is the compatibility mode for those cars, **off by default**:
+       `1` = on, `0` or nothing = off. (Until 1.7.2 it was on by default and only `0` was
+       stored, so whoever was on the old default is off now.) Its note says it's only needed
+       if the card doesn't appear without it, that the microphone stays open while the
+       player is open, and that nothing is ever recorded, listened to or sent. Off
+       (`useMic(false)`): an open microphone is closed at once, one being asked for closes on
+       arrival, and `car-mic.ts` isn't touched (no hold made, no getUserMedia, no permission
        read; at load, on a tap, on switching on or back from the bfcache); everything
-       else works the same. On again asks like switching on. Confirmed in the Tesla
+       else works the same. On asks like switching on. Confirmed in the Tesla
        with the microphone (1.6.0, 2026-12-21): the card appears with no tap, its bar
        follows the video and stands still while paused, previous/next jump −10/+10 s,
        and Back in Emby takes away the card and the microphone indicator. Switched on, it:
@@ -730,7 +727,7 @@ hand, with Undo.
          `HOLD_RATE` (1e-6): rate 0 throws a TypeError, a tiny one publishes a position
          that doesn't move (Chromium 153, read over MPRIS; the Tesla reads it too). Live or unknown length = an
          infinite duration; clearing would bring the loop's bar back.
-       - **holds the microphone open** (`car-mic.ts: holdMic()/releaseMic()`):
+       - with "Use the microphone" on, **holds the microphone open** (`car-mic.ts: holdMic()/releaseMic()`):
          `getUserMedia({audio: true})` synchronously in a tap, right after the loop's
          play(): on switching on, and on the first tap with the switch already on. At page
          load (and back from the bfcache) it's opened without a tap only when the
@@ -745,7 +742,7 @@ hand, with Undo.
          opened and its tracks stopped: never read, attached (`srcObject`), piped to an
          AudioContext, MediaRecorder or WebRTC, processed or sent; `car-mic.ts` has no
          network code** (a test checks its source, another that nothing touches the
-         stream). With the switch never on, nothing about the microphone is touched.
+         stream). With either switch off, nothing about the microphone is touched.
        - Chrome routes a tab's one media session to the *top* page, so in Emby's layer
          (same origin) the loop, the session **and the microphone** live in Emby's page:
          when touching `window.top.document` works (never keyed on a hostname), the
@@ -764,14 +761,14 @@ hand, with Undo.
          host top/frame, whose metadata the session holds now; play() result or error
          name, loop playing/paused, the declared state, `mic perm granted · gUM ok ·
          open 3s` (or `closed 8s ago`, `never opened`, the error name; `mic –` before
-         the switch was ever on; `mic off (by choice)` with "Use the microphone" off); the actions received, car pauses and re-plays; the position state as last set
+         the switch was ever on; `mic off` with "Use the microphone" off, the default); the actions received, car pauses and re-plays; the position state as last set
          (`position 1:40 / 10:00 · rate 1`, `(held)`, `live`, `cleared` or the error name).
        - **Ruled out** (1.2.1–1.2.6, each tried in the car, none brought the card): the
          silent loop + Media Session alone; an audible synthetic tone before it (0.4 s,
          1/2/3/5 s) and as a continuous audible loop beside it; a real decoded mp3 clip;
          the microphone opened for 2 s and closed. Only the microphone *held* open
          brought the card: the Tesla software of the time required an active microphone
-         capture (the first of these is what "Use the microphone" off tries again). The
+         capture; current software shows it for the first of these. The
          reference app's card (shown only in its Live mode, which holds the mic) is
          itself flaky. Details in docs/player.md.
      - `gesturesdisabled`: a tap never toggles play.

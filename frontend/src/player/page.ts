@@ -533,16 +533,16 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     }
     // A switch, under the choices: it changes the page, not the stream.
     const knob = () => h('span', { class: 'cm-switch-knob', 'aria-hidden': 'true' })
-    // What it does with the microphone: with the choice below, or here before it's on.
+    // What it does with the microphone: with the choice below; also here when switching on would use it.
     const micNote = h('small', { class: 'cm-switch-mic' }, t('carButtonsMic'))
     const carSwitch = h('button', { class: 'cm-switch', role: 'switch', 'aria-checked': String(carButtons.on) },
-      h('span', {}, t('carButtons'), h('small', {}, t('carButtonsNote')), ...(carButtons.on ? [] : [micNote])),
+      h('span', {}, t('carButtons'), h('small', {}, t('carButtonsNote')), ...(carButtons.on || !carButtons.micUsed ? [] : [micNote])),
       knob(),
     )
     carSwitch.addEventListener('click', () => {
       saveCarButtons(!carButtons.on)
       if (carButtons.on) carButtons.stop()
-      else void carButtons.start({ switched: true }) // a deliberate tap: asks for the microphone
+      else void carButtons.start({ switched: true }) // a deliberate tap: asks for the microphone if it's used
       renderSheet()
       sheet.lastElementChild?.scrollIntoView({ block: 'nearest' }) // the choice that just appeared
     })

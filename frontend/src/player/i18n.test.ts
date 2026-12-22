@@ -43,17 +43,19 @@ it('has every string, with the same {variables}, in every language', () => {
   }
 })
 
-it('the car media buttons switch says, in every language, that it may need the microphone, and never records', () => {
+it('the microphone choice says, in every language, that it is for older car software, and that nothing is recorded', () => {
   const mic: Record<string, RegExp> = { en: /microphone/, zh: /麦克风/, es: /micrófono/, ja: /マイク/, ko: /마이크/, de: /Mikrofon/ }
+  const older: Record<string, RegExp> = { en: /older car software/, zh: /兼容旧版车机系统/, es: /antiguo/, ja: /古い車載/, ko: /이전 차량/, de: /ältere/ }
   const never: Record<string, RegExp> = { en: /ever recorded/, zh: /绝不录音/, es: /nunca se graba/, ja: /録音.*一切しません/, ko: /녹음.*절대 하지 않습니다/, de: /Nichts wird je aufgenommen/ }
   expect(Object.keys(mic).sort()).toEqual([...LANGS].sort())
   for (const lang of LANGS) {
     const t = translator(lang)
-    expect(t('carButtons'), lang).toMatch(mic[lang]) // in the label itself
+    expect(t('carButtons'), lang).not.toMatch(mic[lang]) // the switch alone doesn't use it
     expect(t('carMic'), lang).toMatch(mic[lang])
+    expect(t('carMic'), lang).toMatch(older[lang])
     expect(t('carButtonsMic'), lang).toMatch(mic[lang])
     expect(t('carButtonsMic'), lang).toMatch(never[lang])
   }
-  expect(translator('zh')('carButtons')).toBe('车机媒体按键（可能需要麦克风）')
-  expect(translator('en')('carButtonsMic')).toMatch(/Depending on the car's software/)
+  expect(translator('zh')('carMic')).toBe('使用麦克风（兼容旧版车机系统）')
+  expect(translator('en')('carButtonsMic')).toMatch(/Only needed if the car's media card doesn't appear without it/)
 })

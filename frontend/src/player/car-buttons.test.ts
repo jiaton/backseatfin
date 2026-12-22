@@ -44,17 +44,18 @@ test('remembered per browser, off by default', () => {
   expect(loadCarButtons(storage)).toBe(false)
 })
 
-test('"Use the microphone": on by default (nothing stored, as before it existed), only off is stored', () => {
+test('"Use the microphone": off by default (nothing stored, as the old on-by-default left it), both choices stored', () => {
   const store = new Map<string, string>([['backseatfin:car-buttons', '1']])
   const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) }
-  expect(loadCarMic(storage)).toBe(true)
+  expect(loadCarMic(storage)).toBe(false)
+  saveCarMic(true, storage)
+  expect(store.get('backseatfin:car-mic')).toBe('1')
+  expect(loadCarMic(storage)).toBe(true) // turned on on purpose: stays on
   saveCarMic(false, storage)
+  expect(store.get('backseatfin:car-mic')).toBe('0') // as 1.7 stored it
   expect(loadCarMic(storage)).toBe(false)
   expect(loadCarButtons(storage)).toBe(true) // its own key
-  saveCarMic(true, storage)
-  expect(loadCarMic(storage)).toBe(true)
-  expect([...store.keys()]).toEqual(['backseatfin:car-buttons'])
-  expect(loadCarMic({ getItem: () => { throw new Error('no storage') } })).toBe(true)
+  expect(loadCarMic({ getItem: () => { throw new Error('no storage') } })).toBe(false)
 })
 
 /** A fake <audio>: play() resolves or rejects as told, and fires play/pause events. */

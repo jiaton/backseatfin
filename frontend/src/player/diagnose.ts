@@ -50,9 +50,9 @@ const ago = (at: number | undefined, now: number) => (at == null ? '–' : `${Ma
 /** The microphone (car-mic.ts): "mic perm granted · gUM ok · open 3s", or "… · closed 8s
  * ago" / "… · never opened". gUM: ok, the error name, unavailable, pending or not tried.
  * "mic –" before the switch was ever on (nothing about the microphone touched), and
- * "mic off (by choice)" with "Use the microphone" off. */
+ * "mic off" with "Use the microphone" off (the default). */
 function micText(d: Readonly<CarMediaDiag>, now: number) {
-  if (d.micOff) return 'mic off (by choice)'
+  if (d.micOff) return 'mic off'
   if (!d.micPerm) return 'mic –'
   const gum = !d.mic || d.mic === 'none' ? 'not tried' : d.mic
   const since = d.micOpenedAt == null ? '' : ` ${Math.max(0, Math.round((now - d.micOpenedAt) / 1000))}s`

@@ -5,17 +5,16 @@ import { createPositionReporter, type PositionDiag, type VideoPosition } from '.
  * play/pause button. The player has no media element (canvas + Web Audio), and a car
  * browser shows its media card only for an <audio> that is playing. So this plays a
  * hidden 10 s loop of a tone nobody hears (25 Hz at −60 dBFS: an all-zero file counts as
- * silent), puts the page's Media Session on it, and HOLDS THE MICROPHONE OPEN while the
- * switch is on (car-mic.ts: opened and its tracks later stopped, never read, recorded or
- * sent). The Tesla shows its media card only while the page captures the microphone:
- * the loop and session alone, audible tones of 0.4–5 s, an audible loop, a real mp3 clip
- * and a microphone opened for 2 s all brought no card (1.2.1–1.2.6); the microphone held
- * open did. The reference app's card shows only in its Live mode, which holds the mic.
+ * silent) and puts the page's Media Session on it. Current Tesla software shows the card
+ * for that alone (confirmed in the car, 2026-12-22).
  *
- * An experiment (2026-12, after a new Tesla software version that shows previous/next):
- * "Use the microphone" under the switch, on by default. Off, everything here works the
- * same except that car-mic.ts is never touched: no getUserMedia, no permission read.
- * Whether the card shows without the microphone on that software is still to be tested.
+ * Older car software showed it only while the page captured the microphone: the loop and
+ * session alone, audible tones of 0.4–5 s, an audible loop, a real mp3 clip and a
+ * microphone opened for 2 s all brought no card (1.2.1–1.2.6); the microphone held open
+ * did. "Use the microphone (older car software)" under the switch, off by default, is for
+ * those cars: it HOLDS THE MICROPHONE OPEN while the switch is on (car-mic.ts: opened and
+ * its tracks later stopped, never read, recorded or sent). Off, car-mic.ts is never
+ * touched: no getUserMedia, no permission read.
  *
  * The recipe that shows the card in a Tesla (Chromium 148):
  * - play() and getUserMedia() are called synchronously inside a tap, or at page load
@@ -33,7 +32,7 @@ import { createPositionReporter, type PositionDiag, type VideoPosition } from '.
  *   later, at most 5 times in 30 s.
  * - One element for the page's life (a new one per piece lost the presses).
  *
- * The microphone: opened at page load when its permission is already granted (no prompt
+ * The microphone, when used: opened at page load when its permission is already granted (no prompt
  * can appear then; the same when back from the back/forward cache), else on the first tap
  * with the switch on, and on switching on; held until switched off, stop(), Back or
  * pagehide. A failure in a tap (denied, dismissed, no mediaDevices) is recorded and not
@@ -88,19 +87,20 @@ export function saveCarButtons(on: boolean, storage: Pick<Storage, 'setItem' | '
   }
 }
 
-/** "Use the microphone" under the switch: on unless turned off (only that is stored). */
+/** "Use the microphone" under the switch: off unless turned on. Until 1.7.2 it was on by
+ * default and only off was stored, so nothing stored can't be told from a wish for it:
+ * it means off now, and both choices are stored. */
 export function loadCarMic(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): boolean {
   try {
-    return storage?.getItem(MIC_KEY) !== '0'
+    return storage?.getItem(MIC_KEY) === '1'
   } catch {
-    return true
+    return false
   }
 }
 
-export function saveCarMic(use: boolean, storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = globalThis.localStorage) {
+export function saveCarMic(use: boolean, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
   try {
-    if (use) storage?.removeItem(MIC_KEY)
-    else storage?.setItem(MIC_KEY, '0')
+    storage?.setItem(MIC_KEY, use ? '1' : '0')
   } catch {
     // remembered for this page only
   }
@@ -259,7 +259,7 @@ export interface CarButtonsOptions {
   now?: () => number
   /** The page's window, for tests (its `top` decides the host). */
   self?: Pick<Window, 'top' | 'self'>
-  /** "Use the microphone" (default on); changed later with useMic(). */
+  /** "Use the microphone" (default off); changed later with useMic(). */
   mic?: boolean
 }
 
@@ -282,7 +282,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
   // under Emby's layer, else this one. Made at the first start() that uses it: with the
   // switch never on, or "Use the microphone" off, nothing about it is touched at all.
   let mic: ReturnType<typeof createMicHold> | undefined
-  let micUsed = opts.mic ?? true
+  let micUsed = opts.mic ?? false
   /** Made here, it reads the permission (no prompt), so a denied one is known before any tap. */
   const micHold = () => (mic ??= createMicHold(host.navigator as MicNavigator, { now }))
   const topStore = host.win as unknown as Record<string, TopLoop | undefined> | null

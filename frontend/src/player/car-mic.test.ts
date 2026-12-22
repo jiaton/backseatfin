@@ -131,7 +131,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const buttons = (opts: object = {}) => createCarButtons(player(), opts)
+/** With "Use the microphone" on, unless told otherwise. */
+const buttons = (opts: object = {}) => createCarButtons(player(), { mic: true, ...opts })
 
 test('switched off (the default): getUserMedia is never called, nothing about the mic is read', async () => {
   const b = buttons()
@@ -489,9 +490,9 @@ function fakeTop() {
 // --- "Use the microphone" off ---------------------------------------------------------
 
 for (const perm of ['granted', 'prompt'] as const) {
-  test(`not used by choice, permission ${perm}: nothing about the microphone is touched, the card works`, async () => {
+  test(`not used (the default), permission ${perm}: nothing about the microphone is touched, the card works`, async () => {
     mic.perm.value = perm
-    const b = buttons({ mic: false })
+    const b = createCarButtons(player())
     const untouched = async (when: string) => {
       await flush()
       expect(mic.getUserMedia, when).not.toHaveBeenCalled()

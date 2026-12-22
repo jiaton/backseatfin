@@ -8,12 +8,11 @@
  * the stream object (so its tracks can be stopped) and, for the stats panel, the result's
  * name and when it opened and closed.
  *
- * Why: the Tesla shows its media card (and sends its play/pause buttons) only while the
- * page captures the microphone. Every sound-only attempt failed, and so did opening it for
- * 2 s (car-buttons.ts header). So with the "Car media buttons" switch on, the microphone
- * is held open for as long as the switch is on, and closed when it goes off or the page
- * is left. "Use the microphone" under that switch (on by default) turns just this part
- * off: then car-buttons.ts never even makes a hold.
+ * Why: older Tesla software shows its media card (and sends its play/pause buttons) only
+ * while the page captures the microphone (car-buttons.ts header); current software doesn't
+ * need it (2026-12-22). So this is a compatibility mode, "Use the microphone" under the
+ * "Car media buttons" switch, off by default: car-buttons.ts then never even makes a hold.
+ * With both on, the microphone is held open until one goes off or the page is left.
  *
  * Where: in the page that holds the media session (`carMediaHost`). Under Emby's layer
  * that's the top page (same origin), like the reference app, whose page holds both. (Chromium
