@@ -18,6 +18,10 @@ the prototype.
 
 Only the asset viewer's own video is taken over. A motion photo's clip, memories, the
 previews in the timeline, panorama video and share links stay Immich's.
+Re-check on each Immich upgrade the markers `src/immich/inject.ts` relies on: the viewer's
+video is `slot="media"` inside a `media-controller` with a `media-play-button`, and a motion
+photo's clip is told apart by its poster's asset id differing from the video's (if Immich
+drops the poster, motion clips open our player: a safe failure).
 
 ## Local or staging setup
 

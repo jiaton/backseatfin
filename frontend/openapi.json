@@ -1659,6 +1659,36 @@
         "title": "TubeSendIn",
         "type": "object"
       },
+      "TubeStreamSizeOut": {
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "kbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "YouTube's stated video bitrate for this size",
+            "title": "Kbps"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "title": "TubeStreamSizeOut",
+        "type": "object"
+      },
       "TubeVideoCardOut": {
         "properties": {
           "channel_id": {
@@ -1799,6 +1829,15 @@
             "description": "That playlist removes a video by itself once it's watched (the profile's switch is on)",
             "title": "List Remove After Play",
             "type": "boolean"
+          },
+          "stream_sizes": {
+            "default": [],
+            "description": "The H.264 sizes a stream picks from (smallest first; empty: none, so it's transcoded). A quality level gets the smallest whose short side is within the level and that covers the display box, else the largest within the level",
+            "items": {
+              "$ref": "#/components/schemas/TubeStreamSizeOut"
+            },
+            "title": "Stream Sizes",
+            "type": "array"
           },
           "video": {
             "$ref": "#/components/schemas/TubeVideoCardOut"

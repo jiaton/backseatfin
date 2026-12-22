@@ -24,7 +24,7 @@ import { loadingLines } from './loading'
 import { detectLang, HTML_LANG, type Lang, type StringKey, type Translate, translator } from './i18n'
 import { CLOSE_MESSAGE, formatClock, type PlayerParams } from './params'
 import { createSeekFlash } from './seek-flash'
-import { fitLevel, gbPerHour, loadQuality, type Quality, QUALITY_VALUES, saveQuality } from './quality'
+import { levelText as describeLevel, loadQuality, type Quality, QUALITY_VALUES, saveQuality } from './quality'
 import { createHistory, createNetGraph } from './net-graph'
 import { createQualityAdvisor, type QualityAdvice } from './quality-advisor'
 import type { PlaybackSource, StreamChoice, Track } from './source'
@@ -310,7 +310,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       retrying: video.retrying,
       waited: (performance.now() - loadingSince) / 1000,
       server,
-      needKbps: source.levels(video.engine)[state.quality].kbps,
+      needKbps: source.levels(video.engine, displayBox())[state.quality].kbps,
       quality: source.fixedQuality ? server : `${t(QUALITY_NAME[state.quality])} · ${levelText(state.quality).split(' · ')[0]}`,
       at: formatClock(video.currentTime),
     })
@@ -402,7 +402,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   // --- quality advice: a button, never a switch by itself ------------------------------
   // The network can't keep up → offer a lower level; once it clearly can again → offer
   // the way back (no higher than where the viewer was). Not saved as their choice.
-  const advisor = createQualityAdvisor(() => source.levels(video.engine))
+  const advisor = createQualityAdvisor(() => source.levels(video.engine, displayBox()))
   let advice: QualityAdvice | null = null
   let hintTimer = 0
   const hideHint = () => {
@@ -473,11 +473,9 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   /** What a level really sends in this window: its size cap fitted into the display
    * box at the film's aspect ratio (known once a picture is playing), and its data rate. */
   function levelText(q: Quality, perHour = true) {
-    const l = source.levels(video.engine)[q]
+    const box = displayBox()
     const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9
-    const { w, h } = fitLevel(l, displayBox(), aspect)
-    const mbps = `${(l.kbps / 1000).toFixed(1)} Mbps`
-    return perHour ? `${w}×${h} · ${mbps} · ${gbPerHour(l).toFixed(1)} GB/h` : `${w}×${h}\n${mbps}` // the sheet: two short lines
+    return describeLevel(source.levels(video.engine, box)[q], box, aspect, perHour)
   }
   function renderSheet() {
     const box = displayBox()

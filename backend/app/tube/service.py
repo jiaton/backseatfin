@@ -16,6 +16,7 @@ from app.stream.ports import (
     StreamSpec,
     Viewer,
     output_size,
+    quality_preset,
 )
 from app.tube.cache import TtlCache
 from app.tube.captions import parse_json3
@@ -47,6 +48,8 @@ VIDEO_DEFAULT_TTL_S = 3600
 SEARCH_LIMIT = 30
 LIST_LIMIT = 60
 IMAGE_CACHE_FILES = 4000
+# (the level's height, the display box's width, its height) for pick_stream
+_Size = tuple[int, int | None, int | None]
 # The API's and the stream's reason for a bot check; the app words it.
 BLOCKED_REASON = "youtube_blocked"
 
@@ -178,12 +181,12 @@ class TubeService:
 
     # --- playing (SourceResolverPort for "youtube:<id>") --------------------------------
 
-    async def _playable(self, details: VideoDetails, height: int, width: int | None) -> StreamChoice | None:
+    async def _playable(self, details: VideoDetails, size: _Size) -> StreamChoice | None:
         """HLS first: short segment requests, so no hour-long connection for YouTube to
         cut, and its URLs kept playing when every file URL answered 403 (2026-10-23).
         The plain files are the fallback. Live streams have only HLS."""
         for hls in (True, False):
-            choice = pick_stream(details.formats, height, width, hls)
+            choice = pick_stream(details.formats, *size, hls=hls)
             if choice and await self._works(choice):
                 return choice
         return None
@@ -201,7 +204,10 @@ class TubeService:
             raise _source_error(e) from e
         live = details.card.is_live
         width, height, kbps = output_size(output, request)
-        choice = await self._playable(details, height, width)
+        # The level's own height (not shrunk to the box) and the box: a passed-through
+        # picture is the smallest that covers the box (formats.pick_stream).
+        size: _Size = (quality_preset(output, request.quality)[0], request.max_width, request.max_height)
+        choice = await self._playable(details, size)
         if choice is None and details.formats:
             # Expired or revoked early: extract again (once; with a bot check's retries only
             # if this stream start hasn't extracted already).
@@ -211,9 +217,9 @@ class TubeService:
                 details = await self._videos.load(source_id, attempts=VIEWER_ATTEMPTS if was_cached else 1)
             except TubeUnavailableError as e:
                 raise _source_error(e) from e
-            choice = await self._playable(details, height, width)
+            choice = await self._playable(details, size)
             if choice is None:  # let ffmpeg try anyway and say what's wrong
-                choice = pick_stream(details.formats, height, width, hls=True) or pick_stream(details.formats, height, width)
+                choice = pick_stream(details.formats, *size, hls=True) or pick_stream(details.formats, *size)
         if choice is None:
             raise SourceUnavailableError("YouTube offers no stream for this video")
         return ResolvedInput(StreamSpec(

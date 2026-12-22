@@ -263,8 +263,11 @@ count are in memory by design.
   which. The original track (yt-dlp's `language_preference` 10 or "original" in the note),
   else the default (5), else any; a descriptive one only when there's nothing else. HLS
   dubs have no `language_preference`, only a note ("… - dubbed"). No language data: all
-  tracks are equal. Then, within a kind: the largest H.264 that fits the quality level
-  and the window (portrait: short side vs height); sound AAC `140` (never `-drc`) for files, the
+  tracks are equal. Then, within a kind: H.264 within the level (short side ≤ its
+  height) that is the smallest to cover the window (width ≥ the box's or height ≥ the box's:
+  the canvas never enlarges it; none covers: the largest within the level), so the car's
+  1576×1250 box gets 1080p at high/max; `TubeVideoOut.stream_sizes` lets the settings sheet
+  show each level's real size (`quality.ts: pickStreamSize` mirrors the rule); sound AAC `140` (never `-drc`) for files, the
   highest HLS audio id (no codec name, `adapter.py: _acodec`) for HLS; no H.264 at all
   → the best other video, transcoded. Live streams: see below.
 - **Following by link**: Settings → Following has a field for a playlist or channel

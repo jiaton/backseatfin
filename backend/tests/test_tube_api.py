@@ -87,3 +87,9 @@ def test_hide_from_continue_watching_is_per_profile_and_idempotent(client, sessi
     assert [v["id"] for v in client.get("/api/tube/history", headers=KEY).json()] == [VID]
     client.post(f"/api/tube/videos/{VID}/progress", json={"position_seconds": 120}, headers=KEY)
     assert [v["id"] for v in client.get("/api/tube/home", headers=KEY).json()["continue_watching"]] == [VID]
+
+
+def test_a_video_says_which_h264_sizes_a_stream_picks_from(client):
+    # The player words each quality level with the size it will really get: HLS first.
+    sizes = client.get(f"/api/tube/videos/{VID}", headers=KEY).json()["stream_sizes"]
+    assert sizes == [{"width": 1280, "height": 720, "kbps": None}]

@@ -84,6 +84,12 @@ class TubeBlockedOut(BaseModel):
     detail: TubeBlockedDetail
 
 
+class TubeStreamSizeOut(_Out):
+    width: int
+    height: int
+    kbps: float | None = Field(None, description="YouTube's stated video bitrate for this size")
+
+
 class TubeVideoOut(BaseModel):
     video: TubeVideoCardOut
     description: str
@@ -97,6 +103,11 @@ class TubeVideoOut(BaseModel):
     )
     list_remove_after_play: bool = Field(
         False, description="That playlist removes a video by itself once it's watched (the profile's switch is on)",
+    )
+    stream_sizes: list[TubeStreamSizeOut] = Field(
+        default=[], description="The H.264 sizes a stream picks from (smallest first; empty: none, so it's transcoded). "
+        "A quality level gets the smallest whose short side is within the level and that covers the display box, else "
+        "the largest within the level",
     )
 
 

@@ -1664,6 +1664,18 @@ export interface components {
              */
             url: string;
         };
+        /** TubeStreamSizeOut */
+        TubeStreamSizeOut: {
+            /** Height */
+            height: number;
+            /**
+             * Kbps
+             * @description YouTube's stated video bitrate for this size
+             */
+            kbps?: number | null;
+            /** Width */
+            width: number;
+        };
         /** TubeVideoCardOut */
         TubeVideoCardOut: {
             /** Channel Id */
@@ -1714,6 +1726,12 @@ export interface components {
              * @default false
              */
             list_remove_after_play: boolean;
+            /**
+             * Stream Sizes
+             * @description The H.264 sizes a stream picks from (smallest first; empty: none, so it's transcoded). A quality level gets the smallest whose short side is within the level and that covers the display box, else the largest within the level
+             * @default []
+             */
+            stream_sizes: components["schemas"]["TubeStreamSizeOut"][];
             video: components["schemas"]["TubeVideoCardOut"];
         };
         /** ValidationError */

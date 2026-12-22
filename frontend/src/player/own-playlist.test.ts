@@ -6,7 +6,7 @@ import { listEnd, removeErrorKey } from './own-playlist'
 const page = (owned: boolean, auto: boolean): TubeVideo => ({
   video: { id: 'v1', title: 'Coastal Drive', is_live: false },
   description: '', chapters: [], captions: [], finished: true, following: false,
-  list_owned: owned, list_remove_after_play: auto,
+  list_owned: owned, list_remove_after_play: auto, stream_sizes: [],
 })
 const removal = (over: Partial<TubeRemoval> = {}): TubeRemoval => ({
   id: 7, playlist_id: 'PLroad', playlist_title: 'Road trip', video_id: 'v1', auto: true, state: 'done', last_error: null, created_at: '2026-12-01T10:00:00Z', ...over,

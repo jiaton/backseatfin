@@ -56,8 +56,9 @@ export interface PlaybackSource {
   /** Engines this source can stream to, preferred first. */
   readonly engines: readonly EngineKind[]
   engineFactory?: EngineFactory
-  /** What each quality level sends with this engine (size cap and bitrate). */
-  levels(engine: EngineKind): Record<Quality, Level>
+  /** What each quality level sends with this engine (size cap and bitrate) into this
+   * display box (device pixels, 0 = unknown). */
+  levels(engine: EngineKind, box?: { w: number; h: number }): Record<Quality, Level>
   /** File playback uses the source's existing encode. */
   readonly fixedQuality?: boolean
   streamUrl(startSeconds: number, engine: EngineKind, choice: StreamChoice): string

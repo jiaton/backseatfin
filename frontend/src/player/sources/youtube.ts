@@ -1,13 +1,18 @@
 import { fetchTubeCaptions, fetchTubeVideo, reportTubeProgress } from '../api'
 import { ENGINE_FORMAT, type EngineKind } from '../engines/types'
 import { API_PREFIX, wsUrl } from '../net'
-import { SERVER_LEVELS, YOUTUBE_LEVELS } from '../quality'
+import { SERVER_LEVELS, youtubeLevels } from '../quality'
 import type { TubeVideo } from '../api'
 import type { PlaybackSource } from '../source'
 
 /** A YouTube video through our server: it extracts YouTube's streams and passes the
  * H.264 through untouched (sound re-encoded to AAC) over the stream WebSocket, or
  * transcodes to MPEG-1 for JSMpeg. Progress is kept by our server, not YouTube. */
+/** The display box the stream is told (maxw/maxh), or 0×0 when it's told none. */
+export function sentBox({ w, h }: { w: number; h: number }): { w: number; h: number } {
+  return w >= 160 && h >= 120 ? { w: Math.min(w, 4096), h: Math.min(h, 4096) } : { w: 0, h: 0 }
+}
+
 export async function createYoutubeSource(videoId: string, engine: EngineKind, list?: string): Promise<PlaybackSource & { page: TubeVideo }> {
   const page = await fetchTubeVideo(videoId, list)
   const { video, captions } = page
@@ -24,15 +29,16 @@ export async function createYoutubeSource(videoId: string, engine: EngineKind, l
     },
     engines: [engine],
     reorder: true, // YouTube's H.264 has B-frames
-    levels: (kind) => (kind === 'jsmpeg' ? SERVER_LEVELS.jsmpeg : YOUTUBE_LEVELS),
+    // The size the server will pick per level (passed-through H.264; JSMpeg is transcoded).
+    levels: (kind, box = { w: 0, h: 0 }) => (kind === 'jsmpeg' ? SERVER_LEVELS.jsmpeg : youtubeLevels(page.stream_sizes, sentBox(box))),
     streamUrl: (start, kind, choice) => {
       const format = kind === 'jsmpeg' ? ENGINE_FORMAT.jsmpeg : ENGINE_FORMAT.webcodecs
       const q = new URLSearchParams({ source: `youtube:${video.id}`, t: String(Math.floor(start)), quality: choice.quality, format })
       if (format === ENGINE_FORMAT.webcodecs) q.set('flow', '1')
-      const { w, h } = choice.box
-      if (w >= 160 && h >= 120) {
-        q.set('maxw', String(Math.min(w, 4096)))
-        q.set('maxh', String(Math.min(h, 4096)))
+      const { w, h } = sentBox(choice.box)
+      if (w) {
+        q.set('maxw', String(w))
+        q.set('maxh', String(h))
       }
       return wsUrl(`/api/stream/ws?${q}`)
     },

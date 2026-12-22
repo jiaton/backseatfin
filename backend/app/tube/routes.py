@@ -6,10 +6,11 @@ from sqlmodel import Session
 from app.auth.deps import current_profile, require_auth
 from app.container import google_service, playlist_library, playlist_removals, recommender, tube_history, tube_library, tube_service
 from app.core.db import get_session
+from app.tube.formats import h264_sizes
 from app.tube.ports import SearchKind, TubeUnavailableError
 from app.tube.schemas import (
     TubeCaptionTrackOut, TubeChannelCardOut, TubeChannelOut, TubeCueOut, TubeLinkOut, TubePlaylistCardOut, TubePlaylistOut, TubeProgressIn,
-    TubeSearchOut, TubeVideoOut,
+    TubeSearchOut, TubeStreamSizeOut, TubeVideoOut,
 )
 from app.tube.service import InvalidIdError
 from app.tube.urls import parse_link
@@ -67,6 +68,7 @@ async def video(
         following=bool(details.card.channel_id and tube_library.is_following(session, profile, details.card.channel_id)),
         list_owned=list_owned,
         list_remove_after_play=bool(list_owned and playlist_id in playlist_library.remove_after_play(session, profile)),
+        stream_sizes=[TubeStreamSizeOut.model_validate(f) for f in h264_sizes(details.formats)],
     )
 
 

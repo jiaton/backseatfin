@@ -105,6 +105,17 @@ def test_the_files_play_when_hls_doesnt_answer(tmp_path):
     assert spec.copy_video and src.video_calls == 1
 
 
+def test_the_car_box_gets_1080p_at_high_passed_through_unscaled(tmp_path):
+    # Regression: 1920 is wider than the car's 1576 px box, so "high" sent 720p.
+    svc, _, web = _svc(tmp_path)
+    web.dead.add("https://v.example.com/hls/234?1")  # files: they have 1080p
+    box = {"max_width": 1576, "max_height": 1250}
+    high = StreamRequest(source=f"youtube:{VID}", quality=Quality.HIGH, paced=False, **box)
+    spec = asyncio.run(svc.resolve(VID, high, Viewer(), OutputFormat.H264_TS)).spec
+    assert spec.input_url == "https://v.example.com/299?1" and spec.copy_video
+    assert asyncio.run(svc.resolve(VID, _request(**box), Viewer(), OutputFormat.H264_TS)).spec.input_url == "https://v.example.com/298?1"
+
+
 def test_files_refused_play_hls_without_extracting_again(tmp_path):
     svc, src, web = _svc(tmp_path)
     web.refuse_files = True
