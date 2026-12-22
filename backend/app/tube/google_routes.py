@@ -14,14 +14,19 @@ from sqlmodel import Session
 
 from app.auth.deps import current_profile, require_auth, require_owner
 from app.auth.profiles import ProfileNotFoundError
-from app.container import disconnect_google, google_playlists, google_service, playlist_library, playlist_removals, profile_service
+from app.container import (
+    disconnect_google, google_playlists, google_service, playlist_batches, playlist_library, playlist_removals, profile_service,
+)
 from app.core.db import get_session
 from app.tube.google_reads import visible_title
+from app.tube.google_batches import PlaylistBatches
 from app.tube.google_removals import NotFollowingPlaylistError, PlaylistRemovals, RemovalNotFoundError
 from app.tube.google_schemas import GoogleAccountStateOut, GoogleConnectOut, GoogleErrorOut, GooglePlaylistOut, GoogleStatusOut
 from app.tube.google_service import TRY_LATER, ConnectError, GoogleActionError, GoogleService
 from app.tube.models import GoogleAccount, Playlist, PlaylistFollow, PlaylistRemoval
-from app.tube.schemas import TubeFollowedPlaylistOut, TubeRemovalOut, TubeRemoveAfterPlayIn
+from app.tube.schemas import (
+    TubeBatchOut, TubeBatchProgressOut, TubeFollowedPlaylistOut, TubeRemovalOut, TubeRemoveAfterPlayIn, TubeRemoveItemsIn,
+)
 from app.tube.urls import PLAYLIST_ID, VIDEO_ID
 from app.tube.views import playlist_card, playlist_needs
 
@@ -43,8 +48,15 @@ def _removals() -> PlaylistRemovals:
     return playlist_removals
 
 
+def _batches() -> PlaylistBatches:
+    _google()
+    assert playlist_batches is not None
+    return playlist_batches
+
+
 Google = Annotated[GoogleService, Depends(_google)]
 Removals = Annotated[PlaylistRemovals, Depends(_removals)]
+Batches = Annotated[PlaylistBatches, Depends(_batches)]
 
 
 def google_http_error(e: GoogleActionError) -> HTTPException:
@@ -212,6 +224,49 @@ async def remove_from_playlist(
     except GoogleActionError as e:
         raise google_http_error(e) from e
     return removal_out(session, removal)
+
+
+@router.post(
+    "/api/tube/playlists/{playlist_id}/items/remove", response_model=TubeBatchOut, responses=GOOGLE_ERRORS,
+    dependencies=[Depends(require_auth)],
+)
+async def remove_several(
+    playlist_id: str, body: TubeRemoveItemsIn, batches: Batches,
+    session: Session = Depends(get_session), profile: int = Depends(current_profile),
+):
+    """Remove up to 50 videos from the profile's own playlist on YouTube, one after the
+    other (half a second each); it goes on when the browser leaves. A video that fails is
+    skipped; the quota running out ends it. 409/503: nothing was removed."""
+    _check_id(PLAYLIST_ID, playlist_id, "playlist")
+    try:
+        return await batches.remove(session, profile, playlist_id, body.video_ids)
+    except GoogleActionError as e:
+        raise google_http_error(e) from e
+
+
+@router.get(
+    "/api/tube/playlists/{playlist_id}/batch", response_model=TubeBatchProgressOut | None, dependencies=[Depends(require_auth)],
+)
+async def batch_progress(playlist_id: str, batches: Batches, profile: int = Depends(current_profile)):
+    """How far the removal (or its undo) running on this playlist is; null: none."""
+    return batches.progress(profile, playlist_id)
+
+
+@router.post(
+    "/api/tube/removals/batches/{batch_id}/undo", response_model=TubeBatchOut, responses=GOOGLE_ERRORS,
+    dependencies=[Depends(require_auth)],
+)
+async def undo_batch(
+    batch_id: str, batches: Batches, session: Session = Depends(get_session), profile: int = Depends(current_profile),
+):
+    """Put the videos removed together back where they were. The quota running out ends
+    it; what's left can be undone later (409/503: nothing came back)."""
+    try:
+        return await batches.undo(session, profile, batch_id)
+    except RemovalNotFoundError as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such batch") from e
+    except GoogleActionError as e:
+        raise google_http_error(e) from e
 
 
 @router.post(

@@ -116,10 +116,15 @@ async def playlist(playlist_id: str, session: Session = Depends(get_session), pr
         page = await playlist_library.page(session, profile, playlist_id)
     except (InvalidIdError, TubeUnavailableError) as e:
         raise http_error(e) from e
+    # Queued to go (its switch): off the page already, as off home's shelf.
+    leaving = playlist_removals.leaving(session, profile, playlist_id) if playlist_removals else set()
+    videos = [v for v in page.videos if v.id not in leaving]
     return TubePlaylistOut(
         playlist=TubePlaylistCardOut.model_validate(page.playlist).model_copy(update={"title": page.playlist.title or None}),
-        videos=cards(session, profile, page.videos),
+        videos=cards(session, profile, videos),
         following=playlist_library.is_following(session, profile, playlist_id),
+        owned=bool(google_service and await google_service.owned(session, profile, [playlist_id])),
+        finished=list(tube_history.finished_among(session, profile, [v.id for v in videos])),
     )
 
 

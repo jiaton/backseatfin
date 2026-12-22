@@ -1,9 +1,12 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.core.types import UtcDatetime
+from app.tube.google_batches import MAX_BATCH, Action, ItemStatus
 from app.tube.google_reads import NeedsGoogle
+from app.tube.google_service import Reason
+from app.tube.urls import VIDEO_ID
 
 
 class _Out(BaseModel):
@@ -114,6 +117,8 @@ class TubePlaylistOut(BaseModel):
     playlist: TubePlaylistCardOut
     videos: list[TubeVideoCardOut]
     following: bool
+    owned: bool = Field(False, description="The profile's connected Google account owns it: videos can be removed from it")
+    finished: list[str] = Field(default=[], description="Ids of `videos` this profile has watched to the end, most recently watched first")
 
 
 class _NeedsGoogle(BaseModel):
@@ -167,6 +172,41 @@ class TubeRemovalOut(BaseModel):
     )
     last_error: str | None = Field(description="Why the last try failed: reconnect, quota, not_owned, unavailable…")
     created_at: UtcDatetime
+
+
+class TubeRemoveItemsIn(BaseModel):
+    video_ids: list[Annotated[str, StringConstraints(pattern=VIDEO_ID.pattern)]] = Field(min_length=1, max_length=MAX_BATCH)
+
+    @field_validator("video_ids")
+    @classmethod
+    def _once_each(cls, ids: list[str]) -> list[str]:
+        if len(set(ids)) != len(ids):
+            raise ValueError("a video is listed twice")
+        return ids
+
+
+class TubeBatchItemOut(_Out):
+    video_id: str
+    status: ItemStatus = Field(
+        description="removed / restored: done; already_gone: it wasn't in the playlist any more, or is being removed "
+        "already (Undo doesn't bring it back); failed: see `reason`, nothing changed; not_tried: the batch stopped before it",
+    )
+    reason: Reason | None = Field(None, description="Why it failed")
+
+
+class TubeBatchOut(_Out):
+    """Several videos removed from one of the profile's own playlists, or put back."""
+
+    batch_id: str = Field(description="For POST /api/tube/removals/batches/{id}/undo")
+    playlist_id: str
+    results: list[TubeBatchItemOut]
+    stopped: Reason | None = Field(None, description="Why it ended before the last video (quota…): the rest is not_tried")
+
+
+class TubeBatchProgressOut(_Out):
+    action: Action
+    done: int
+    total: int
 
 
 class TubeSendIn(BaseModel):

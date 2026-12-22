@@ -16,6 +16,7 @@ from app.main import app
 from app.tube import google_crypto
 from app.tube.google_playlists import GooglePlaylists
 from app.tube.google_ports import SCOPE, GoogleChannel, InvalidGrantError, OwnPlaylist, OwnPlaylistItem, RemoteItem, TokenGrant
+from app.tube.google_batches import PlaylistBatches
 from app.tube.google_removals import PlaylistRemovals
 from app.tube.google_service import GoogleService
 from app.tube.ports import VideoCard
@@ -124,7 +125,8 @@ def google(monkeypatch, session_factory):
     fake = FakeGoogle()
     clock = Clock()
     service = GoogleService(fake, google_crypto.parse_key(KEY), clock=clock)
-    removals = PlaylistRemovals(service, session_factory)
+    removals = PlaylistRemovals(service, session_factory, tube_service.forget_playlist)
+    batches = PlaylistBatches(service, removals)
     playlists = GooglePlaylists(service, clock=clock)
     spawned = []
     monkeypatch.setattr(removals, "_spawn", lambda coro: (spawned.append(1), coro.close()))
@@ -133,6 +135,7 @@ def google(monkeypatch, session_factory):
         monkeypatch.setattr(module, "google_service", service, raising=False)
         monkeypatch.setattr(module, "playlist_removals", removals, raising=False)
         monkeypatch.setattr(module, "google_playlists", playlists, raising=False)
+        monkeypatch.setattr(module, "playlist_batches", batches, raising=False)
     return fake, service, removals, clock, spawned
 
 

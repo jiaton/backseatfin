@@ -37,7 +37,7 @@ export function Shelf({ id, title, badge, href, hint, notice, empty, children }:
         {href && children.length > 0 && (
           <Link
             href={href}
-            className="flex h-12 shrink-0 items-center gap-1 rounded-xl px-3 text-base text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
+            className="flex h-14 shrink-0 items-center gap-1 rounded-xl px-3 text-base text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
           >
             {t('seeAll')}
             <ChevronRight aria-hidden className="size-5" />

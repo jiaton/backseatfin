@@ -209,6 +209,10 @@ and a video's `removals` (`[]`). Google's refusals are 409/503 with
 | `PUT /api/tube/playlists/{id}/remove-after-play {enabled}` | signed in | the playlist (`TubeFollowedPlaylistOut`); 404 not followed; 409 `not_owned`/`not_connected`/`reconnect` |
 | `DELETE /api/tube/playlists/{id}/items/{video_id}` | signed in | `TubeRemovalOut`; 409 `not_owned`/`not_connected`/`reconnect`, 503 `quota`/`unavailable` |
 | `POST /api/tube/removals/{id}/undo` | signed in | `TubeRemovalOut` (`state: undone`); 404 not the profile's |
+| `POST /api/tube/playlists/{id}/items/remove {video_ids}` | signed in | `TubeBatchOut`, a result per video; 422 none, over 50 or repeated; 409/503 as above when nothing was removed |
+| `GET /api/tube/playlists/{id}/batch` | signed in | `{action, done, total}` of the batch running, or `null` |
+| `POST /api/tube/removals/batches/{batch_id}/undo` | signed in | `TubeBatchOut`; 404 not the profile's; 409/503 when nothing came back |
+| `GET /api/tube/playlists/{id}` | signed in | gains `owned`, `finished` |
 | `GET /api/tube/videos/{id}/removals` | signed in | `TubeRemovalOut[]`, last 6 h, newest first |
 | `GET /api/tube/videos/{id}?list=` | signed in | gains `list_owned`, `list_remove_after_play` |
 

@@ -718,6 +718,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tube/playlists/{playlist_id}/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch Progress
+         * @description How far the removal (or its undo) running on this playlist is; null: none.
+         */
+        get: operations["batch_progress_api_tube_playlists__playlist_id__batch_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tube/playlists/{playlist_id}/follow": {
         parameters: {
             query?: never;
@@ -731,6 +751,28 @@ export interface paths {
         post?: never;
         /** Unfollow Playlist */
         delete: operations["unfollow_playlist_api_tube_playlists__playlist_id__follow_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tube/playlists/{playlist_id}/items/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Several
+         * @description Remove up to 50 videos from the profile's own playlist on YouTube, one after the
+         *     other (half a second each); it goes on when the browser leaves. A video that fails is
+         *     skipped; the quota running out ends it. 409/503: nothing was removed.
+         */
+        post: operations["remove_several_api_tube_playlists__playlist_id__items_remove_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -772,6 +814,27 @@ export interface paths {
          */
         put: operations["set_remove_after_play_api_tube_playlists__playlist_id__remove_after_play_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tube/removals/batches/{batch_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Batch
+         * @description Put the videos removed together back where they were. The quota running out ends
+         *     it; what's left can be undone later (409/503: nothing came back).
+         */
+        post: operations["undo_batch_api_tube_removals_batches__batch_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1269,6 +1332,54 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TubeBatchItemOut */
+        TubeBatchItemOut: {
+            /**
+             * Reason
+             * @description Why it failed
+             */
+            reason?: ("not_connected" | "reconnect" | "not_owned" | "not_found" | "quota" | "unavailable") | null;
+            /**
+             * Status
+             * @description removed / restored: done; already_gone: it wasn't in the playlist any more, or is being removed already (Undo doesn't bring it back); failed: see `reason`, nothing changed; not_tried: the batch stopped before it
+             * @enum {string}
+             */
+            status: "removed" | "already_gone" | "restored" | "failed" | "not_tried";
+            /** Video Id */
+            video_id: string;
+        };
+        /**
+         * TubeBatchOut
+         * @description Several videos removed from one of the profile's own playlists, or put back.
+         */
+        TubeBatchOut: {
+            /**
+             * Batch Id
+             * @description For POST /api/tube/removals/batches/{id}/undo
+             */
+            batch_id: string;
+            /** Playlist Id */
+            playlist_id: string;
+            /** Results */
+            results: components["schemas"]["TubeBatchItemOut"][];
+            /**
+             * Stopped
+             * @description Why it ended before the last video (quota…): the rest is not_tried
+             */
+            stopped?: ("not_connected" | "reconnect" | "not_owned" | "not_found" | "quota" | "unavailable") | null;
+        };
+        /** TubeBatchProgressOut */
+        TubeBatchProgressOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "removing" | "restoring";
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+        };
         /** TubeBlockedDetail */
         TubeBlockedDetail: {
             /** Message */
@@ -1445,8 +1556,20 @@ export interface components {
         };
         /** TubePlaylistOut */
         TubePlaylistOut: {
+            /**
+             * Finished
+             * @description Ids of `videos` this profile has watched to the end, most recently watched first
+             * @default []
+             */
+            finished: string[];
             /** Following */
             following: boolean;
+            /**
+             * Owned
+             * @description The profile's connected Google account owns it: videos can be removed from it
+             * @default false
+             */
+            owned: boolean;
             playlist: components["schemas"]["TubePlaylistCardOut"];
             /** Videos */
             videos: components["schemas"]["TubeVideoCardOut"][];
@@ -1518,6 +1641,11 @@ export interface components {
         TubeRemoveAfterPlayIn: {
             /** Enabled */
             enabled: boolean;
+        };
+        /** TubeRemoveItemsIn */
+        TubeRemoveItemsIn: {
+            /** Video Ids */
+            video_ids: string[];
         };
         /** TubeSearchOut */
         TubeSearchOut: {
@@ -2782,6 +2910,37 @@ export interface operations {
             };
         };
     };
+    batch_progress_api_tube_playlists__playlist_id__batch_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBatchProgressOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     follow_playlist_api_tube_playlists__playlist_id__follow_put: {
         parameters: {
             query?: never;
@@ -2847,6 +3006,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_several_api_tube_playlists__playlist_id__items_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TubeRemoveItemsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBatchOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
                 };
             };
         };
@@ -2923,6 +3135,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TubeFollowedPlaylistOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleErrorOut"];
+                };
+            };
+        };
+    };
+    undo_batch_api_tube_removals_batches__batch_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TubeBatchOut"];
                 };
             };
             /** @description Conflict */

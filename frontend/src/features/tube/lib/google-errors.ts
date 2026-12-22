@@ -18,6 +18,18 @@ export function playlistErrorText(t: TubeTranslate, e: unknown): string {
   return key ? t(key) : t('rmFailed', { message: e instanceof Error ? e.message : String(e) })
 }
 
+const SHORT: Record<GoogleReason, TubeKey> = {
+  not_owned: 'whyNotOwned',
+  reconnect: 'whyReconnect',
+  not_connected: 'whyReconnect',
+  quota: 'whyQuota',
+  unavailable: 'whyUnavailable',
+  not_found: 'whyNotFound',
+}
+
+/** The same in a few words, for "3 couldn't be removed (…)". */
+export const shortReason = (t: TubeTranslate, reason: GoogleReason) => t(SHORT[reason])
+
 /** Settings' Google card. */
 export const GOOGLE_SETTINGS = '/settings#google'
 

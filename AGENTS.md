@@ -367,7 +367,7 @@ hand, with Undo.
   the other routes 404 (a video's `removals` answer `[]`).
 - Code: `google_ports.py` (`YouTubeAccountPort`), `google_adapter.py`,
   `google_service.py` (connect, tokens, ownership), `google_removals.py` (queue, by hand,
-  Undo), `google_playlists.py` (listing and reading own playlists), `google_reads.py` (who
+  Undo), `google_batches.py` (several at once, and their Undo), `google_playlists.py` (listing and reading own playlists), `google_reads.py` (who
   sees a private one, what it needs, what goes when), `google_titles.py`, `google_crypto.py`, `google_routes.py`, `google_schemas.py`.
 - Connect: `POST /api/google/connect` → Google's URL, scope `youtube.force-ssl` only,
   `access_type=offline`, `prompt=consent`, PKCE S256; the state (128 bits) is in memory,
@@ -405,6 +405,24 @@ hand, with Undo.
   `POST /api/tube/removals/{id}/undo` (re-inserted at the kept `position`).
 - By hand: `DELETE /api/tube/playlists/{id}/items/{video_id}`, synchronous; an error
   changes nothing. `GET /videos/{id}?list=` says `list_owned`.
+- **Several at once** (`google_batches.py`; the playlist page only): `POST
+  /api/tube/playlists/{id}/items/remove {video_ids}`, 1–50 different ids (else 422), one
+  after the other inside the request (it goes on when the browser leaves), the removal
+  lock taken per video. Per video: `removed`, `already_gone` (not there any more, or
+  queued by the switch; counts as removed, but Undo doesn't add it), `failed` + `reason`,
+  `not_tried`. `quota`, `not_owned`, `reconnect`, `not_connected`, or Google not answering
+  3 times in a row end it (`stopped`): 200 when anything was removed, else that 503/409.
+  Each removed video is a `PlaylistRemoval` with the batch's `batch_id`. `POST
+  /api/tube/removals/batches/{batch_id}/undo` runs the single undo over them, **the last
+  removed first**: a `position` was read just before its video went, so only that order
+  puts them all back in place. `GET /playlists/{id}/batch` = progress (in memory), asked
+  once a second. Quota: ~51 units a video, so 50 and their Undo are half of a day's 10,000.
+  - The page's `owned` shows "Select" and "Remove watched (N)" (`finished`: the listed
+    videos watched to the end, most recently watched first, so the first 50 go). The page
+    on screen changes by the results, it isn't read again (YouTube could still give the
+    old list); the server's cached copy is dropped on every change
+    (`TubeService.forget_playlist`). Undo stays while the page is open
+    (`hooks/use-remove-several.ts`, `components/remove-several.tsx`).
 - Disconnect (`POST /api/google/disconnect`; the owner: `DELETE
   /api/profiles/{id}/google`) and profile removal (`container.remove_profile`) revoke at
   `oauth2.googleapis.com/revoke`, turn the switches off, delete the row, every `PlaylistRemoval` of the profile, and the items and titles of the

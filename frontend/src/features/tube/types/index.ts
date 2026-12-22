@@ -19,6 +19,9 @@ export type InboxItem = S['TubeInboxItemOut']
 export type Inbox = S['TubeInboxOut']
 export type FollowedPlaylist = S['TubeFollowedPlaylistOut']
 export type Removal = S['TubeRemovalOut']
+/** Several videos removed at once, or put back. */
+export type Batch = S['TubeBatchOut']
+export type BatchProgress = S['TubeBatchProgressOut']
 /** One of the Google account's own playlists (the picker). */
 export type OwnPlaylist = S['GooglePlaylistOut']
 export type PlaylistPrivacy = S['PlaylistPrivacy']

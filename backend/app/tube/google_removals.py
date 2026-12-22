@@ -4,7 +4,8 @@
   from each of the profile's followed playlists that have "remove after play" on and
   hold it (`PlaylistItem`), wherever it was played. The toggle can only be turned on
   for a playlist the account owns; a 403 later turns it off.
-- By hand: `remove_now` (the video page, the player's Up next), synchronously.
+- By hand: `remove_now` (the video page, the player's Up next), synchronously; several at
+  once in `google_batches.py`.
 - Undo: back in at the position it had (`PlaylistRemoval.position`).
 
 The queue (`PlaylistRemoval`) runs at once in a task and again from the feed refresh
@@ -82,9 +83,13 @@ class RemovalNotFoundError(Exception):
 
 
 class PlaylistRemovals:
-    def __init__(self, google: GoogleService, session_factory: Callable[[], Session]) -> None:
+    def __init__(
+        self, google: GoogleService, session_factory: Callable[[], Session], changed: Callable[[str], None] = lambda _: None,
+    ) -> None:
+        """`changed`: told a playlist's id when it changed on YouTube (copies of it are old)."""
         self._google = google
         self._session_factory = session_factory
+        self._changed = changed
         self._lock = asyncio.Lock()
         self._tasks: set[asyncio.Task] = set()
 
@@ -138,6 +143,16 @@ class PlaylistRemovals:
         if queued:
             self._spawn(self._run_in_own_session())
         return queued
+
+    def is_pending(self, session: Session, profile_id: int, playlist_id: str, video_id: str) -> bool:
+        return self._open(session, profile_id, playlist_id, video_id) is not None
+
+    def leaving(self, session: Session, profile_id: int, playlist_id: str) -> set[str]:
+        """The videos queued to go from this playlist, still in it on YouTube."""
+        return set(session.exec(
+            select(PlaylistRemoval.video_id).where(col(PlaylistRemoval.profile_id) == profile_id)
+            .where(col(PlaylistRemoval.playlist_id) == playlist_id).where(col(PlaylistRemoval.state) == "pending")
+        ).all())
 
     def _open(self, session: Session, profile_id: int, playlist_id: str, video_id: str) -> PlaylistRemoval | None:
         return session.exec(
@@ -196,6 +211,7 @@ class PlaylistRemovals:
         if items:
             removal.playlist_item_id = items[0].item_id
             removal.position = min((i.position for i in items if i.position is not None), default=None)
+        self._changed(removal.playlist_id)
         removal.state = "done"
         removal.done_at = utcnow()
         removal.last_error = None
@@ -220,14 +236,31 @@ class PlaylistRemovals:
 
     async def remove_now(self, session: Session, profile_id: int, playlist_id: str, video_id: str) -> PlaylistRemoval:
         """Remove at once. Any failure leaves everything as it was (and says why)."""
-        await self._google.access_token(session, profile_id)
+        await self.check_owned(session, profile_id, playlist_id)
+        return await self.take_out(session, profile_id, playlist_id, video_id)
+
+    async def check_owned(self, session: Session, profile_id: int, playlist_id: str) -> None:
+        await self._google.access_token(session, profile_id)  # not connected / reconnect → its error
         if playlist_id not in await self._google.owned(session, profile_id, [playlist_id]):
             raise GoogleActionError("not_owned", "this playlist isn't your Google account's")
+
+    def forget_item(self, session: Session, playlist_id: str, video_id: str) -> None:
+        """The local row of a video that's no longer in the playlist on YouTube."""
+        if item := session.get(PlaylistItem, (playlist_id, video_id)):
+            session.delete(item)
+            session.commit()
+        self._changed(playlist_id)
+
+    async def take_out(
+        self, session: Session, profile_id: int, playlist_id: str, video_id: str, batch_id: str | None = None,
+    ) -> PlaylistRemoval:
+        """remove_now, after check_owned."""
         async with self._lock:
             removal = self._open(session, profile_id, playlist_id, video_id) or self._queue(
                 session, profile_id, playlist_id, video_id, auto=False,
             )
             removal.auto = False
+            removal.batch_id = batch_id
             session.commit()
             try:
                 await self._perform(session, removal)
@@ -256,6 +289,7 @@ class PlaylistRemovals:
                     raise action_error(e) from None
                 except GoogleError as e:
                     raise action_error(e) from None
+                self._changed(removal.playlist_id)
             if removal.state != "undone":
                 removal.state = "undone"
                 _restore_item(session, removal)

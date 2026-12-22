@@ -161,6 +161,8 @@ class PlaylistRemoval(SQLModel, table=True):
     playlist_id: str
     video_id: str = Field(index=True)
     auto: bool = False
+    # Removed together with others (google_batches): one Undo for all of them.
+    batch_id: str | None = None
     # pending → done | failed; undone after an Undo.
     state: str = Field(default="pending", index=True)
     tries: int = 0

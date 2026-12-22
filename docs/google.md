@@ -120,6 +120,9 @@ this shows.
   followed playlist with the switch on. Playlists of other channels have no switch.
 - **Remove from playlist** shows where a video plays from one of your playlists. Removing
   is permanent on YouTube; Undo puts it back at the same position.
+- **Several at once**: a playlist's page (home → "See all") has **Select** and **Remove
+  watched** on your own playlists, up to 50 videos at a time. Undo puts the whole batch
+  back, as long as you stay on the page.
 - YouTube's own "Watch later" can't be read or edited through the API (Google doesn't
   allow it); a private playlist does the same job.
 - **Disconnect** revokes the access at Google and forgets it, with the records of removed

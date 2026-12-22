@@ -20,6 +20,7 @@ from app.tube.adapter import YtDlpTube
 from app.tube.google_adapter import HttpYouTubeAccount
 from app.tube.google_crypto import TokenKeyError, parse_key
 from app.tube.google_playlists import GooglePlaylists
+from app.tube.google_batches import PlaylistBatches
 from app.tube.google_removals import PlaylistRemovals
 from app.tube.google_service import GoogleService
 from app.tube.history import TubeHistory, delete_profile_rows
@@ -76,7 +77,8 @@ def _google() -> GoogleService | None:
 google_service = _google()
 google_playlists = GooglePlaylists(google_service) if google_service else None
 playlist_library = PlaylistLibrary(tube_service, google_playlists)
-playlist_removals = PlaylistRemovals(google_service, _session) if google_service else None
+playlist_removals = PlaylistRemovals(google_service, _session, tube_service.forget_playlist) if google_service else None
+playlist_batches = PlaylistBatches(google_service, playlist_removals) if google_service and playlist_removals else None
 feed_refresh_loop = FeedRefreshLoop(
     tube_library, playlist_library, tube_service, _session, settings.feed_refresh_interval_seconds,
     removals=playlist_removals, google=google_service,

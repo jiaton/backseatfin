@@ -814,6 +814,127 @@
         "title": "TrackOut",
         "type": "object"
       },
+      "TubeBatchItemOut": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_connected",
+                  "reconnect",
+                  "not_owned",
+                  "not_found",
+                  "quota",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed",
+            "title": "Reason"
+          },
+          "status": {
+            "description": "removed / restored: done; already_gone: it wasn't in the playlist any more, or is being removed already (Undo doesn't bring it back); failed: see `reason`, nothing changed; not_tried: the batch stopped before it",
+            "enum": [
+              "removed",
+              "already_gone",
+              "restored",
+              "failed",
+              "not_tried"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "status"
+        ],
+        "title": "TubeBatchItemOut",
+        "type": "object"
+      },
+      "TubeBatchOut": {
+        "description": "Several videos removed from one of the profile's own playlists, or put back.",
+        "properties": {
+          "batch_id": {
+            "description": "For POST /api/tube/removals/batches/{id}/undo",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "playlist_id": {
+            "title": "Playlist Id",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TubeBatchItemOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_connected",
+                  "reconnect",
+                  "not_owned",
+                  "not_found",
+                  "quota",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it ended before the last video (quota\u2026): the rest is not_tried",
+            "title": "Stopped"
+          }
+        },
+        "required": [
+          "batch_id",
+          "playlist_id",
+          "results"
+        ],
+        "title": "TubeBatchOut",
+        "type": "object"
+      },
+      "TubeBatchProgressOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "removing",
+              "restoring"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "done",
+          "total"
+        ],
+        "title": "TubeBatchProgressOut",
+        "type": "object"
+      },
       "TubeBlockedDetail": {
         "properties": {
           "message": {
@@ -1282,8 +1403,23 @@
       },
       "TubePlaylistOut": {
         "properties": {
+          "finished": {
+            "default": [],
+            "description": "Ids of `videos` this profile has watched to the end, most recently watched first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Finished",
+            "type": "array"
+          },
           "following": {
             "title": "Following",
+            "type": "boolean"
+          },
+          "owned": {
+            "default": false,
+            "description": "The profile's connected Google account owns it: videos can be removed from it",
+            "title": "Owned",
             "type": "boolean"
           },
           "playlist": {
@@ -1454,6 +1590,25 @@
           "enabled"
         ],
         "title": "TubeRemoveAfterPlayIn",
+        "type": "object"
+      },
+      "TubeRemoveItemsIn": {
+        "properties": {
+          "video_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Video Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "video_ids"
+        ],
+        "title": "TubeRemoveItemsIn",
         "type": "object"
       },
       "TubeSearchOut": {
@@ -3245,6 +3400,57 @@
         ]
       }
     },
+    "/api/tube/playlists/{playlist_id}/batch": {
+      "get": {
+        "description": "How far the removal (or its undo) running on this playlist is; null: none.",
+        "operationId": "batch_progress_api_tube_playlists__playlist_id__batch_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TubeBatchProgressOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Batch Progress Api Tube Playlists  Playlist Id  Batch Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batch Progress",
+        "tags": [
+          "google"
+        ]
+      }
+    },
     "/api/tube/playlists/{playlist_id}/follow": {
       "delete": {
         "operationId": "unfollow_playlist_api_tube_playlists__playlist_id__follow_delete",
@@ -3335,6 +3541,79 @@
         "summary": "Follow Playlist",
         "tags": [
           "tube"
+        ]
+      }
+    },
+    "/api/tube/playlists/{playlist_id}/items/remove": {
+      "post": {
+        "description": "Remove up to 50 videos from the profile's own playlist on YouTube, one after the\nother (half a second each); it goes on when the browser leaves. A video that fails is\nskipped; the quota running out ends it. 409/503: nothing was removed.",
+        "operationId": "remove_several_api_tube_playlists__playlist_id__items_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TubeRemoveItemsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Remove Several",
+        "tags": [
+          "google"
         ]
       }
     },
@@ -3478,6 +3757,69 @@
           }
         },
         "summary": "Set Remove After Play",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/tube/removals/batches/{batch_id}/undo": {
+      "post": {
+        "description": "Put the videos removed together back where they were. The quota running out ends\nit; what's left can be undone later (409/503: nothing came back).",
+        "operationId": "undo_batch_api_tube_removals_batches__batch_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TubeBatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Undo Batch",
         "tags": [
           "google"
         ]

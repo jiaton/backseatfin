@@ -149,6 +149,10 @@ class TubeService:
             playlist_id, lambda: asyncio.to_thread(self._source.playlist, playlist_id, LIST_LIMIT), LIST_TTL_S
         )
 
+    def forget_playlist(self, playlist_id: str) -> None:
+        """It changed on YouTube (google_removals): the next look reads it again."""
+        self._playlists.drop(playlist_id)
+
     async def image(self, url: str) -> tuple[bytes, str]:
         """A YouTube thumbnail/avatar through our server (the car never contacts Google
         for it), cached on disk."""

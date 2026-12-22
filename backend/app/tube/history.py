@@ -1,6 +1,6 @@
 """A profile's own watch history, with resume positions."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import timedelta
 
 from sqlmodel import Session, col, delete, select
@@ -46,6 +46,14 @@ class TubeHistory:
         """Where to pick a video up again: None if never played or played to the end."""
         w = session.get(ProfileWatched, (profile_id, video_id))
         return None if w is None or w.finished else w.position_seconds
+
+    def finished_among(self, session: Session, profile_id: int, video_ids: Collection[str]) -> Sequence[str]:
+        """Those watched to the end, most recently watched first."""
+        return session.exec(
+            select(ProfileWatched.video_id).where(col(ProfileWatched.profile_id) == profile_id)
+            .where(col(ProfileWatched.finished).is_(True)).where(col(ProfileWatched.video_id).in_(video_ids))
+            .order_by(col(ProfileWatched.watched_at).desc())
+        ).all()
 
     def continue_watching(self, session: Session, profile_id: int, limit: int) -> Sequence[ProfileWatched]:
         """Unfinished, past CONTINUE_MIN_S, watched within CONTINUE_DAYS, not hidden;

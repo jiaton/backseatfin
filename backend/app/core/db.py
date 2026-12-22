@@ -40,6 +40,7 @@ def init_db() -> None:
     _ensure_column("playlist", "read_via", "VARCHAR NOT NULL DEFAULT 'anonymous'")
     _ensure_column("playlist", "reader_profile_id", "INTEGER")
     _ensure_column("playlist", "last_read_at", "DATETIME")
+    _ensure_column("playlistremoval", "batch_id", "VARCHAR")
     migrations.run(engine)  # the owner's profile, and any one-off data copies not done yet
     _drop_removed_tables()
 
