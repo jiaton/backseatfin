@@ -23,9 +23,11 @@ export function drawFrame(
     canvas.width = width
     canvas.height = height
   }
-  // Set for every frame: resizing a canvas resets its transform.
+  // Set for every frame, unrotated ones too: resizing a canvas resets its transform, and
+  // one that keeps its size keeps the transform of the video before.
   if (rotation === 90) ctx?.setTransform(0, 1, -1, 0, h, 0)
   else if (rotation === 180) ctx?.setTransform(-1, 0, 0, -1, w, h)
   else if (rotation === 270) ctx?.setTransform(0, -1, 1, 0, 0, w)
+  else ctx?.setTransform(1, 0, 0, 1, 0, 0)
   ctx?.drawImage(frame, 0, 0)
 }

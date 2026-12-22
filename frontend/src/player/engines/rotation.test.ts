@@ -20,10 +20,10 @@ function draw(rotation: Rotation) {
   return { canvas, setTransform, topLeft: at(0, 0), topRight: at(64, 0), bottomLeft: at(0, 36) }
 }
 
-it('no rotation: the frame as it is, no transform touched', () => {
+it('no rotation: the frame as it is, and the transform of a video before is undone', () => {
   const d = draw(0)
   expect(d.canvas).toEqual({ width: 64, height: 36 })
-  expect(d.setTransform).not.toHaveBeenCalled()
+  expect(d.setTransform).toHaveBeenCalledExactlyOnceWith(1, 0, 0, 1, 0, 0)
 })
 
 it('90° clockwise: a portrait canvas, the top left corner goes to the top right', () => {
