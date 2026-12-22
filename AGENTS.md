@@ -727,11 +727,13 @@ hand, with Undo.
          `HOLD_RATE` (1e-6): rate 0 throws a TypeError, a tiny one publishes a position
          that doesn't move (Chromium 153, read over MPRIS; the Tesla reads it too). Live or unknown length = an
          infinite duration; clearing would bring the loop's bar back.
-       - **flashes each press from the car** (`seek-flash.ts`, through `onPress`; never for
-         taps on the screen): one badge for 0.75 s, −10 s left, +10 s right, play/pause in
-         the middle, a bar seek's target time on its side; presses the same way add up.
-         CSS opacity/transform only, a plain fade with `prefers-reduced-motion`,
-         `pointer-events: none`, under the stats panel and the sheet.
+       - **flashes each seek from the car** (`seek-flash.ts`, through `onCarSeek`; never for
+         taps on the screen): one badge for 0.75 s, −10 s left, +10 s right, a bar seek's
+         target time on its side; presses the same way add up. Above the skip row while our
+         controls show. None for play/pause: a paused player always shows its controls, so
+         the play button itself is the feedback. CSS opacity/transform only, a plain fade
+         with `prefers-reduced-motion`, `pointer-events: none`, under the stats panel and
+         the sheet.
        - **takes a lone `seekto` ~0 as "previous"** (`car-seekto.ts`): −10 s when more than
          15 s in and not part of a drag (`fastSeek`, or a different `seekto` within 2 s);
          any other `seekto` is a real seek. In the car the first press of previous did

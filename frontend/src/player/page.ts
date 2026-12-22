@@ -227,7 +227,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
 
   const captionLayer = createCaptionLayer(() => video.currentTime)
   const upNext = createUpNext()
-  const flash = createSeekFlash() // presses on the car's own buttons
+  const flash = createSeekFlash() // seeks from the car's own buttons
   document.body.replaceChildren(controller, captionLayer.el, flash.el, status, loadingBox, subChip, unlock, qualityHint, errorPanel, statsPanel, upNext.el, sheetBackdrop, sheet)
 
   // Every fixed label.
@@ -642,7 +642,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     pause: () => video.pause(),
     seekBy: (s) => (video.currentTime += s),
     seekTo: (s) => (video.currentTime = s),
-    onPress: flash.show,
+    onCarSeek: flash.show,
     position: () => ({ position: video.currentTime, duration: video.duration, moving: !video.paused && video.readyState >= 4 && !video.buffering }),
   }, { mic: loadCarMic() })
   // Needs a tap before it may play: tried now, then on every tap until it runs. start()

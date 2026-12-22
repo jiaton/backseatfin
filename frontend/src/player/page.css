@@ -545,7 +545,7 @@ car-video {
   pointer-events: none;
 }
 
-/* A press on the car's own buttons (seek-flash.ts): under the stats panel and the sheet,
+/* A seek from the car's own buttons (seek-flash.ts): under the stats panel and the sheet,
    over the picture whether the controls show or not. Only opacity and transform move. */
 .cm-flash {
   position: fixed;
@@ -558,7 +558,6 @@ car-video {
 .cm-flash-badge {
   position: absolute;
   top: 50%;
-  left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -588,6 +587,12 @@ car-video {
 
 .cm-flash-badge.cm-flash-forward {
   left: 80%;
+}
+
+/* While the player's own controls show: above the row of skip buttons. */
+.cm-controller:not([userinactive]) ~ .cm-flash .cm-flash-badge,
+.cm-controller[mediapaused] ~ .cm-flash .cm-flash-badge {
+  top: calc(50% - 146px); /* half the play button, half the badge at full scale, a gap */
 }
 
 /* Pressed again while it shows: stays lit, with a small pulse. */

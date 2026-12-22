@@ -305,10 +305,12 @@ a music player does, "restart this track", and sends `seekto` 0, which had no ha
 
 To check in the car: open the stats panel, press previous once, wait, and read that line.
 
-**A press from the car flashes over the picture** (`seek-flash.ts`), so a jump isn't taken
+**A seek from the car flashes over the picture** (`seek-flash.ts`), so a jump isn't taken
 for a stutter: −10 s on the left, +10 s on the right (repeated presses add up on the same
-badge), play or pause in the middle, the target time for a seek on the card's bar. It shows
-with the controls hidden too, never takes a tap, and isn't shown for the buttons on screen.
+badge), the target time for a seek on the card's bar. While the player's controls show, it
+sits above the skip buttons. It never takes a tap, and isn't shown for the buttons on
+screen. Play and pause get none: a paused player always shows its controls, and their play
+button changes.
 
 ### Without the microphone: the default since 2026-12-22
 

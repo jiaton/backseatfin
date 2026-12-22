@@ -25,7 +25,7 @@ function fakePlayer() {
     pause: vi.fn(() => (p.isPaused = true)),
     seekBy: vi.fn(),
     seekTo: vi.fn(),
-    onPress: vi.fn(),
+    onCarSeek: vi.fn(),
   })
 }
 
@@ -271,7 +271,7 @@ test('a seekto 0 that is a drag, or near the start, really goes to the start', a
   near.buttons.stop()
 })
 
-test('each press from the car is reported for the flash; the screen\'s own taps never are', async () => {
+test('each seek from the car is reported for the flash; play/pause and the screen\'s own taps are not', async () => {
   const { player, buttons, press } = await carAt(100)
   // What page.ts calls when the video changes, whoever did it.
   player.isPaused = true
@@ -279,7 +279,7 @@ test('each press from the car is reported for the flash; the screen\'s own taps 
   buttons.syncPosition()
   await buttons.start({ tap: true })
   player.isPaused = false
-  expect(player.onPress).not.toHaveBeenCalled()
+  expect(player.onCarSeek).not.toHaveBeenCalled()
 
   press('previoustrack')
   press('nexttrack')
@@ -288,10 +288,10 @@ test('each press from the car is reported for the flash; the screen\'s own taps 
   press('seekto', { seekTime: 0 })
   press('seekto', { seekTime: 754 })
   press('seekto', { seekTime: 60 })
-  press('play') // the card only sends play: it says what it did
+  press('play')
   press('play')
   press('stop')
-  expect(player.onPress.mock.calls.map(([p]) => p)).toEqual([
+  expect(player.onCarSeek.mock.calls.map(([p]) => p)).toEqual([
     { kind: 'skip', seconds: -10 },
     { kind: 'skip', seconds: 10 },
     { kind: 'skip', seconds: -15 },
@@ -299,9 +299,6 @@ test('each press from the car is reported for the flash; the screen\'s own taps 
     { kind: 'skip', seconds: -10 },
     { kind: 'seek', to: 754, back: false },
     { kind: 'seek', to: 60, back: true },
-    { kind: 'pause' },
-    { kind: 'play' },
-    { kind: 'pause' },
   ])
   buttons.stop()
 })

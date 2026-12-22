@@ -14,7 +14,7 @@ function flash() {
     expect(f.el.children.length).toBeLessThanOrEqual(1) // never stacked
     return f.el.firstElementChild
   }
-  const side = () => ['back', 'forward', 'play', 'pause'].filter((s) => badge()?.classList.contains(`cm-flash-${s}`)).join()
+  const side = () => ['back', 'forward'].filter((s) => badge()?.classList.contains(`cm-flash-${s}`)).join()
   return { ...f, badge, side, text: () => badge()?.textContent }
 }
 
@@ -37,18 +37,14 @@ test('presses the same way add up on one badge and restart its time; then it sta
   expect(f.text()).toBe('−10 s')
 })
 
-test('the other way, or another action, replaces the badge and its count', () => {
+test('the other way replaces the badge and its count', () => {
   const f = flash()
   f.show({ kind: 'skip', seconds: -10 })
   f.show({ kind: 'skip', seconds: -10 })
   f.show({ kind: 'skip', seconds: 10 })
   expect([f.side(), f.text()]).toEqual(['forward', '+10 s'])
-  f.show({ kind: 'pause' })
-  expect([f.side(), f.text()]).toEqual(['pause', ''])
-  f.show({ kind: 'play' })
-  expect(f.side()).toBe('play')
-  f.show({ kind: 'skip', seconds: 10 })
-  expect(f.text()).toBe('+10 s')
+  f.show({ kind: 'skip', seconds: -10 })
+  expect([f.side(), f.text()]).toEqual(['back', '−10 s'])
 })
 
 test('a seek on the bar shows where it goes, on the side of its direction', () => {
@@ -65,6 +61,8 @@ test('the styles: same length as the timer, never in the way of a tap, no scalin
   const css = readFileSync(join(__dirname, 'page.css'), 'utf8')
   expect(css).toContain(`animation: cm-flash ${FLASH_MS}ms`)
   expect(css.match(/\.cm-flash \{[^}]*\}/)![0]).toContain('pointer-events: none')
+  // While our controls show (Media Chrome's state, on the element before it): above the skip row.
+  expect(css).toMatch(/\.cm-controller\[mediapaused\] ~ \.cm-flash \.cm-flash-badge \{\s*top: calc\(50% - 146px\)/)
   const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
   expect(reduced).toMatch(/\.cm-flash-badge,\s*\.cm-flash-badge\.cm-flash-again \{\s*animation-name: cm-flash-fade;/)
   expect(css.match(/@keyframes cm-flash-fade \{[\s\S]*?\n\}/)![0]).not.toContain('transform')
