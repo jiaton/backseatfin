@@ -12,6 +12,10 @@ YouTube only: you need just the first. Emby only: just the second.
 
 They carry long-lived video streams (the server's over WebSockets), so don't put them
 behind a proxy or tunnel that buffers responses or cuts connections after a few minutes.
+Removing up to 50 videos from a playlist and its Undo (`/api/tube/playlists/…/items/remove`
+and `/api/tube/removals/batches/…/undo`) are single requests that can take over a minute, so
+your proxy needs a longer read timeout there too, as for the streams (nginx's default is
+60 s; the example below covers it).
 
 With the BackseatFin container (way C in [emby.md](emby.md)), point the car hostname at
 the container, not at Emby: the container adds the player's script to Emby's page. (Ways A

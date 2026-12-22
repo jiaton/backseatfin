@@ -53,4 +53,7 @@ export const errorReason = (e: unknown) => (e instanceof ApiError ? e.reason : u
 /** YouTube's bot check stopped the server (see YOUTUBE_BLOCKED). */
 export const isYoutubeBlocked = (e: unknown) => errorReason(e) === YOUTUBE_BLOCKED
 
+/** A proxy gave up on the server, which may still be working on it. */
+export const isGatewayError = (e: unknown) => e instanceof ApiError && !e.reason && (e.status === 502 || e.status === 504)
+
 export const isUnauthorized = (e: unknown) => e instanceof ApiError && e.status === 401

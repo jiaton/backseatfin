@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+
+import { isGatewayError } from '@/lib/api/client'
 
 import { useBatchProgress, usePlaylistBatch } from '../api/use-playlist-batch'
 import { MAX_BATCH, removedCount, summarize } from '../lib/batch'
@@ -25,9 +27,15 @@ export function useRemoveSeveral(page: PlaylistPage) {
   const [selected, setSelected] = useState<string[] | null>(null)
   const [asking, setAsking] = useState<Asking | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
-  const { remove, undo } = usePlaylistBatch(page.playlist.id)
+  const { remove, undo, reread } = usePlaylistBatch(page.playlist.id)
   const running = remove.isPending ? 'removing' : undo.isPending ? 'restoring' : null
-  const progress = useBatchProgress(page.playlist.id, running !== null)
+  // No answer came, but the server may still be at it: followed until it's over.
+  const lost = !running && outcome?.kind === 'error' && isGatewayError(outcome.error)
+  const progress = useBatchProgress(page.playlist.id, running !== null || lost)
+  const over = lost && progress === null
+  useEffect(() => {
+    if (over) reread()
+  }, [over, reread])
   const watched = page.finished ?? []
 
   // Only what the page still shows: it can be read again meanwhile.

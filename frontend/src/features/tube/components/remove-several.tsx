@@ -3,7 +3,7 @@ import { CheckCheck, ListChecks, ListMinus, LoaderCircle, Undo2 } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
 import { Sheet } from '@/components/ui/sheet'
-import { errorReason } from '@/lib/api/client'
+import { errorReason, isGatewayError } from '@/lib/api/client'
 
 import type { Outcome, RemoveSeveral } from '../hooks/use-remove-several'
 import { removedCount, summarize } from '../lib/batch'
@@ -137,6 +137,7 @@ function notice(t: TubeTranslate, outcome: Outcome, playlist: string) {
     if (undo && errorReason(error) === 'quota') {
       return { lines: [], problem: t('batchRestoredSome', { n: 0, left: removedCount(undo), reason: shortReason(t, 'quota') }) }
     }
+    if (isGatewayError(error)) return { lines: [], problem: t('batchTimedOut') }
     return { lines: [], problem: playlistErrorText(t, error), undo }
   }
   const { done, failed } = summarize(outcome.batch)

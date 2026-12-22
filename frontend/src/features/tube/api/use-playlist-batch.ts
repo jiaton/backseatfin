@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 
 import { api, errorReason, unwrap } from '@/lib/api/client'
 
@@ -66,5 +66,9 @@ export function usePlaylistBatch(playlistId: string) {
     },
     onError,
   })
-  return { remove, undo }
+  const reread = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: tubeKeys.playlist(playlistId) })
+    void qc.invalidateQueries({ queryKey: tubeKeys.home })
+  }, [qc, playlistId])
+  return { remove, undo, reread }
 }

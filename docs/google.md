@@ -122,7 +122,8 @@ this shows.
   is permanent on YouTube; Undo puts it back at the same position.
 - **Several at once**: a playlist's page (home → "See all") has **Select** and **Remove
   watched** on your own playlists, up to 50 videos at a time. Undo puts the whole batch
-  back, as long as you stay on the page.
+  back, as long as you stay on the page. Google's daily quota is shared by every profile on
+  the server, and removing 50 videos and undoing it uses about half a day's.
 - YouTube's own "Watch later" can't be read or edited through the API (Google doesn't
   allow it); a private playlist does the same job.
 - **Disconnect** revokes the access at Google and forgets it, with the records of removed

@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 
-import type { Batch, PlaylistPage } from '@/features/tube/types'
+import type { Batch, BatchProgress, PlaylistPage } from '@/features/tube/types'
 import { createWrapper } from '@/test/render'
 
 import { TubePlaylistScreen } from './tube-playlist-screen'
@@ -15,6 +15,7 @@ const video = (n: number) => ({ id: id(n), title: `Video ${n}`, is_live: false }
 let page: PlaylistPage
 let asked: string[][]
 let pageReads: number
+let progress: BatchProgress | null
 /** Lets the server's answer to a removal or an undo go. */
 let release: () => void
 let hold: Promise<void> | null
@@ -31,7 +32,7 @@ const server = setupServer(
     pageReads++
     return HttpResponse.json(page)
   }),
-  http.get('*/api/tube/playlists/:id/batch', () => HttpResponse.json({ action: 'removing', done: 1, total: 3 })),
+  http.get('*/api/tube/playlists/:id/batch', () => HttpResponse.json(progress)),
   http.post('*/api/tube/playlists/:id/items/remove', async ({ request }) => {
     const { video_ids } = (await request.json()) as { video_ids: string[] }
     asked.push(video_ids)
@@ -51,6 +52,7 @@ beforeEach(() => {
   }
   asked = []
   pageReads = 0
+  progress = { action: 'removing', done: 1, total: 3 }
   hold = null
   onRemove = (ids) => HttpResponse.json(batch(all(ids, 'removed')))
   onUndo = () => HttpResponse.json(batch(all(asked[0], 'restored')))
@@ -239,6 +241,20 @@ it('Google needs connecting: a way to Settings; not the account\'s any more: the
   confirm()
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Select' })).toBeNull())
   expect(screen.getByRole('alert').textContent).toContain("isn't your Google account's")
+})
+
+it('a proxy that gave up: says the server may still be at it, and reads the page again once it is done', async () => {
+  onRemove = () => new HttpResponse('<html>504 Gateway Time-out</html>', { status: 504 })
+  await show()
+  tap(/Remove watched/)
+  confirm()
+  expect((await screen.findByRole('alert')).textContent).toContain('may still be working on it')
+  await waitFor(() => expect(pageReads).toBe(2)) // at once; the batch is still running
+  expect(titles()).toHaveLength(5)
+  page.videos = page.videos.filter((v) => ![id(2), id(4)].includes(v.id))
+  progress = null
+  await waitFor(() => expect(titles()).toEqual(['Video 1', 'Video 3', 'Video 5']), { timeout: 3000 })
+  expect(pageReads).toBe(3)
 })
 
 it('the Undo is gone with the page', async () => {
