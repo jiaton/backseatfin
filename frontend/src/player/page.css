@@ -513,6 +513,7 @@ car-video {
 .cm-stats-text {
   margin: 0;
   font: inherit;
+  white-space: inherit; /* a <pre> doesn't wrap: long lines ran off the screen */
 }
 
 /* The network graph (net-graph.ts): drawn at 420 × 112 CSS px. */
