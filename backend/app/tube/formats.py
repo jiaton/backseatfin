@@ -59,3 +59,8 @@ def pick_stream(formats: list[MediaFormat], max_height: int, max_width: int | No
     if video := best(videos):
         return StreamChoice(video, audio, copy=False)
     return None
+
+
+def has_picture(formats: list[MediaFormat]) -> bool:
+    """Is there a picture `pick_stream` can use, at any size?"""
+    return any(pick_stream(formats, 2160, None, hls=hls) for hls in (True, False))

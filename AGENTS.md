@@ -242,7 +242,9 @@ count are in memory by design.
   attempts, one after the other, each as other yt-dlp clients (`ATTEMPT_CLIENTS`), 1.5 and
   2 s apart, and starts none that would end past 8 s; other errors are never retried. A
   retry set must give separate H.264 and sound with no sign-in or PO token (web_safari,
-  mweb and tv don't, 2026-12). Then the video backs off 10 min, doubling to 1 h, forgotten
+  mweb and tv don't, 2026-12). After a check, an answer with no picture `pick_stream` can use
+  (`formats.py: has_picture`, `TubeNoFormatsError`) counts as blocked too and the next attempt
+  follows; with no check before it, it's the video's own answer. Then the video backs off 10 min, doubling to 1 h, forgotten
   on success (in memory): prefetch (1 attempt) and progress reports leave it alone, a
   viewer's own load doesn't. Progress takes the video's card from the cache even when its
   URLs have expired (`TubeService.card`), so playing never extracts every 10 s.

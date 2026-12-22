@@ -2,7 +2,7 @@ import pytest
 from yt_dlp.utils import DownloadError
 
 from app.tube.adapter import YtDlpTube, _is_video
-from app.tube.ports import TubeBlockedError, TubeUnavailableError
+from app.tube.ports import TubeBlockedError, TubeNoFormatsError, TubeUnavailableError
 from app.tube.video_loader import ATTEMPT_CLIENTS
 
 
@@ -57,6 +57,18 @@ def test_other_refusals_are_not_bot_checks(monkeypatch, wording):
     with pytest.raises(TubeUnavailableError) as e:
         YtDlpTube().video("aaaaaaaaaaa")
     assert not isinstance(e.value, TubeBlockedError) and wording in str(e.value)
+
+
+@pytest.mark.parametrize("wording, no_formats", [
+    ("No video formats found!", True),
+    ("Requested format is not available. Use --list-formats for a list of available formats", True),
+    ("Video unavailable", False),
+])
+def test_no_readable_format_is_told_apart(monkeypatch, wording, no_formats):
+    _yt_dlp(monkeypatch, DownloadError(f"ERROR: [youtube] aaaaaaaaaaa: {wording}"))
+    with pytest.raises(TubeUnavailableError) as e:
+        YtDlpTube().video("aaaaaaaaaaa")
+    assert isinstance(e.value, TubeNoFormatsError) is no_formats and wording in str(e.value)
 
 
 def test_a_client_set_reaches_yt_dlp(monkeypatch):

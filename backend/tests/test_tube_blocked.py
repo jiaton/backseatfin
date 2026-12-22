@@ -4,6 +4,7 @@ app as 503 youtube_blocked."""
 import asyncio
 import logging
 import threading
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,7 +16,7 @@ from app.core.db import get_session
 from app.main import app
 from app.stream.ports import OutputFormat, SourceBlockedError, SourceUnavailableError, Viewer
 from app.tube.models import ProfileWatched
-from app.tube.ports import TubeBlockedError, TubeUnavailableError
+from app.tube.ports import MediaFormat, TubeBlockedError, TubeNoFormatsError, TubeUnavailableError
 from app.tube.service import TubeService
 from app.tube.video_loader import ATTEMPT_CLIENTS, GIVE_UP_AFTER_S, VideoLoader
 from tests.test_tube_service import VID, FakeSource, FakeWeb, _details, _request
@@ -103,6 +104,59 @@ def test_another_clients_refusal_after_a_bot_check_stays_blocked(tmp_path):
     with pytest.raises(TubeBlockedError):
         asyncio.run(svc.video(VID))
     assert src.video_calls == 2
+
+
+MUXED = [MediaFormat("18", "https://v.example.com/18", "avc1.42001E", "mp4a.40.2", 360, 640)]
+NO_FORMATS = TubeNoFormatsError("[youtube] No video formats found!")
+
+
+def _answers(src: FakeSource, *answers) -> None:
+    """What each attempt gets: an error, a list of formats, or None for a playable video."""
+    left, original = list(answers), src.video
+
+    def video(video_id, clients=None):
+        answer = left.pop(0)
+        if isinstance(answer, Exception):
+            src.fail = [answer]
+        details = original(video_id, clients)
+        return details if answer is None else replace(details, formats=answer)
+
+    src.video = video
+
+
+@pytest.mark.parametrize("unplayable", [MUXED, [], NO_FORMATS])
+def test_nothing_to_play_after_a_bot_check_moves_on_to_the_next_apps(tmp_path, unplayable):
+    # Regression: another app got through with only picture and sound in one, and the page
+    # showed a video that couldn't start.
+    svc, src, _, clock = _svc(tmp_path)
+    started = clock.now
+    _answers(src, *blocked(1), unplayable, None)
+    details = asyncio.run(svc.video(VID))
+    assert details.formats == _details(tag="3").formats
+    assert src.clients == list(ATTEMPT_CLIENTS) and clock.now - started <= GIVE_UP_AFTER_S
+    assert not svc._videos.backing_off(VID)
+
+
+@pytest.mark.parametrize("unplayable", [MUXED, [], NO_FORMATS])
+def test_nothing_to_play_on_every_attempt_after_a_bot_check_is_blocked(tmp_path, unplayable):
+    svc, src, _, _ = _svc(tmp_path)
+    _answers(src, *blocked(1), unplayable, unplayable)
+    with pytest.raises(TubeBlockedError):
+        asyncio.run(svc.video(VID))
+    assert src.video_calls == 3 and svc._videos.known(VID) is None and svc._videos.backing_off(VID)
+
+
+def test_nothing_to_play_without_a_bot_check_is_the_videos_own_answer(tmp_path):
+    svc, src, _, clock = _svc(tmp_path)
+    _answers(src, MUXED)
+    assert asyncio.run(svc.video(VID)).formats == MUXED
+    assert src.video_calls == 1 and clock.slept == []
+
+    svc, src, _, clock = _svc(tmp_path)
+    _answers(src, NO_FORMATS)
+    with pytest.raises(TubeNoFormatsError):
+        asyncio.run(svc.video(VID))
+    assert src.video_calls == 1 and clock.slept == [] and not svc._videos.backing_off(VID)
 
 
 def test_two_viewers_share_one_load_and_its_attempts_never_overlap(tmp_path):

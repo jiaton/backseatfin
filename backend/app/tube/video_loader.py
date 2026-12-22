@@ -10,7 +10,8 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Sequence
 
 from app.tube.cache import TtlCache
-from app.tube.ports import TubeBlockedError, TubeUnavailableError, VideoDetails
+from app.tube.formats import has_picture
+from app.tube.ports import TubeBlockedError, TubeNoFormatsError, TubeUnavailableError, VideoDetails
 
 log = logging.getLogger(__name__)
 
@@ -111,11 +112,20 @@ class VideoLoader:
             attempt += 1
             attempt_started = self._clock()
             try:
-                return await asyncio.to_thread(self._extract, video_id, clients)
+                details = await asyncio.to_thread(self._extract, video_id, clients)
+                if blocked is None or has_picture(details.formats):
+                    return details
+                # The app that got through gave nothing the car can play, but the ones asked
+                # before were blocked: still "blocked, try again", not a video that can't start.
+                log.info("video %s: clients %s after a bot check: nothing to play", video_id, ",".join(clients or ()))
             except TubeBlockedError as e:
                 blocked = e
                 # Counted by the deploy report: one line per bot check, no URLs.
                 log.info("bot check: video %s attempt %d clients %s", video_id, attempt, ",".join(clients or ("default",)))
+            except TubeNoFormatsError:
+                if blocked is None:
+                    raise
+                log.info("video %s: clients %s after a bot check: no formats", video_id, ",".join(clients or ()))
             except TubeUnavailableError as e:
                 if blocked is None:
                     raise

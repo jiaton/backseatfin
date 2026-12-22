@@ -20,6 +20,7 @@ from app.tube.ports import (
     SearchKind,
     SearchResults,
     TubeBlockedError,
+    TubeNoFormatsError,
     TubeUnavailableError,
     VideoCard,
     VideoDetails,
@@ -34,6 +35,8 @@ _SEARCH_FILTER = {SearchKind.CHANNELS: "EgIQAg%3D%3D", SearchKind.PLAYLISTS: "Eg
 _HIDDEN_TITLES = {"[Private video]", "[Deleted video]"}
 # How YouTube words its bot check (lower case, straight apostrophes).
 _BOT_CHECK = ("confirm you're not a bot", "this helps protect our community")
+# How yt-dlp says a video's page had no format it can read.
+_NO_FORMATS = ("No video formats found", "Requested format is not available")
 
 
 def _is_bot_check(message: str) -> bool:
@@ -108,7 +111,8 @@ class YtDlpTube:
         except DownloadError as e:
             if _is_bot_check(str(e)):
                 raise TubeBlockedError("YouTube asked the server to confirm it's not a bot") from e
-            raise TubeUnavailableError(str(e).removeprefix("ERROR: ")) from e
+            kind = TubeNoFormatsError if any(wording in str(e) for wording in _NO_FORMATS) else TubeUnavailableError
+            raise kind(str(e).removeprefix("ERROR: ")) from e
         if not info:
             raise TubeUnavailableError(f"nothing at {url}")
         return info

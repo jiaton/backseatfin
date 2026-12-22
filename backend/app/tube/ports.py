@@ -17,6 +17,10 @@ class TubeBlockedError(TubeUnavailableError):
     itself is fine, and the same request may work a moment later."""
 
 
+class TubeNoFormatsError(TubeUnavailableError):
+    """YouTube answered, but with no format yt-dlp can read (e.g. only SABR streams)."""
+
+
 class SearchKind(str, Enum):
     VIDEOS = "videos"
     CHANNELS = "channels"
