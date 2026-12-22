@@ -133,6 +133,10 @@ YouTube changes how its site works now and then. The server uses
 newest release each time it starts (`YTDLP_AUTO_UPDATE=1`): restart the server
 (`docker compose restart backend`), or update everything as below.
 
+"YouTube blocked the server for a moment" is something else: YouTube sometimes asks a
+server to prove it isn't a bot. It comes and goes, and the video is fine: the server has
+already tried three times by then, so wait a minute and tap Retry.
+
 ## Update
 
 ```sh
