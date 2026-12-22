@@ -34,7 +34,7 @@ UNDER_TIMEOUT="timeout-$limit" exec "$@"
 """
 
 
-def _run_update(tmp_path, fail: str = "") -> tuple[str, list[list[str]], str]:
+def _run_update(tmp_path, fail: str = "", python: str = sys.executable) -> tuple[str, list[list[str]], str]:
     """The entrypoint's update step with a fake pip: (output, pip calls, constraints)."""
     function = re.search(r"^update_ytdlp\(\) \{\n.*?^\}\n", ENTRYPOINT.read_text(), re.M | re.S)[0]
     bin_dir, scratch = tmp_path / "bin", tmp_path / "scratch"
@@ -43,7 +43,7 @@ def _run_update(tmp_path, fail: str = "") -> tuple[str, list[list[str]], str]:
     for name, script in {"pip": FAKE_PIP, "timeout": FAKE_TIMEOUT}.items():
         (bin_dir / name).write_text(script)
         (bin_dir / name).chmod(0o755)
-    (bin_dir / "python").symlink_to(sys.executable)
+    (bin_dir / "python").symlink_to(python)
     calls, constraints = tmp_path / "calls", tmp_path / "constraints"
     env = os.environ | {"PATH": f"{bin_dir}:{os.environ['PATH']}", "TMPDIR": str(scratch), "FAIL": fail,
                         "CALLS": str(calls), "CONSTRAINTS": str(constraints),
@@ -67,6 +67,7 @@ def test_update_downloads_with_a_timeout_and_installs_locally_without(tmp_path):
     for command in (download, install):
         assert command[-1] == "yt-dlp[default]"  # the extra that pins yt-dlp-ejs
         assert "--no-deps" not in command  # would leave yt-dlp-ejs behind
+        assert "--only-binary=:all:" in command  # no build script runs as root
     assert check[:2] == ["no-timeout", "check"]
     major = int(metadata.version("websockets").split(".")[0])
     assert constraints.splitlines() == [f"websockets<{major + 1}"] * 2  # both steps
@@ -86,6 +87,14 @@ def test_failed_download_installs_nothing(tmp_path):
 ])
 def test_failed_install_or_check_warns(tmp_path, fail, warning):
     assert warning in _run_update(tmp_path, fail)[0]
+
+
+def test_unknown_websockets_updates_without_the_limit(tmp_path):
+    output, calls, constraints = _run_update(tmp_path, python="/bin/false")
+    assert [call[1] for call in calls] == ["download", "install", "check"]
+    assert constraints == ""
+    assert "websockets isn't installed" in output
+    assert "offline" not in output
 
 
 def test_update_can_be_switched_off():
