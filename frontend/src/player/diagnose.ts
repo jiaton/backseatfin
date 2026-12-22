@@ -81,6 +81,22 @@ function actionText(a: CarAction) {
   return `${a.name}${details.join('')} ${clock(a.at)}`
 }
 
+const INDENT = '          '
+/** Characters a line of the panel holds in the car's window (804 px), with room to spare. */
+const LINE_MAX = 88
+
+/** The last actions, wrapped between entries only, under each other. */
+function logText(log: CarMediaDiag['log']) {
+  const lines = [`${INDENT}last ${log.length ? '' : 'none'}`]
+  log.forEach((a, i) => {
+    const text = actionText(a) + (i < log.length - 1 ? ' ·' : '')
+    const line = lines[lines.length - 1]
+    if (i > 0 && line.length + 1 + text.length > LINE_MAX) lines.push(`${INDENT}     ${text}`)
+    else lines[lines.length - 1] = i > 0 ? `${line} ${text}` : line + text
+  })
+  return lines.join('\n')
+}
+
 /** The stats panel's "car media" line: why the car does or doesn't show its media card,
  * readable from one photo. Technical English like the panel's other lines. */
 export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
@@ -89,7 +105,7 @@ export function carMediaLine(d: Readonly<CarMediaDiag>, now: number): string {
     `car media ${d.on ? 'on' : 'off'} · mediaSession ${d.session ? 'yes' : 'NO'} · ${d.framed ? 'in iframe' : 'top page'} · host ${d.host} · metadata ${d.metadata}${d.otherTitle ? ` ("${d.otherTitle}")` : ''}`,
     `          play() ${d.play} · loop ${d.elPaused === false ? 'playing' : 'paused'} · state ${d.state} · ${micText(d, now)}`,
     `          actions ${actions} · car pauses ${d.carPauses} · replays ${d.replays}`,
-    `          last ${d.log.map(actionText).join(' · ') || 'none'}`,
+    logText(d.log),
     `          position ${positionText(d.position)}`,
   ].join('\n')
 }

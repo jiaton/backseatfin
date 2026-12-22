@@ -91,6 +91,9 @@ it('shows the last actions with their details and the time, newest first', () =>
     { name: 'seekbackward', at: at(0), seekOffset: 15, fastSeek: false },
   ]
   const base = { on: true, session: true, framed: false, host: 'frame', metadata: 'ours', play: 'ok', elPaused: false, actions: {}, state: 'playing', carPauses: 0, replays: 0 } as const
-  expect(carMediaLine({ ...base, log }, 0).split('\n')[3].trim()).toBe('last previoustrack 12:03:04 · seekto 0.0 → −10 s 12:03:02 · seekto 754.2 fast 12:03:01 · seekbackward offset 15 12:03:00')
+  expect(carMediaLine({ ...base, log }, 0).split('\n').slice(3, 5)).toEqual([
+    '          last previoustrack 12:03:04 · seekto 0.0 → −10 s 12:03:02 ·',
+    '               seekto 754.2 fast 12:03:01 · seekbackward offset 15 12:03:00',
+  ])
   expect(carMediaLine({ ...base, log: [] }, 0).split('\n')[3].trim()).toBe('last none')
 })
