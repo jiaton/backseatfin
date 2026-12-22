@@ -12,7 +12,8 @@
  * page captures the microphone. Every sound-only attempt failed, and so did opening it for
  * 2 s (car-buttons.ts header). So with the "Car media buttons" switch on, the microphone
  * is held open for as long as the switch is on, and closed when it goes off or the page
- * is left.
+ * is left. "Use the microphone" under that switch (on by default) turns just this part
+ * off: then car-buttons.ts never even makes a hold.
  *
  * Where: in the page that holds the media session (`carMediaHost`). Under Emby's layer
  * that's the top page (same origin), like the reference app, whose page holds both. (Chromium

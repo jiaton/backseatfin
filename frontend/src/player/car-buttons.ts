@@ -12,15 +12,19 @@ import { createPositionReporter, type PositionDiag, type VideoPosition } from '.
  * and a microphone opened for 2 s all brought no card (1.2.1–1.2.6); the microphone held
  * open did. The reference app's card shows only in its Live mode, which holds the mic.
  *
+ * An experiment (2026-12, after a new Tesla software version that shows previous/next):
+ * "Use the microphone" under the switch, on by default. Off, everything here works the
+ * same except that car-mic.ts is never touched: no getUserMedia, no permission read.
+ * Whether the card shows without the microphone on that software is still to be tested.
+ *
  * The recipe that shows the card in a Tesla (Chromium 148):
  * - play() and getUserMedia() are called synchronously inside a tap, or at page load
  *   where the browser allows them without one; metadata and handlers only once play()
  *   resolved (set before, the car didn't pick them up).
  * - playbackState stays 'playing' the whole time the switch is on, whatever the video
  *   does: Chrome offers controls only for a session that plays.
- * - Every handler is set (play, pause, stop, previous/next = −10/+10 s, which the car's
- *   older software showed greyed); the card's button only ever sends "play", so play and
- *   pause both toggle.
+ * - Every handler is set (play, pause, stop, previous/next = −10/+10 s); the card's
+ *   button only ever sends "play", so play and pause both toggle.
  * - The video's own position and length are set too (car-position.ts), or the card's
  *   progress bar follows the 10 s loop.
  * - Metadata, state and handlers are set again when another media element on the page
@@ -54,6 +58,7 @@ import { createPositionReporter, type PositionDiag, type VideoPosition } from '.
  * What happened is kept in `diag` for the stats panel: we can't see the car's side. */
 
 const KEY = 'backseatfin:car-buttons'
+const MIC_KEY = 'backseatfin:car-mic'
 const RATE = 8000
 const SECONDS = 10
 const HZ = 25 // RATE / HZ whole samples per period: the loop joins without a click
@@ -78,6 +83,24 @@ export function saveCarButtons(on: boolean, storage: Pick<Storage, 'setItem' | '
   try {
     if (on) storage?.setItem(KEY, '1')
     else storage?.removeItem(KEY)
+  } catch {
+    // remembered for this page only
+  }
+}
+
+/** "Use the microphone" under the switch: on unless turned off (only that is stored). */
+export function loadCarMic(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): boolean {
+  try {
+    return storage?.getItem(MIC_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+export function saveCarMic(use: boolean, storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = globalThis.localStorage) {
+  try {
+    if (use) storage?.removeItem(MIC_KEY)
+    else storage?.setItem(MIC_KEY, '0')
   } catch {
     // remembered for this page only
   }
@@ -215,6 +238,8 @@ export interface CarMediaDiag {
   replays: number
   /** The position state last set (the card's progress bar), or why there's none. */
   position?: PositionDiag
+  /** "Use the microphone" is off: car-mic.ts isn't touched. */
+  micOff?: boolean
   /** The microphone (car-mic.ts), once the switch was first turned on. */
   micPerm?: MicDiag['micPerm']
   mic?: MicDiag['mic']
@@ -234,6 +259,8 @@ export interface CarButtonsOptions {
   now?: () => number
   /** The page's window, for tests (its `top` decides the host). */
   self?: Pick<Window, 'top' | 'self'>
+  /** "Use the microphone" (default on); changed later with useMic(). */
+  mic?: boolean
 }
 
 export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptions = {}) {
@@ -252,9 +279,12 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
   let artSrc: string | null | undefined // art, once it's there
   let localLoop: TopLoop | undefined
   // The microphone, opened (never read) in the page that holds the session: the top page
-  // under Emby's layer, else this one. Made at the first start(): with the switch never
-  // on, nothing about the microphone is touched at all.
+  // under Emby's layer, else this one. Made at the first start() that uses it: with the
+  // switch never on, or "Use the microphone" off, nothing about it is touched at all.
   let mic: ReturnType<typeof createMicHold> | undefined
+  let micUsed = opts.mic ?? true
+  /** Made here, it reads the permission (no prompt), so a denied one is known before any tap. */
+  const micHold = () => (mic ??= createMicHold(host.navigator as MicNavigator, { now }))
   const topStore = host.win as unknown as Record<string, TopLoop | undefined> | null
   const kept = () => (topStore ? topStore[TOP_LOOP_KEY] : localLoop)
   const keep = (loop: TopLoop) => (topStore ? (topStore[TOP_LOOP_KEY] = loop) : (localLoop = loop))
@@ -467,7 +497,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       return on
     },
     diag(): Readonly<CarMediaDiag> {
-      return { ...diag, ...metadataNow(), ...mic?.diag(), on, elPaused: el?.paused, position: position.last, actions: { ...diag.actions } }
+      return { ...diag, ...metadataNow(), ...mic?.diag(), micOff: !micUsed, on, elPaused: el?.paused, position: position.last, actions: { ...diag.actions } }
     },
     /** Starts the loop, and holds the microphone open. Without a tap on the page yet, the
      * browser may refuse play(): call again from a tap (synchronously in its handler).
@@ -478,8 +508,7 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
       on = true
       if (detached) return Promise.resolve()
       ours = false
-      // Reads the permission (no prompt), so a denied one is known before any tap.
-      const m = (mic ??= createMicHold(host.navigator as MicNavigator, { now }))
+      const m = micUsed ? micHold() : undefined
       const audio = element()
       let started = Promise.resolve()
       if (audio.paused && diag.play !== 'pending') started = play()
@@ -488,9 +517,19 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
         assert()
       }
       // Right after the loop's play(), in the same tap: nothing awaited before either.
-      if (switched || tap) holdMic(m, switched)
-      else m.openIfGranted(assert)
+      if (m && (switched || tap)) holdMic(m, switched)
+      else m?.openIfGranted(assert)
       return started
+    },
+    /** "Use the microphone", in the viewer's tap. Off: closed at once (one still being
+     * asked for closes on arrival), and not touched again. On: asked for like switching on. */
+    useMic(use: boolean) {
+      micUsed = use
+      if (!use) mic?.releaseMic()
+      else if (on && !detached) holdMic(micHold(), true)
+    },
+    get micUsed() {
+      return micUsed
     },
     stop() {
       on = false
@@ -546,7 +585,8 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     revive() {
       if (!detached) return
       detached = false
-      mic?.newPage()
+      if (micUsed) mic?.newPage()
+      else mic = undefined // closed already; used again, it starts afresh
       for (const doc of watched) {
         doc.addEventListener('ended', reclaim, true)
         doc.addEventListener('pause', reclaim, true)

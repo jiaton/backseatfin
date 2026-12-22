@@ -77,4 +77,7 @@ it('shows the microphone: permission, getUserMedia result, open or closed since 
   expect(second({ ...base, micPerm: 'denied', mic: 'NotAllowedError', micOpen: false })).toBe('play() ok · loop playing · state playing · mic perm denied · gUM NotAllowedError · never opened')
   expect(second({ ...base, micPerm: 'prompt', mic: 'none', micOpen: false })).toBe('play() ok · loop playing · state playing · mic perm prompt · gUM not tried · never opened')
   expect(second({ ...base, micPerm: 'unknown', mic: 'unavailable', micOpen: false })).toContain('gUM unavailable')
+  // "Use the microphone" off, before or after it was used on this page.
+  expect(second({ ...base, micOff: true })).toBe('play() ok · loop playing · state playing · mic off (by choice)')
+  expect(second({ ...base, micOff: true, micPerm: 'granted', mic: 'ok', micOpen: false, micOpenedAt: 1000, micClosedAt: 12_000 })).toBe('play() ok · loop playing · state playing · mic off (by choice)')
 })

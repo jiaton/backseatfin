@@ -43,15 +43,17 @@ it('has every string, with the same {variables}, in every language', () => {
   }
 })
 
-it('the car media buttons switch says, in every language, that it holds the microphone and never records', () => {
+it('the car media buttons switch says, in every language, that it may need the microphone, and never records', () => {
   const mic: Record<string, RegExp> = { en: /microphone/, zh: /麦克风/, es: /micrófono/, ja: /マイク/, ko: /마이크/, de: /Mikrofon/ }
   const never: Record<string, RegExp> = { en: /ever recorded/, zh: /绝不录音/, es: /nunca se graba/, ja: /録音.*一切しません/, ko: /녹음.*절대 하지 않습니다/, de: /Nichts wird je aufgenommen/ }
   expect(Object.keys(mic).sort()).toEqual([...LANGS].sort())
   for (const lang of LANGS) {
     const t = translator(lang)
     expect(t('carButtons'), lang).toMatch(mic[lang]) // in the label itself
+    expect(t('carMic'), lang).toMatch(mic[lang])
     expect(t('carButtonsMic'), lang).toMatch(mic[lang])
     expect(t('carButtonsMic'), lang).toMatch(never[lang])
   }
-  expect(translator('zh')('carButtons')).toBe('车机媒体按键（通过麦克风，只能通过麦克风）')
+  expect(translator('zh')('carButtons')).toBe('车机媒体按键（可能需要麦克风）')
+  expect(translator('en')('carButtonsMic')).toMatch(/Depending on the car's software/)
 })

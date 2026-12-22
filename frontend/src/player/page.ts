@@ -12,7 +12,7 @@ import 'media-chrome/dist/lang/es.js'
 import 'media-chrome/dist/lang/zh-CN.js'
 import { setLanguage } from 'media-chrome/dist/utils/i18n.js'
 
-import { createCarButtons, loadCarButtons, saveCarButtons } from './car-buttons'
+import { createCarButtons, loadCarButtons, loadCarMic, saveCarButtons, saveCarMic } from './car-buttons'
 import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video'
 import { createCaptionLayer, type Cue, loadCaptionLang, saveCaptionLang } from './captions'
 import type { ListEnd } from './own-playlist'
@@ -516,17 +516,29 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       groups.push(section)
     }
     // A switch, under the choices: it changes the page, not the stream.
+    const knob = () => h('span', { class: 'cm-switch-knob', 'aria-hidden': 'true' })
+    // What it does with the microphone: with the choice below, or here before it's on.
+    const micNote = h('small', { class: 'cm-switch-mic' }, t('carButtonsMic'))
     const carSwitch = h('button', { class: 'cm-switch', role: 'switch', 'aria-checked': String(carButtons.on) },
-      h('span', {}, t('carButtons'), h('small', {}, t('carButtonsNote')), h('small', { class: 'cm-switch-mic' }, t('carButtonsMic'))),
-      h('span', { class: 'cm-switch-knob', 'aria-hidden': 'true' }),
+      h('span', {}, t('carButtons'), h('small', {}, t('carButtonsNote')), ...(carButtons.on ? [] : [micNote])),
+      knob(),
     )
     carSwitch.addEventListener('click', () => {
       saveCarButtons(!carButtons.on)
       if (carButtons.on) carButtons.stop()
       else void carButtons.start({ switched: true }) // a deliberate tap: asks for the microphone
       renderSheet()
+      sheet.lastElementChild?.scrollIntoView({ block: 'nearest' }) // the choice that just appeared
     })
     sheet.replaceChildren(...groups, carSwitch)
+    if (!carButtons.on) return
+    const micSwitch = h('button', { class: 'cm-switch cm-switch-sub', role: 'switch', 'aria-checked': String(carButtons.micUsed) }, h('span', {}, t('carMic'), micNote), knob())
+    micSwitch.addEventListener('click', () => {
+      saveCarMic(!carButtons.micUsed)
+      carButtons.useMic(!carButtons.micUsed) // turning it on is a tap: may ask for the microphone
+      renderSheet()
+    })
+    sheet.append(micSwitch)
   }
   function openSheet() {
     renderSheet()
@@ -612,7 +624,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     pause: () => video.pause(),
     seekBy: (s) => (video.currentTime += s),
     position: () => ({ position: video.currentTime, duration: video.duration, moving: !video.paused && video.readyState >= 4 && !video.buffering }),
-  })
+  }, { mic: loadCarMic() })
   // Needs a tap before it may play: tried now, then on every tap until it runs. start()
   // calls play() synchronously, inside the event. A touch's pointerdown comes before the
   // browser counts the tap as one (that's pointerup/touchend), so click tries too.

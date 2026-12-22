@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { createCarButtons, loadCarButtons, saveCarButtons, toneWav } from './car-buttons'
+import { createCarButtons, loadCarButtons, loadCarMic, saveCarButtons, saveCarMic, toneWav } from './car-buttons'
 
 const handlers = new Map<string, MediaSessionActionHandler | null>()
 const session = {
@@ -42,6 +42,19 @@ test('remembered per browser, off by default', () => {
   expect(loadCarButtons(storage)).toBe(true)
   saveCarButtons(false, storage)
   expect(loadCarButtons(storage)).toBe(false)
+})
+
+test('"Use the microphone": on by default (nothing stored, as before it existed), only off is stored', () => {
+  const store = new Map<string, string>([['backseatfin:car-buttons', '1']])
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) }
+  expect(loadCarMic(storage)).toBe(true)
+  saveCarMic(false, storage)
+  expect(loadCarMic(storage)).toBe(false)
+  expect(loadCarButtons(storage)).toBe(true) // its own key
+  saveCarMic(true, storage)
+  expect(loadCarMic(storage)).toBe(true)
+  expect([...store.keys()]).toEqual(['backseatfin:car-buttons'])
+  expect(loadCarMic({ getItem: () => { throw new Error('no storage') } })).toBe(true)
 })
 
 /** A fake <audio>: play() resolves or rejects as told, and fires play/pause events. */

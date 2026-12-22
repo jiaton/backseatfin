@@ -53,6 +53,8 @@ earlier React player it replaced.
   - CPU time per process type (CDP SystemInfo);
   - frames drawn, as a smoothness check.
 
+  The player also plays in a Hardware 3 Tesla's browser (reported by its owner, 2026-12).
+
   Scenarios:
   1. steady play, 20–30 min, 720p (default) and 1080p;
   2. 50 seeks in a row;
@@ -237,8 +239,8 @@ each a release tested in the car:
 | 1.2.6 | the microphone opened for 2 s, then closed | no |
 | 1.2.6 | the microphone **held open** while the switch is on | **yes** |
 
-So the Tesla shows its media card only while the page has an active microphone
-capture. The reference app we compared with shows its card only in its Live mode, which
+So the Tesla showed its media card only while the page had an active microphone
+capture (software of 2026-12-01; for a newer version see "Without the microphone" below). The reference app we compared with shows its card only in its Live mode, which
 holds the microphone too, and even there the card is flaky.
 
 What the switch does now: the loop and the session as before, plus
@@ -248,7 +250,7 @@ top page under the layer, same origin; else the player's own page). The stream i
 opened and its tracks stopped: never read, recorded, processed or sent (`car-mic.ts`,
 and a test checks it). A refusal in a tap is not asked again on taps of that page, and not at all
 while the browser reports the permission as denied. The switch's label and note say
-all of this in every language; the stats panel's `car media` lines show the
+that it may need the microphone, and what is done with it, in every language; the stats panel's `car media` lines show the
 permission, the getUserMedia result and whether the microphone is open.
 
 ### At page load, and the progress bar (2026-12-15)
@@ -258,8 +260,8 @@ never asked for at page load. Now, with the switch on, the page reads the microp
 permission when it loads (and when it comes back from the back/forward cache) and opens
 the microphone if it is `granted`: no prompt can appear then. `prompt`, `denied` or
 a permission that can't be read wait for a tap as before. A failure at page load doesn't
-stop the first tap from asking. That this brings the card without a tap in the car
-is expected, not yet confirmed there.
+stop the first tap from asking. Confirmed in the Tesla (1.6.0, 2026-12-21): the card
+appears with no tap, and after Back in Emby the card and the microphone indicator go away.
 
 **The card's progress bar followed our 10 s loop.** The session now gets the video's
 position and length (`setPositionState`, `car-position.ts`). Measured in Chromium 153
@@ -277,14 +279,31 @@ position and length (`setPositionState`, `car-position.ts`). Measured in Chromiu
 
 `playbackState` has to stay `playing` while the video is paused, so a paused (or waiting)
 video is held with rate 1e-6. Live and unknown lengths get an infinite duration, since
-clearing would bring the loop's bar back. Whether the Tesla reads this state or the
-element's own time only the car can tell; the stats panel's `position` line says what was
-last set.
+clearing would bring the loop's bar back. The Tesla reads this state (1.6.0, confirmed
+2026-12-21): the card's bar follows the video and stands still while it's paused. The
+stats panel's `position` line says what was last set.
 
-**Previous / next** on the card are −10 s / +10 s, through the same seek as the player's
+**Previous / next** on the card are −10 s / +10 s (confirmed in the Tesla, 1.6.0, 2026-12-21), through the same seek as the player's
 own buttons: in the buffer or the kept past there is no new stream, and quick presses add
 up. While the video is paused a seek lets the held stream go, as everywhere else, so
 playing on opens a new one.
+
+### Without the microphone: an experiment (2026-12)
+
+A new Tesla software version shows previous/next on the card. Whether that version also
+shows the card with only the loop and the Media Session is **not known yet**: it needs a
+test in the car. So the settings sheet has "Use the microphone" under the "Car media
+buttons" switch (`backseatfin:car-mic`, shown while the switch is on). It is on by default,
+and stays the default until the car has shown the card without it.
+
+Off, the loop, the session, the position and the buttons work as before, and `car-mic.ts`
+is never touched: no getUserMedia and no permission read, at load, on a tap, on switching
+on or back from the back/forward cache. Turning it off closes an open microphone at once;
+turning it on asks for it like switching on does. The stats panel then says `mic off (by
+choice)`.
+
+To test in the car: turn it off, go back and play another video, so that the page never
+held the microphone, and look for the card.
 
 ## Later
 - Lower the quality by itself when the network can't carry the stream (1 Mbps above).

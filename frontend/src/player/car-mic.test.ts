@@ -486,6 +486,126 @@ function fakeTop() {
   return { topMic, frame: frame as unknown as Window }
 }
 
+// --- "Use the microphone" off ---------------------------------------------------------
+
+for (const perm of ['granted', 'prompt'] as const) {
+  test(`not used by choice, permission ${perm}: nothing about the microphone is touched, the card works`, async () => {
+    mic.perm.value = perm
+    const b = buttons({ mic: false })
+    const untouched = async (when: string) => {
+      await flush()
+      expect(mic.getUserMedia, when).not.toHaveBeenCalled()
+      expect(mic.query, when).not.toHaveBeenCalled()
+      expect(b.diag(), when).toMatchObject({ micOff: true, play: 'ok', state: 'playing', metadata: 'ours' })
+      expect(b.diag().micPerm, when).toBeUndefined()
+      expect(handlers.get('nexttrack'), when).toBeTypeOf('function')
+    }
+    void b.start()
+    await untouched('page load')
+    void b.start({ tap: true })
+    await untouched('a tap')
+    b.stop()
+    void b.start({ switched: true })
+    await untouched('switching on')
+    b.detach()
+    b.revive()
+    await untouched('back from the back/forward cache')
+    b.detach()
+  })
+}
+
+test('turned off while open: every track stopped at once, the card kept, no tap opens it again', async () => {
+  const b = buttons()
+  void b.start({ switched: true })
+  mic.grant()
+  await flush()
+  expect(mic.live()).toBe(2)
+  b.useMic(false)
+  expect(mic.live()).toBe(0) // at once
+  expect(b.diag()).toMatchObject({ on: true, micOff: true, micOpen: false, elPaused: false, state: 'playing' })
+  const queries = mic.query.mock.calls.length
+  void b.start({ tap: true })
+  b.detach()
+  b.revive()
+  await flush()
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  expect(mic.query).toHaveBeenCalledTimes(queries)
+  b.stop()
+})
+
+test('turned off while asked: the stream is closed on arrival', async () => {
+  const b = buttons()
+  void b.start({ switched: true })
+  b.useMic(false)
+  mic.grant()
+  await flush()
+  expect(mic.streams).toHaveLength(1)
+  expect(mic.live()).toBe(0)
+  expect(mic.allStopped()).toBe(true)
+  b.stop()
+})
+
+test('turned off while the page load reads the permission: not opened', async () => {
+  mic.perm.value = 'granted'
+  const b = buttons()
+  void b.start()
+  b.useMic(false)
+  await flush()
+  expect(mic.getUserMedia).not.toHaveBeenCalled()
+  b.stop()
+})
+
+test('turned on again: asked for synchronously in the tap, also after a refusal or back from the cache', async () => {
+  const b = buttons({ mic: false })
+  void b.start({ switched: true })
+  b.useMic(true)
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  mic.deny()
+  await flush()
+  void b.start({ tap: true })
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1) // taps don't ask after a refusal
+  b.useMic(false)
+  b.useMic(true)
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(2)
+  mic.grant()
+  await flush()
+  expect(mic.live()).toBe(2)
+  b.useMic(false)
+  b.detach()
+  b.revive()
+  b.useMic(true)
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(3)
+  mic.grant()
+  await flush()
+  expect(mic.live()).toBe(2)
+  b.stop()
+  expect(mic.live()).toBe(0)
+})
+
+test('turned on again with the permission denied in the browser: not asked', async () => {
+  mic.perm.value = 'denied'
+  const b = buttons()
+  void b.start()
+  await flush()
+  b.useMic(false)
+  b.useMic(true)
+  expect(mic.getUserMedia).not.toHaveBeenCalled()
+  b.stop()
+})
+
+test('the choice changed while the switch is off or the page left: nothing asked', async () => {
+  const b = buttons({ mic: false })
+  b.useMic(true)
+  void b.start({ switched: true })
+  mic.grant()
+  await flush()
+  b.detach()
+  b.useMic(false)
+  b.useMic(true)
+  expect(mic.getUserMedia).toHaveBeenCalledTimes(1)
+  b.stop()
+})
+
 test("under Emby's layer (same origin): asked of the top page, whose tracks Back stops", async () => {
   const { topMic, frame } = fakeTop()
   const b = buttons({ self: frame })
