@@ -854,7 +854,7 @@ hand, with Undo.
 
 ## Immich car host (prototype)
 
-Play in Immich's video viewer opens our player, which plays Immich's own MP4/MOV playback
+Opening a video in Immich's viewer opens our player, which plays Immich's own MP4/MOV playback
 file: no transcoding, no BackseatFin server, no Immich API key (`docs/immich.md`).
 
 - **Host** (`frontend/immich-host.conf.template`, nginx on `:8081`): not in the image, mounted
@@ -866,9 +866,14 @@ file: no transcoding, no BackseatFin server, no Immich API key (`docs/immich.md`
 - **Which browsers:** off until `?backseatfin=on` (localStorage `backseatfin:immich-car`,
   `off` undoes it), or decided by the proxy for a whole hostname with the request header
   `X-BackseatFin-Immich-Car: on|off`, which wins. Share links are left alone.
-- **Hand-off** (`src/immich/inject.ts`, built to the fixed name `immich-inject.js`): a tap on
-  Immich's `media-play-button` opens `/_backseatfin/play.html?immich=<asset>&t=` as a
-  full-screen iframe layer; Back posts `backseatfin:close`. Like `inject.js` it must be one
+- **Hand-off** (`src/immich/inject.ts`, built to the fixed name `immich-inject.js`): Immich's
+  viewer autoplays, so its video's source is held (`setAttribute`/`src` patched, only when
+  switched on): the element never gets it, and `/_backseatfin/play.html?immich=<asset>&t=`
+  opens as a full-screen iframe layer; Back posts `backseatfin:close` and Immich's element
+  stays without a source. Fallbacks: `loadstart`/`play` events, a tap on `media-play-button`.
+  In scope: only the asset viewer's video (`slot="media"` in a `media-controller` with a
+  `media-play-button`). Not motion photo clips (the poster is another asset's), memories,
+  hover previews or share links. Like `inject.js` it must be one
   standalone file: it imports nothing, and nothing imports it (`check-inject.mjs`).
 - **Player:** `sources/immich.ts` (loaded only for `/_backseatfin/` + `?immich=`) with its own
   engine through `PlaybackSource.engineFactory`: `engines/file-engine.ts` reads the file by
