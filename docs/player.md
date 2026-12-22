@@ -4,6 +4,9 @@ The car player: a framework-free `<car-video>` media element under Media Chrome
 controls. This page records why it's built this way and what it measured against the
 earlier React player it replaced.
 
+**Cars it runs in:** Tesla, whose browser is Chromium 148. It also plays in a Hardware 3
+Tesla's browser (reported by its owner, 2026-12).
+
 ## Goals
 1. **Lower car resource use.**
    - Decoded video frames are the big memory item: about 3 MB each at 1080p, and the
@@ -52,8 +55,6 @@ earlier React player it replaced.
   - JS heap (CDP Performance metrics);
   - CPU time per process type (CDP SystemInfo);
   - frames drawn, as a smoothness check.
-
-  The player also plays in a Hardware 3 Tesla's browser (reported by its owner, 2026-12).
 
   Scenarios:
   1. steady play, 20–30 min, 720p (default) and 1080p;
