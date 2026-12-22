@@ -1,5 +1,6 @@
 import { createMicHold, type MicDiag, type MicNavigator } from './car-mic'
 import { createRestartDetector } from './car-seekto'
+import type { CarPress } from './seek-flash'
 import { createPositionReporter, type PositionDiag, type VideoPosition } from './car-position'
 
 /** Optional (off by default, a switch in the settings sheet): the car's media card and its
@@ -212,6 +213,8 @@ export interface CarButtonsPlayer {
   seekBy(seconds: number): void
   /** To a position in the video, in seconds. */
   seekTo(seconds: number): void
+  /** A press that came from the car was carried out (never one on the screen). */
+  onPress?(press: CarPress): void
   /** Where the video is, for the card's progress bar. */
   position?(): VideoPosition
 }
@@ -328,7 +331,16 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
 
   const isRestart = createRestartDetector()
 
-  const toggle = () => (player.paused() ? player.play() : player.pause())
+  const toggle = () => {
+    const kind = player.paused() ? 'play' : 'pause'
+    player[kind]()
+    player.onPress?.({ kind })
+  }
+
+  const skip = (seconds: number) => {
+    player.seekBy(seconds)
+    player.onPress?.({ kind: 'skip', seconds })
+  }
 
   function listen(type: string, fn: EventListener) {
     el!.addEventListener(type, fn)
@@ -424,10 +436,14 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
   const seekTo: MediaSessionActionHandler = (d) => {
     const entry = received('seekto', d)
     if (d.seekTime == null || !Number.isFinite(d.seekTime)) return
-    if (isRestart(d, player.position?.().position, entry.at)) {
+    const from = player.position?.().position
+    if (isRestart(d, from, entry.at)) {
       entry.asPrevious = true
-      player.seekBy(-SEEK_S)
-    } else player.seekTo(d.seekTime)
+      skip(-SEEK_S)
+      return
+    }
+    player.seekTo(d.seekTime)
+    player.onPress?.({ kind: 'seek', to: d.seekTime, back: d.seekTime < (from ?? 0) })
   }
 
   function handlers(set: boolean) {
@@ -435,11 +451,14 @@ export function createCarButtons(player: CarButtonsPlayer, opts: CarButtonsOptio
     const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
       ['play', action('play', toggle)], // all the car's button sends
       ['pause', action('pause', toggle)],
-      ['stop', action('stop', () => player.pause())],
-      ['seekbackward', action('seekbackward', (d) => player.seekBy(-(d.seekOffset ?? SEEK_S)))],
-      ['seekforward', action('seekforward', (d) => player.seekBy(d.seekOffset ?? SEEK_S))],
-      ['previoustrack', action('previoustrack', () => player.seekBy(-SEEK_S))],
-      ['nexttrack', action('nexttrack', () => player.seekBy(SEEK_S))],
+      ['stop', action('stop', () => {
+        player.pause()
+        player.onPress?.({ kind: 'pause' })
+      })],
+      ['seekbackward', action('seekbackward', (d) => skip(-(d.seekOffset ?? SEEK_S)))],
+      ['seekforward', action('seekforward', (d) => skip(d.seekOffset ?? SEEK_S))],
+      ['previoustrack', action('previoustrack', () => skip(-SEEK_S))],
+      ['nexttrack', action('nexttrack', () => skip(SEEK_S))],
       ['seekto', seekTo],
     ]
     for (const [name, handler] of actions) {

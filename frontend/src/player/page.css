@@ -544,6 +544,111 @@ car-video {
   pointer-events: none;
 }
 
+/* A press on the car's own buttons (seek-flash.ts): under the stats panel and the sheet,
+   over the picture whether the controls show or not. Only opacity and transform move. */
+.cm-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cm-flash-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 148px;
+  height: 148px;
+  margin: -74px 0 0 -74px;
+  border-radius: 50%;
+  background: var(--cm-scrim);
+  color: var(--cm-fg);
+  font: 600 26px/1.1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  will-change: opacity, transform;
+  animation: cm-flash 750ms ease-out;
+}
+
+.cm-flash-badge svg {
+  width: 56px;
+  height: 56px;
+}
+
+.cm-flash-badge.cm-flash-back {
+  left: 20%;
+}
+
+.cm-flash-badge.cm-flash-forward {
+  left: 80%;
+}
+
+/* Pressed again while it shows: stays lit, with a small pulse. */
+.cm-flash-badge.cm-flash-again {
+  animation-name: cm-flash-again;
+}
+
+@keyframes cm-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+
+  15%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes cm-flash-again {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  15% {
+    transform: scale(1.08);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes cm-flash-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-flash-badge,
+  .cm-flash-badge.cm-flash-again {
+    animation-name: cm-flash-fade;
+  }
+}
+
 .cm-upnext {
   position: fixed;
   left: 50%;

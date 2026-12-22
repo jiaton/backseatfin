@@ -25,6 +25,7 @@ function fakePlayer() {
     pause: vi.fn(() => (p.isPaused = true)),
     seekBy: vi.fn(),
     seekTo: vi.fn(),
+    onPress: vi.fn(),
   })
 }
 
@@ -268,6 +269,41 @@ test('a seekto 0 that is a drag, or near the start, really goes to the start', a
   expect(near.player.seekTo).toHaveBeenCalledWith(0)
   expect(near.player.seekBy).not.toHaveBeenCalled()
   near.buttons.stop()
+})
+
+test('each press from the car is reported for the flash; the screen\'s own taps never are', async () => {
+  const { player, buttons, press } = await carAt(100)
+  // What page.ts calls when the video changes, whoever did it.
+  player.isPaused = true
+  buttons.sync()
+  buttons.syncPosition()
+  await buttons.start({ tap: true })
+  player.isPaused = false
+  expect(player.onPress).not.toHaveBeenCalled()
+
+  press('previoustrack')
+  press('nexttrack')
+  press('seekbackward', { seekOffset: 15 })
+  press('seekforward')
+  press('seekto', { seekTime: 0 })
+  press('seekto', { seekTime: 754 })
+  press('seekto', { seekTime: 60 })
+  press('play') // the card only sends play: it says what it did
+  press('play')
+  press('stop')
+  expect(player.onPress.mock.calls.map(([p]) => p)).toEqual([
+    { kind: 'skip', seconds: -10 },
+    { kind: 'skip', seconds: 10 },
+    { kind: 'skip', seconds: -15 },
+    { kind: 'skip', seconds: 10 },
+    { kind: 'skip', seconds: -10 },
+    { kind: 'seek', to: 754, back: false },
+    { kind: 'seek', to: 60, back: true },
+    { kind: 'pause' },
+    { kind: 'play' },
+    { kind: 'pause' },
+  ])
+  buttons.stop()
 })
 
 // --- Emby's layer: the loop and the session in the top page (same origin) ------------
