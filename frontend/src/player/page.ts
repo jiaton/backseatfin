@@ -489,7 +489,10 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       })),
     )
     const now = video.videoWidth ? ` ${t('playingNow', { size: `${video.videoWidth}×${video.videoHeight}` })}` : ''
-    quality.append(h('p', { class: 'cm-note' }, t('screenNote', { size: `${box.w}×${box.h}` }) + now))
+    // Passed-through sizes (YouTube) can be bigger than the screen and are scaled down to
+    // it; a transcoded level never is, so above the screen it only adds bitrate.
+    const note = source.levels(video.engine, box)[state.quality].exact ? 'screenNoteExact' : 'screenNote'
+    quality.append(h('p', { class: 'cm-note' }, t(note, { size: `${box.w}×${box.h}` }) + now))
     const groups = source.fixedQuality ? [] : [quality]
     if (item.audioTracks.length > 1) {
       groups.push(

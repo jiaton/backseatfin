@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MEDIA_SERVER_LEVELS } from './quality'
+import { MEDIA_SERVER_LEVELS, youtubeLevels } from './quality'
 import { createQualityAdvisor, SNOOZE_MS } from './quality-advisor'
 
 const levels = () => MEDIA_SERVER_LEVELS.Emby // low 1.0, medium 3.0, high 4.0, max 6.0 Mbps
@@ -93,5 +93,43 @@ describe('quality advice', () => {
     b.snooze(advice, 8000)
     expect(feed(b, 8000, 60, { buffering: true, kbps: 1700 }, 'medium', c)).toBeNull()
     expect(feed(b, 8000 + SNOOZE_MS, 4, { buffering: true, kbps: 1700 }, 'medium', c)).toEqual({ to: 'low', direction: 'down' })
+  })
+
+  describe('levels that send the same stream (YouTube)', () => {
+    const sizes = [
+      { width: 854, height: 480, kbps: 753 },
+      { width: 1280, height: 720, kbps: 2864 },
+      { width: 1920, height: 1080, kbps: 4201 },
+    ]
+    const car = () => youtubeLevels(sizes, { w: 1576, h: 1250 }) // high = max = 1080p
+    const small = () => youtubeLevels(sizes, { w: 400, h: 220 }) // 480p covers it: every level is 480p
+    const no720 = () => youtubeLevels([sizes[0], sizes[2]], { w: 1576, h: 1250 }) // low = medium = 480p
+
+    it('"lower" from max skips high, the same 1080p stream', () => {
+      const a = createQualityAdvisor(car)
+      expect(feed(a, 0, 8, { buffering: true, kbps: 5000 }, 'max', { n: 0 })).toEqual({ to: 'medium', direction: 'down' })
+      // Nothing fits: still a level that changes something.
+      const b = createQualityAdvisor(car)
+      expect(feed(b, 0, 8, { buffering: true, kbps: 300 }, 'max', { n: 0 })).toEqual({ to: 'low', direction: 'down' })
+    })
+
+    it('nothing lower when every lower level is the same stream', () => {
+      const a = createQualityAdvisor(small)
+      expect(feed(a, 0, 10, { buffering: true, kbps: 300 }, 'medium', { n: 0 })).toBeNull()
+    })
+
+    it('"back up" skips a level that is the same stream, and never offers a no-op', () => {
+      const a = createQualityAdvisor(car)
+      const c = { n: 0 }
+      a.taken({ to: 'medium', direction: 'down' }, 'max', 0)
+      expect(feed(a, 0, 150, { buffering: false, kbps: 8000 }, 'medium', c)).toEqual({ to: 'high', direction: 'up' })
+      a.taken({ to: 'high', direction: 'up' }, 'medium', 150_000)
+      // High is below where the viewer was (max), but max is the same stream: nothing to offer.
+      expect(feed(a, 150_000, 200, { buffering: false, kbps: 20000 }, 'high', c)).toBeNull()
+      // A video without 720p, down from max to low: "up" goes past medium (the same 480p) to high.
+      const b = createQualityAdvisor(no720)
+      b.taken({ to: 'low', direction: 'down' }, 'max', 0)
+      expect(feed(b, 0, 150, { buffering: false, kbps: 8000 }, 'low', { n: 0 })).toEqual({ to: 'high', direction: 'up' })
+    })
   })
 })

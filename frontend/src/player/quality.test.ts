@@ -1,4 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+
 import { expect, it } from 'vitest'
+
+import shared from './__fixtures__/stream-sizes.json'
 
 import { fitLevel, gbPerHour, levelText, loadQuality, MEDIA_SERVER_LEVELS, pickStreamSize, QUALITY_VALUES, saveQuality, type StreamSize, youtubeLevels } from './quality'
 
@@ -61,4 +66,17 @@ it('picks like the server: smallest covering the box under the level, else the l
 it('falls back to the typical YouTube levels when the sizes are unknown', () => {
   const levels = youtubeLevels([], CAR)
   expect(levelText(levels.high, CAR, 16 / 9)).toBe('1576×886 · 3.0 Mbps · 1.4 GB/h')
+})
+
+it.each(shared.cases)('picks like the server: $name', ({ sizes, level, box, expect: want }) => {
+  const list = sizes.map(([width, height, kbps]) => ({ width: width!, height: height!, kbps }))
+  const s = pickStreamSize(list, level, { w: box?.[0] ?? 0, h: box?.[1] ?? 0 })
+  expect(s && [s.width, s.height, s.kbps ?? null]).toEqual(want)
+})
+
+// The backend's tests run the same cases from the original (the backend and web images
+// are built apart, so each keeps its own file). Only where both are checked out (CI).
+const original = path.resolve(__dirname, '../../../backend/tests/fixtures/stream_sizes.json')
+it.skipIf(!existsSync(original))('the shared size cases are the same file as the backend\'s', () => {
+  expect(readFileSync(path.resolve(__dirname, '__fixtures__/stream-sizes.json'), 'utf8')).toBe(readFileSync(original, 'utf8'))
 })

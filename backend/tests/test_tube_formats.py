@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from app.tube.formats import h264_sizes, pick_stream
@@ -174,3 +177,19 @@ def test_the_original_is_never_its_drc_version():
         _track("140-0-drc", "en", 10, "English original (default), medium, DRC", 131),
         _track("140-1", "ko", -1, "Korean, medium", 130),
     ) == "140-0"
+
+
+SHARED_CASES = json.loads((Path(__file__).parent / "fixtures" / "stream_sizes.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", SHARED_CASES, ids=[c["name"] for c in SHARED_CASES])
+def test_the_shared_size_cases(case):
+    # The player's settings sheet mirrors this rule (quality.ts: pickStreamSize) and runs
+    # the same cases: a change to one rule fails the other's test.
+    fmts = [
+        MediaFormat(f"v{i}", f"https://v.example.com/v{i}", vcodec="avc1.640028", acodec=None, width=w, height=h, kbps=kbps)
+        for i, (w, h, kbps) in enumerate(case["sizes"])
+    ]
+    box = case["box"] or [None, None]
+    c = pick_stream([*fmts, _a("140")], case["level"], *box)
+    assert [c.video.width, c.video.height, c.video.kbps] == case["expect"]

@@ -1,0 +1,24 @@
+{
+ "_comment": "H.264 pass-through size choice: backend tube/formats.py pick_stream and frontend player/quality.ts pickStreamSize must both give `expect` (width, height, kbps). sizes: [width, height, kbps|null]; level: the level's height; box: [width|null, height|null] in device px, or null. The frontend keeps a copy (src/player/__fixtures__/stream-sizes.json) that a test keeps identical.",
+ "cases": [
+  {"name": "car box, level 480", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 480, "box": [1576, 1250], "expect": [854, 480, 753]},
+  {"name": "car box, level 720", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 720, "box": [1576, 1250], "expect": [1280, 720, 2864]},
+  {"name": "car box, level 1080", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 1080, "box": [1576, 1250], "expect": [1920, 1080, 4201]},
+  {"name": "car box, a portrait Short at 480", "sizes": [[360, 640, null], [480, 854, null], [720, 1280, null], [1080, 1920, null]], "level": 480, "box": [1576, 1250], "expect": [480, 854, null]},
+  {"name": "car box, a portrait Short at 720: 720x1280 reaches the box's height", "sizes": [[360, 640, null], [480, 854, null], [720, 1280, null], [1080, 1920, null]], "level": 720, "box": [1576, 1250], "expect": [720, 1280, null]},
+  {"name": "car box, a portrait Short at 1080: still 720x1280", "sizes": [[360, 640, null], [480, 854, null], [720, 1280, null], [1080, 1920, null]], "level": 1080, "box": [1576, 1250], "expect": [720, 1280, null]},
+  {"name": "portrait box, a Short at 1080", "sizes": [[360, 640, null], [480, 854, null], [720, 1280, null], [1080, 1920, null]], "level": 1080, "box": [1080, 1900], "expect": [1080, 1920, null]},
+  {"name": "small box: the smallest that covers it", "sizes": [[256, 144, null], [426, 240, null], [640, 360, null], [854, 480, null], [1280, 720, null]], "level": 1080, "box": [500, 300], "expect": [640, 360, null]},
+  {"name": "small box, nothing covers under the level: the largest under it", "sizes": [[256, 144, null], [426, 240, null], [640, 360, null], [854, 480, null], [1280, 720, null]], "level": 240, "box": [500, 300], "expect": [426, 240, null]},
+  {"name": "exactly as wide as the box: covers it", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 1080, "box": [1280, 1000], "expect": [1280, 720, 2864]},
+  {"name": "no box: the largest under the level (720)", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 720, "box": null, "expect": [1280, 720, 2864]},
+  {"name": "no box: the largest under the level (1080)", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 1080, "box": null, "expect": [1920, 1080, 4201]},
+  {"name": "width only: 1280 covers 1000", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 1080, "box": [1000, null], "expect": [1280, 720, 2864]},
+  {"name": "height only: 720 covers 700", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 1080, "box": [null, 700], "expect": [1280, 720, 2864]},
+  {"name": "square video in the car box: none covers, the largest under the level", "sizes": [[480, 480, null], [720, 720, null], [1080, 1080, null]], "level": 1080, "box": [1576, 1250], "expect": [1080, 1080, null]},
+  {"name": "square video in a 500x500 box at 1080", "sizes": [[480, 480, null], [720, 720, null], [1080, 1080, null]], "level": 1080, "box": [500, 500], "expect": [720, 720, null]},
+  {"name": "square video in a 500x500 box at 480: nothing covers", "sizes": [[480, 480, null], [720, 720, null], [1080, 1080, null]], "level": 480, "box": [500, 500], "expect": [480, 480, null]},
+  {"name": "nothing under the level: the smallest", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 360, "box": [1576, 1250], "expect": [854, 480, 753]},
+  {"name": "same size: the highest bitrate", "sizes": [[1920, 1080, 2500], [1920, 1080, 4000], [1280, 720, 9000]], "level": 1080, "box": [1576, 1250], "expect": [1920, 1080, 4000]}
+ ]
+}

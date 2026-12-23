@@ -47,6 +47,9 @@ export function createQualityAdvisor(levels: () => Record<Quality, Level>) {
   const snoozed: Record<QualityAdvice['direction'], number> = { down: 0, up: 0 }
 
   const index = (q: Quality) => QUALITY_VALUES.indexOf(q)
+  /** Two levels that send the same stream (YouTube: high = max at 1080p; low = medium in
+   * a small box): advice between them would change nothing. */
+  const same = (a: Level, b: Level) => a.width === b.width && a.height === b.height && a.kbps === b.kbps
 
   return {
     /** Feed one sample (every couple of seconds); returns advice to show, if any. */
@@ -65,18 +68,20 @@ export function createQualityAdvisor(levels: () => Record<Quality, Level>) {
       const struggling =
         stops.filter((t) => s.at - t < REBUFFER_WINDOW_MS).length >= 2 ||
         (bufferingSince != null && s.at - bufferingSince >= LONG_REBUFFER_MS)
-      if (struggling && index(current) > 0 && s.at >= snoozed.down) {
-        const lower = QUALITY_VALUES.slice(0, index(current))
+      const all = levels()
+      const lower = QUALITY_VALUES.slice(0, index(current)).filter((q) => !same(all[q], all[current]))
+      if (struggling && lower.length && s.at >= snoozed.down) {
         // What the network gives now: the median of the recent measurements.
         const sorted = rates.map((r) => r.kbps).sort((a, b) => a - b)
         const network = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0
-        const fits = lower.filter((q) => levels()[q].kbps <= network * DOWN_HEADROOM)
+        const fits = lower.filter((q) => all[q].kbps <= network * DOWN_HEADROOM)
         return { to: fits.at(-1) ?? lower[0], direction: 'down' }
       }
       if (ceiling && index(current) < index(ceiling) && s.at >= snoozed.up && s.at - since >= UP_CALM_MS && !stops.some((t) => s.at - t < UP_CALM_MS)) {
-        const next = QUALITY_VALUES[index(current) + 1]
-        const good = rates.filter((r) => r.kbps >= levels()[next].kbps * UP_HEADROOM)
-        if (good.length >= UP_SAMPLES) return { to: next, direction: 'up' }
+        // The next level up that sends something else, no higher than where the viewer was.
+        const next = QUALITY_VALUES.slice(index(current) + 1, index(ceiling) + 1).find((q) => !same(all[q], all[current]))
+        const good = next ? rates.filter((r) => r.kbps >= all[next].kbps * UP_HEADROOM) : []
+        if (next && good.length >= UP_SAMPLES) return { to: next, direction: 'up' }
       }
       return null
     },
