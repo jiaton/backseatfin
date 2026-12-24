@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/inbox", tags=["inbox"], dependencies=[Depends(re
 
 # The car's long poll: well under nginx's default proxy_read_timeout (60 s).
 WAIT_S = 25.0
-REFUSED = {status.HTTP_422_UNPROCESSABLE_ENTITY: {"model": LinkRefusedOut}, **BLOCKED}
+REFUSED = {status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": LinkRefusedOut}, **BLOCKED}
 
 
 def _position(session: Session, profile: int, source: str, video_id: str) -> float | None:
@@ -45,7 +45,7 @@ async def _card(text: str) -> LinkCard:
         return await links.resolve(text)
     except LinkError as e:
         detail = LinkRefusedDetail(reason=e.reason, message=str(e))
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail.model_dump()) from e
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail.model_dump()) from e
     except TubeUnavailableError as e:
         raise http_error(e) from e
 

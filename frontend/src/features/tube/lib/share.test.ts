@@ -22,4 +22,6 @@ it('sends short text as it is, and of long text the links that fit', () => {
   const long = 'x'.repeat(MAX_SENT)
   expect(sendable(`${long} https://a.example.com/1 and https://b.example.com/2`)).toBe('https://a.example.com/1 https://b.example.com/2')
   expect(sendable(`https://a.example.com/${long} https://b.example.com/2`)).toBe('https://b.example.com/2')
+  // Regression: the text right after the link counted as part of it, so it didn't fit.
+  expect(sendable(`看看 https://a.example.com/1，${'很好看'.repeat(700)}`)).toBe('https://a.example.com/1')
 })

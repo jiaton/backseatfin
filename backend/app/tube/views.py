@@ -34,7 +34,7 @@ BLOCKED = {status.HTTP_503_SERVICE_UNAVAILABLE: {"model": TubeBlockedOut}}
 
 def http_error(e: Exception) -> HTTPException:
     if isinstance(e, InvalidIdError):
-        return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+        return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e))
     if isinstance(e, TubeBlockedError):
         detail = TubeBlockedDetail(reason=BLOCKED_REASON, message=str(e))
         return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail.model_dump())

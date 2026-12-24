@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 
 import { createWrapper } from '@/test/render'
 
 import { TubeSendScreen } from './tube-send-screen'
+
+vi.mock('virtual:bsf-extensions', () => vi.importActual('@/extensions/none'))
 
 const video = { source: 'youtube', id: 'vid00000001', title: 'Ferry Ride Through the Islands', channel_name: 'Example Channel', duration_seconds: 4410, is_live: false }
 let sent: string[] = []

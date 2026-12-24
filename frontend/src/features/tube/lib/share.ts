@@ -12,7 +12,8 @@ export const MAX_SENT = 2000
  * many as fit. */
 export function sendable(text: string): string {
   if (text.length <= MAX_SENT) return text
-  const links: string[] = text.match(new RegExp(URL_IN_TEXT, 'gi')) ?? []
+  // A link ends where the server says it does (inbox/links.py): before Chinese text, too.
+  const links: string[] = text.match(/https?:\/\/[!-~]+/gi) ?? []
   return links.reduce((sent, link) => (sent.length + 1 + link.length <= MAX_SENT ? `${sent} ${link}`.trim() : sent), '')
 }
 

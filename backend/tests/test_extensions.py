@@ -111,7 +111,10 @@ def test_nothing_installed_changes_nothing(host, install):
     assert load_extensions(app, host) == []
     app.openapi_schema = None
     assert app.openapi() == before
-    assert container.extension_host.profile_removed == []  # the real app, in the tests
+    # A host of its own: the app's may have a really installed extension's.
+    assert host.profile_removed == [] and host.refresh_loop._steps == [] and host.links._others == []
+    assert list(host.streams._resolvers) == ["youtube"]
+    assert not host.image_hosts.allows("https://img.example.com/a.jpg")
 
 
 def test_its_routes_are_under_api_with_the_apps_sign_in(host, install, owner_client, session_factory):

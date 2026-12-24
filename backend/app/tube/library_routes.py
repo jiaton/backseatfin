@@ -72,7 +72,7 @@ async def next_video(
         return None
     m = PLAY_LIST.match(play_list)
     if m is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "unknown list")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown list")
     kind, playlist_id = m.groups()
     seen = None  # a shelf's order (newest first)
     if kind == "shelf":

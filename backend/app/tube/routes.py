@@ -39,7 +39,7 @@ def link(url: str = Query(min_length=1, max_length=500)):
     """What a pasted YouTube link points at."""
     parsed = parse_link(url)
     if parsed is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "not a YouTube video, channel or playlist link")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not a YouTube video, channel or playlist link")
     return TubeLinkOut(kind=parsed[0], id=parsed[1])
 
 
