@@ -2,13 +2,13 @@
 import { playerSources } from 'virtual:bsf-extensions'
 
 import type { ExtensionPlayerSource } from '@/extensions/types'
-
 import { isBlockedReason } from '@/lib/api/blocked'
 
 import { HttpError } from './api'
 import { pickEngine } from './engines/detect'
 import { blockedMessage, mountPlayer, showMessage } from './page'
 import { readAppParams } from './params'
+import type { PlaybackSource } from './source'
 
 /** The play URL's parameters with a meaning of their own: no extension can take one. */
 export const RESERVED_PARAMS = ['yt', 'item', 'immich', 't', 'back', 'audio', 'sub', 'list', 'server', 'embed', 'engine']
@@ -18,12 +18,34 @@ export function extensionSource(params: URLSearchParams, from: ExtensionPlayerSo
   return from.find((s) => !RESERVED_PARAMS.includes(s.param) && params.get(s.param))
 }
 
+/** An address of this app in full, or null. In full, because the path of "https://<here>//other"
+ * alone would lead to another host. */
+export function addressHere(href: string): string | null {
+  try {
+    const url = new URL(href, window.location.origin)
+    return url.origin === window.location.origin ? url.href : null
+  } catch {
+    return null
+  }
+}
+
+/** The source's next video, for the player page. */
+export function upNextOf(source: PlaybackSource, go: (href: string) => void = (href) => window.location.replace(href)) {
+  if (!source.upNext) return undefined
+  return async () => {
+    const next = await source.upNext!()
+    const href = next && addressHere(next.href)
+    return href ? { title: next.title, play: () => go(href) } : null
+  }
+}
+
 export async function startExtension(source: ExtensionPlayerSource) {
   const params = new URLSearchParams(window.location.search)
   const at = readAppParams(params, params.get(source.param)!)
   try {
     const [{ default: create }, engine] = await Promise.all([source.load(), pickEngine()])
-    mountPlayer(await create(at.item, engine, params), at, { blocked: source.blocked })
+    const playing = await create(at.item, engine, params)
+    mountPlayer(playing, at, { blocked: source.blocked, upNext: upNextOf(playing) })
   } catch (e) {
     if (e instanceof HttpError && e.status === 401) showMessage('signedOut', source.server, {}, at.back)
     else if (e instanceof HttpError && isBlockedReason(e.reason))

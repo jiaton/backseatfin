@@ -217,6 +217,20 @@ export const playerSources: ExtensionModule['playerSources'] = [
   `HttpError(503, message, reason)` while the source loads; without words it's "Example Videos
   blocked the server for a moment. Try again in a minute." The link to `/play` is a plain `<a>`, because the player is a page of its own.
 
+- **What plays next**: a `PlaybackSource` with `upNext` offers its next video at the end
+  ("Up next", with a countdown), and as a button when the stream fails:
+
+  ```ts
+  upNext: async () => {
+    if (item !== 'first') return null // nothing after it
+    const q = new URLSearchParams({ example: 'second', back: params.get('back') ?? '/example' })
+    return { title: 'The Second Example', href: `/play?${q}` }
+  },
+  ```
+
+  Give the address its way back, and `t` to resume. It has to be in this app: any other is
+  ignored, as if there were no next video.
+
 Both the app and the player load `index.ts`. Keep it to these lists, with everything else
 behind `load`. **The player must not get React**: `player-source.ts` imports nothing from
 React or the screens.

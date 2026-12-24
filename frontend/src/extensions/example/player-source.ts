@@ -4,7 +4,7 @@ import { wsUrl } from '@/player/net'
 import { SERVER_LEVELS } from '@/player/quality'
 
 /** Played through the server's `example:<id>` resolver. No React in here. */
-const createSource: CreateSource = async (item, engine) => {
+const createSource: CreateSource = async (item, engine, params) => {
   if (!/^[a-z0-9]+$/.test(item)) throw new Error('not a video of Example Videos')
   const kind = engine === 'jsmpeg' ? 'jsmpeg' : 'webcodecs'
   return {
@@ -18,6 +18,12 @@ const createSource: CreateSource = async (item, engine) => {
       return wsUrl(`/api/stream/ws?${q}`)
     },
     report: () => {},
+    // Made up: "first" is followed by "second", then it's over.
+    upNext: async () => {
+      if (item !== 'first') return null
+      const q = new URLSearchParams({ example: 'second', back: params.get('back') ?? '/example' })
+      return { title: 'The Second Example', href: `/play?${q}` }
+    },
   }
 }
 

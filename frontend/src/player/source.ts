@@ -78,6 +78,10 @@ export interface PlaybackSource {
   readonly subtitlesInStream?: boolean
   /** A picture of the item (the car's media card shows it). */
   artwork?(): Promise<Blob | null>
+  /** What plays after this one (an extension's source; asked at the end, and when the stream
+   * fails): its title and its player address in this app, /play?…, `back` included. null:
+   * nothing. An address elsewhere counts as nothing. */
+  upNext?(): Promise<{ title: string; href: string } | null>
   /** Text subtitles the server has to prepare before it can burn them in (Emby). */
   prepareSubtitle?(index: number): Promise<SubtitleState>
 }

@@ -9,7 +9,8 @@ import { inboxPlayHref } from '@/extensions/inbox'
 import { HttpError } from '@/player/api'
 import { CarVideoElement } from '@/player/car-video'
 import type { EngineCallbacks, StreamEngine } from '@/player/engines/types'
-import { extensionSource, RESERVED_PARAMS, startExtension } from '@/player/extension'
+import type { PlaybackSource } from '@/player/source'
+import { addressHere, extensionSource, RESERVED_PARAMS, startExtension, upNextOf } from '@/player/extension'
 import { createWrapper } from '@/test/render'
 
 // The app and the player built with the example extension (src/extensions/example).
@@ -167,6 +168,42 @@ it.each([
   said.retry.click()
   await vi.waitFor(() => expect(said.connect).toHaveBeenCalledTimes(2))
   said.connect.mockRestore()
+})
+
+/** The example's player at the end of this video. */
+async function ended(item: string) {
+  window.history.replaceState(null, '', `/play?example=${item}&back=/example`)
+  await startExtension(extensionSource(new URLSearchParams(window.location.search))!)
+  document.querySelector('car-video')!.dispatchEvent(new Event('ended'))
+  await new Promise((r) => setTimeout(r))
+  return document.querySelector<HTMLElement>('.cm-upnext')!
+}
+
+it('at the end the player offers the next video of the source, when there is one', async () => {
+  const next = await ended('first')
+  expect(next.hidden).toBe(false)
+  expect(next.textContent).toContain('The Second Example')
+  document.body.replaceChildren()
+  expect((await ended('second')).hidden).toBe(true)
+})
+
+it('the next video is played in this app only', async () => {
+  const here = window.location.origin
+  for (const elsewhere of ['https://evil.example.org/play', '//evil.example.org/play', '/\\evil.example.org', 'javascript:alert(1)', 'data:text/html,x', 'http://'])
+    expect(addressHere(elsewhere), elsewhere).toBeNull()
+  expect(addressHere('/play?example=second&back=%2Fexample')).toBe(`${here}/play?example=second&back=%2Fexample`)
+  // In full: its path alone would be "//evil.example.org", another host.
+  expect(addressHere(`${here}//evil.example.org`)).toBe(`${here}//evil.example.org`)
+
+  const go = vi.fn()
+  const offering = (answer: { title: string; href: string } | null) => upNextOf({ upNext: async () => answer } as PlaybackSource, go)!
+  expect(await offering({ title: 'x', href: 'https://evil.example.org/play' })()).toBeNull()
+  expect(await offering(null)()).toBeNull()
+  const next = await offering({ title: 'Second', href: '/play?example=second' })()
+  expect(next!.title).toBe('Second')
+  next!.play()
+  expect(go.mock.calls).toEqual([[`${here}/play?example=second`]])
+  expect(upNextOf({} as PlaybackSource)).toBeUndefined()
 })
 
 it('a source that is blocked while its video loads says so too, with Retry', async () => {
