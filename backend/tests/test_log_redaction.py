@@ -9,9 +9,11 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 import app.stream.routes as stream_routes
+import app.tube.worker as worker
 from app.failure import hide_urls
 from app.stream.adapter import FfmpegTranscoder
 from app.stream.ports import OutputFormat, StreamSpec
+from app.tube.google_removals import PlaylistRemovals
 
 SIGNED = "https://rr3---sn-ab12.media.example.com/videoplayback?expire=1790000000&ip=192.0.2.7&sig=AOq0QJ8wRgIhAP%3D%3D&n=x'y"
 HLS = "https://manifest.example.com/api/manifest/hls_playlist/expire/1790000000/sig/AOq0QJ8wRg/playlist/index.m3u8"
@@ -66,3 +68,36 @@ def test_a_failing_stream_is_logged_without_the_address(owner_client, monkeypatc
     assert (e.value.code, e.value.reason) == (1011, "server error")
     assert "stream example:a1 failed" in caplog.text and "HTTPStatusError" in caplog.text and "media.example.com/…" in caplog.text
     assert "sig=" not in caplog.text and "192.0.2.7" not in caplog.text
+
+
+def _refused(*_):
+    httpx.Response(403, request=httpx.Request("GET", SIGNED)).raise_for_status()
+
+
+def _safe(caplog, said: str) -> None:
+    [line] = [r for r in caplog.records if said in r.getMessage()]
+    assert "HTTPStatusError at " in line.getMessage() and line.exc_info is None
+    assert "sig=" not in caplog.text and "192.0.2.7" not in caplog.text and "example.com" not in caplog.text
+
+
+def test_a_failing_feed_refresh_is_logged_without_the_address(session_factory, monkeypatch, caplog):
+    monkeypatch.setattr(worker, "prune_removals", _refused)
+    loop = worker.FeedRefreshLoop(None, None, None, session_factory, 3600)
+    ran = asyncio.Event()
+
+    async def step(_session):
+        ran.set()
+
+    async def main():
+        loop.add_step("after it", step)  # the round goes on
+        loop.start()
+        await asyncio.wait_for(ran.wait(), 5)
+        await loop.stop()
+
+    asyncio.run(main())
+    _safe(caplog, "feed refresh iteration failed")
+
+
+def test_failing_playlist_removals_are_logged_without_the_address(caplog):
+    asyncio.run(PlaylistRemovals(None, _refused)._run_in_own_session())
+    _safe(caplog, "playlist removals failed")

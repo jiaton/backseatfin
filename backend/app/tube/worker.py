@@ -66,8 +66,9 @@ class FeedRefreshLoop:
                     if self._removals is not None:  # retries, and what waited for a new quota day
                         await self._removals.run_pending(session)
                 self._tube.prune_images()
-            except Exception:
-                log.exception("feed refresh iteration failed")
+            except Exception as e:
+                # Not log.exception: an HTTP client's error has the whole address in its message.
+                log.error("feed refresh iteration failed: %s", place(e))
             for name, step in self._steps:
                 await self._run_step(name, step)
             await asyncio.sleep(self._interval)

@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, col, select
 
+from app.failure import place
 from app.tube.google_ports import DROP_AFTER_DAYS, ForbiddenError, GoogleError
 from app.tube.google_service import GoogleActionError, GoogleService, action_error
 from app.tube.models import Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, ReadVia, utcnow
@@ -179,8 +180,8 @@ class PlaylistRemovals:
         try:
             with self._session_factory() as session:
                 await self.run_pending(session)
-        except Exception:
-            log.exception("playlist removals failed")
+        except Exception as e:
+            log.error("playlist removals failed: %s", place(e))  # never its message (an address, a token)
 
     async def run_pending(self, session: Session) -> None:
         """Every queued removal that is due (the task after queueing; the refresh loop)."""
