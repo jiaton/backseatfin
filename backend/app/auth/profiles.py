@@ -77,6 +77,12 @@ class ProfileService:
             raise ProfileConflictError("the owner's profile can't be removed")
         return profile
 
+    def sign_out(self, session: Session, profile_id: int) -> None:
+        """Its devices' cookies are unknown from now on, and its invite no longer works."""
+        session.exec(delete(Device).where(col(Device.profile_id) == profile_id))
+        session.exec(delete(Invite).where(col(Invite.profile_id) == profile_id))
+        session.commit()
+
     def remove(self, session: Session, profile_id: int) -> None:
         """A friend's profile with everything in it: its devices are signed out (their
         rows go, so their cookies are unknown), its invite and its library go."""

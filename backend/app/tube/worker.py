@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 
 from sqlmodel import Session
 
+from app.failure import place
 from app.tube.google_reads import prune_reads
 from app.tube.google_removals import PlaylistRemovals, prune_removals
 from app.tube.google_service import GoogleService
@@ -76,5 +77,5 @@ class FeedRefreshLoop:
             with self._session_factory() as session:
                 async with asyncio.timeout(STEP_TIMEOUT_S):
                     await step(session)
-        except Exception:
-            log.exception("refresh step failed (%s)", name)
+        except Exception as e:
+            log.error("refresh step failed (%s): %s", name, place(e))

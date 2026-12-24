@@ -25,19 +25,25 @@ try {
 }
 
 const chunks = output.filter((f) => f.type === 'chunk')
-/** The modules an entry loads at start (its static imports). */
-function atStart(name) {
+const holding = (file) => chunks.filter((c) => Object.keys(c.modules).includes(path.join(dir, file)))
+const entry = (name) => chunks.find((c) => c.isEntry && c.name === name)
+/** The modules these files load, with their static imports. */
+function loadedBy(files) {
   const seen = new Set()
-  const todo = [chunks.find((c) => c.isEntry && c.name === name).fileName]
+  const todo = [...files]
   for (const file of todo) if (!seen.has(file)) (seen.add(file), todo.push(...chunks.find((c) => c.fileName === file).imports))
   return chunks.filter((c) => seen.has(c.fileName)).flatMap((c) => Object.keys(c.modules))
 }
 const problems = []
 for (const file of ['home-screen.tsx', 'settings-card.tsx', 'player-source.ts'])
-  if (!chunks.some((c) => Object.keys(c.modules).includes(path.join(dir, file)))) problems.push(`${file} is not in the build`)
-for (const entry of ['main', 'play'])
-  if (!atStart(entry).includes(path.join(dir, 'index.ts'))) problems.push(`${entry} doesn't load the extension`)
-if (atStart('play').some((m) => /node_modules\/react(-dom)?\//.test(m))) problems.push('the player loads React')
+  if (!holding(file).length) problems.push(`${file} is not in the build`)
+for (const name of ['main', 'play'])
+  if (!loadedBy([entry(name).fileName]).includes(path.join(dir, 'index.ts'))) problems.push(`${name} doesn't load the extension`)
+const isReact = (m) => /node_modules\/react(-dom)?\//.test(m)
+if (loadedBy([entry('play').fileName]).some(isReact)) problems.push('the player loads React')
+// What the player loads later, for a video of the extension (and what that loads later still).
+const source = holding('player-source.ts').flatMap((c) => [c.fileName, ...c.dynamicImports])
+if (loadedBy(source).some(isReact)) problems.push("the extension's player source loads React")
 if (!output.some((f) => f.fileName.endsWith('.css') && String(f.source).includes('4321px'))) problems.push("the extension's classes have no styles")
 if (problems.length) {
   console.error(problems.join('\n'))

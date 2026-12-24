@@ -6,19 +6,24 @@ A package names a `register(ctx: ExtensionContext)` function in its entry points
 and before the tables are created. What an extension registers takes effect only when its
 whole `register` succeeded: a failing one is logged and skipped, the app starts without it."""
 
+import asyncio
 import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from importlib.metadata import EntryPoint, entry_points
-from traceback import extract_tb
 
 from fastapi import APIRouter, FastAPI
-from sqlmodel import Session
+from sqlalchemy import Table, event
+from sqlalchemy.orm import Mapper, configure_mappers
+from sqlalchemy.orm.interfaces import EXT_SKIP
+from sqlmodel import Session, SQLModel, create_engine
 
 from app.core.config import Settings
+from app.core.db import REMOVED_TABLES
 from app.core.image_hosts import ImageHosts
 from app.core.secrets import parse_key
+from app.failure import place
 from app.stream.ports import SourceResolverPort
 from app.stream.service import StreamService
 from app.tube.worker import FeedRefreshLoop, RefreshStep
@@ -29,6 +34,12 @@ GROUP = "backseatfin.extensions"
 _KIND = re.compile(r"[a-z][a-z0-9_-]*")
 
 ProfileRemovedHook = Callable[[Session, int], Awaitable[None]]
+# Per hook: the owner is waiting, and a reverse proxy gives up on the request after 60 s.
+HOOK_TIMEOUT_S = 20
+
+
+class ProfileDataError(Exception):
+    """An extension couldn't delete what it keeps for a profile. The message is for the owner."""
 
 
 @dataclass(frozen=True)
@@ -39,8 +50,24 @@ class ExtensionHost:
     streams: StreamService
     image_hosts: ImageHosts
     refresh_loop: FeedRefreshLoop
-    # (extension name, hook), run by container.remove_profile.
+    # (extension name, hook)
     profile_removed: list[tuple[str, ProfileRemovedHook]] = field(default_factory=list)
+
+    async def forget_profile(self, session: Session, profile_id: int) -> None:
+        """Run every removal hook, each committed by itself. ProfileDataError at the first
+        that fails: the caller keeps the profile, and all of them run again next time."""
+        for name, hook in self.profile_removed:
+            try:
+                async with asyncio.timeout(HOOK_TIMEOUT_S):
+                    await hook(session, profile_id)
+                session.commit()
+            except Exception as e:
+                session.rollback()
+                log.error("profile %d stays: the extension %s couldn't delete its data: %s", profile_id, name, place(e))
+                raise ProfileDataError(
+                    f"The extension “{name}” couldn't delete this profile's data. Its devices are signed out; "
+                    "try removing it again."
+                ) from None
 
 
 class ExtensionContext:
@@ -98,9 +125,10 @@ class ExtensionContext:
 
     def on_profile_removed(self, hook: ProfileRemovedHook) -> None:
         """`async hook(session, profile_id)`: delete everything kept for this profile. Runs
-        just before the profile itself goes, and is committed after it returns. If it raises,
-        the profile stays, so removing it can be tried again: profile ids are used again, and
-        rows left behind would be the next friend's."""
+        just before the profile itself goes, with its devices signed out already, and is
+        committed after it returns. If it raises or takes over HOOK_TIMEOUT_S, the profile
+        stays, so removing it can be tried again: profile ids are used again, and rows left
+        behind would be the next friend's. So it has to be safe to run twice."""
         self._profile_removed.append(hook)
 
     def _apply(self, app: FastAPI) -> None:
@@ -114,20 +142,54 @@ class ExtensionContext:
         self._host.profile_removed.extend((self.name, hook) for hook in self._profile_removed)
 
 
-def _where(e: Exception) -> str:
-    """The exception's type and place, never its message: that could hold a secret."""
-    frames = extract_tb(e.__traceback__)
-    return f"{type(e).__name__} at {frames[-1].filename}:{frames[-1].lineno}" if frames else type(e).__name__
+class _NewModels:
+    """The tables and mapped classes made while an extension loads. All of them share one
+    metadata and one mapper configuration with the app's: a broken one left there would stop
+    init_db, or every query of the app."""
+
+    def __enter__(self) -> "_NewModels":
+        self._known = set(SQLModel.metadata.tables)
+        self._classes: list[type] = []
+        event.listen(Mapper, "after_mapper_constructed", self._mapped)
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        event.remove(Mapper, "after_mapper_constructed", self._mapped)
+
+    def _mapped(self, mapper: Mapper, cls: type) -> None:
+        self._classes.append(cls)
+
+    def _tables(self) -> list[Table]:
+        return [t for name, t in SQLModel.metadata.tables.items() if name not in self._known]
+
+    def check(self) -> None:
+        """Raises what init_db or the first query would, on a database in memory."""
+        if taken := {t.name for t in self._tables()} & set(REMOVED_TABLES):
+            raise ValueError(f"init_db drops tables of these names: {taken}")
+        if self._classes or self._tables():
+            configure_mappers()
+            SQLModel.metadata.create_all(create_engine("sqlite://"))
+
+    def discard(self) -> None:
+        for table in self._tables():
+            SQLModel.metadata.remove(table)
+        for cls in self._classes:  # never configured, so never in the way
+            event.listen(cls, "before_mapper_configured", lambda *_: EXT_SKIP, retval=True)
 
 
 def _load(entry: EntryPoint, app: FastAPI, host: ExtensionHost) -> bool:
-    try:
-        ctx = ExtensionContext(entry.name, host)
-        entry.load()(ctx)
-        ctx._apply(app)
-    except Exception as e:
-        log.error("extension %s failed to load and is skipped: %s", entry.name, _where(e))
-        return False
+    with _NewModels() as models:
+        try:
+            ctx = ExtensionContext(entry.name, host)
+            entry.load()(ctx)
+            models.check()
+            ctx._apply(app)
+        except KeyboardInterrupt:
+            raise
+        except BaseException as e:  # sys.exit() in an extension doesn't stop the server either
+            models.discard()
+            log.error("extension %s failed to load and is skipped: %s", entry.name, place(e))
+            return False
     log.info("extension %s %s loaded", entry.name, entry.dist.version if entry.dist else "(no version)")
     return True
 

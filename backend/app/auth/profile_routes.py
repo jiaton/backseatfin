@@ -10,6 +10,7 @@ from app.auth.profiles import ProfileConflictError, ProfileNotFoundError
 from app.auth.schemas import InviteOut, ProfileIn, ProfileOut
 from app.container import auth_service, profile_service, remove_profile as remove_profile_everywhere
 from app.core.db import get_session
+from app.extensions import ProfileDataError
 
 router = APIRouter(prefix="/api/profiles", tags=["profiles"], dependencies=[Depends(require_owner)])
 
@@ -59,6 +60,8 @@ async def remove_profile(profile_id: int, session: Session = Depends(get_session
         raise _not_found(e) from e
     except ProfileConflictError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    except ProfileDataError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
 
 
 @router.post("/{profile_id}/invites", response_model=InviteOut, status_code=status.HTTP_201_CREATED)

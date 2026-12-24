@@ -157,8 +157,11 @@ the purpose and the profile id as associated data).
 point in `backseatfin.extensions`, loaded at the end of `main.py` (services exist, tables not
 yet): `register(ctx)` adds a router under `/api`, a resolver, image hosts, a refresh step, a
 profile-removal hook. Applied only when the whole `register` succeeded; a failing one is
-logged (type and place, never the message) and skipped. `container.extension_host` is what
-they plug into. Removal hooks run before the profile goes and a failing one keeps it: SQLite
+logged (type and place, never the message: `app/failure.py`) and skipped, and its tables and
+mapped classes are taken out of the shared metadata, or they'd stop `init_db` or every query;
+one whose tables can't be created is skipped too (`_NewModels`). `container.extension_host` is
+what they plug into. Removing a profile signs it out first (devices, invite), then runs the
+removal hooks (20 s each); a failing one answers 503 and keeps the profile, signed out: SQLite
 uses profile ids again, so left-over rows would be the next friend's. **Stable for
 extensions**, a change needs a line in the release notes: `app.extensions`, `app.auth.deps`,
 `app.core.db`, `app.core.secrets`, `app.core.types`, `app.core.image_hosts`,
@@ -167,7 +170,8 @@ frontend they're built in: `virtual:bsf-extensions` (an alias in `vite.config.ts
 `tsconfig.app.json`) is `src/extensions/none.ts` unless `BSF_EXTENSIONS` names a module. The
 app (`src/extensions/slots.tsx`, `components/source-switch.tsx`) and the player
 (`player/extension.ts`) both load it, so it holds only lists with a `load`, and the player
-never gets React (`npm run check:extensions` builds the example and checks). The example is
+never gets React (`npm run check:extensions` builds the example and checks, its player source
+too). The example is
 "Example Videos" (`tests/example_extension.py`, `src/extensions/example/`): made up, like
 every example here.
 

@@ -60,17 +60,20 @@ def register(ctx: ExtensionContext) -> None:
 
 | `ctx.` | What it does |
 |---|---|
-| `include_router(router)` | Mounts it under `/api`: `/api/example/…`. The app's own routes win over the same path. |
+| `include_router(router)` | Mounts it under `/api`: `/api/example/…`. The app's own routes win over the same path and method. |
 | `add_resolver(kind, resolver)` | Plays the stream source `<kind>:<id>`. `resolver.resolve(…)` answers a `ResolvedInput` (`app.stream.ports.SourceResolverPort`). A kind that exists already is refused. |
 | `add_image_hosts(*patterns)` | Lets `/api/tube/image?u=…` fetch from `img.example.com`, or `*.example.com` for every host under it. |
 | `add_refresh_step(name, step)` | Runs `async step(session)` after each round of the refresh loop (`FEED_REFRESH_INTERVAL_SECONDS`), for at most 10 minutes. |
-| `on_profile_removed(hook)` | Runs `async hook(session, profile_id)` just before a profile goes: delete everything kept for it. |
+| `on_profile_removed(hook)` | Runs `async hook(session, profile_id)` just before a profile goes, its devices signed out already: delete everything kept for it, within 20 seconds. It must be safe to run twice. |
 | `settings`, `secrets_key` | The server's settings and the key for `app.core.secrets` (`None` when there is none), to read. |
 
 `register` runs once, after the app's own services exist and before the tables are created.
 Keep it quick, with no network: the server isn't up yet.
 
-- **Sign-in**: use the app's dependencies, `Depends(current_profile)` for a profile's own
+- **Paths**: keep to your own, `/api/example/…`. Nothing enforces it: a new path under
+  `/api/auth/`, or another method on one of the app's paths, would be mounted too.
+- **Sign-in**: nothing enforces it. **A route without one of these dependencies is public.**
+  Use the app's, `Depends(current_profile)` for a profile's own
   data, `Depends(require_owner)` for the owner only. Answer 401 or 403 only for a wrong
   credential of BackseatFin itself; the reverse proxy may ban on them
   ([why](reverse-proxy.md)). What another service refused is a 409 or 503.
@@ -78,7 +81,8 @@ Keep it quick, with no network: the server isn't up yet.
   `viewer.profile_id`. Never trust a profile id from the request. It's `None` for someone
   signed in to Emby only (the Emby car host): refuse with `SourceUnavailableError` if the
   source needs an account.
-- **Tables**: SQLModel classes imported by the package are created at startup. Start their
+- **Tables**: SQLModel classes that `register`'s module imports are created at startup.
+  Import them all there: one imported later isn't checked, and could stop the app's queries. Start their
   names with your extension's name, and add a `profile_id` to what belongs to a profile.
   There's no migration tool: a new column on a table that exists is yours to add.
 - **Database**: never leave a write uncommitted across an `await`. SQLite's write lock would be
@@ -171,7 +175,9 @@ Import only these. A change to them is in the release notes.
   `app.core.types`, `app.core.image_hosts`, `app.stream.ports`, `app.stream.choice`.
 - **App**: `@/extensions/types`, `@/components/source-switch`,
   `@/components/settings-button`, `@/components/ui/*`, `@/lib/i18n` (`useT`),
-  `@/lib/router`.
+  `@/lib/router`, `@/lib/api/client` (`ApiError`, `unwrap`, `API_PREFIX`). Throw its
+  `ApiError` for a failed request (`unwrap` does): at a 401 the app checks whether it's still
+  signed in.
 - **Player**: `@/player/source`, `@/player/engines/types`, `@/player/net`,
   `@/player/quality`, `@/player/i18n` (`detectLang`, `Lang`), `@/player/api` (`HttpError`).
 
@@ -181,12 +187,15 @@ Everything else can change in any release.
 
 - An extension whose `register` fails is skipped whole, and the server starts without it.
   The log names it with the kind of error and where it happened, never the error's text.
-  Its tables may exist, empty.
-- Extensions can't replace the app's routes, sources or screens.
-- A failing refresh step is logged; the app's own work and the other steps go on.
-- A profile is removed only when every `on_profile_removed` hook succeeded. Until then the
-  profile stays and removing it can be tried again, because profile ids are used again and
-  rows left behind would be the next friend's.
+  The same goes for tables that can't be created (a foreign key to a table that isn't
+  there, a relationship to an unknown class). None of its tables are created.
+- Extensions can't replace the app's routes (same path and method), sources or screens.
+- A failing refresh step is logged, also without the error's text; the app's own work and the other steps go on.
+- A profile being removed is signed out first, then the `on_profile_removed` hooks run, each
+  committed by itself. It's removed only when every one succeeded. After a failure (or 20
+  seconds) the profile stays, signed out, and the owner can remove it again, because profile
+  ids are used again and rows left behind would be the next friend's. Then all hooks run
+  again, also those that succeeded.
 - Streams of an extension's source go through the same limit as all others
   (`MAX_CONCURRENT_STREAMS`).
 - In the browser there is no such safety net: a screen or card that throws takes the page

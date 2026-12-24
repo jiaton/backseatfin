@@ -17,6 +17,7 @@ import app.core.db as db
 import app.extensions as extensions
 import app.stream.routes as stream_routes
 import app.tube.worker as worker
+from app.auth.models import Profile
 from app.core import secrets
 from app.core.config import Settings
 from app.core.db import get_session
@@ -26,8 +27,8 @@ from app.main import app as real_app
 from app.stream.ports import Claimant, OutputFormat, ResolvedInput, StreamRequest, StreamSpec, UnknownSourceError, Viewer
 from app.stream.service import StreamService
 from app.tube.worker import FeedRefreshLoop
-from tests.example_extension import ExampleWatched  # its table: in the fixtures' schema too
-from tests.profile_helpers import KEY, add_friend
+from tests.example_extension import ExampleWatched, forget  # its table: in the fixtures' schema too
+from tests.profile_helpers import KEY, add_friend, invite, join
 
 ME = Claimant("api_key", priority=True)
 
@@ -172,7 +173,7 @@ async def test_refresh_steps_run_each_round_and_a_failing_one_stops_nothing(host
 
     async def broken(session):
         ran.append("broken")
-        raise RuntimeError("boom")
+        raise RuntimeError("SECRET")
 
     async def hangs(session):
         ran.append("hangs")
@@ -191,7 +192,8 @@ async def test_refresh_steps_run_each_round_and_a_failing_one_stops_nothing(host
     host.refresh_loop._library.fail = True  # the app's own round failing doesn't stop them either
     await _rounds(host.refresh_loop, monkeypatch, 2)
     assert ran == ["broken", "hangs", "works"] * 2
-    assert "refresh step failed (example: broken)" in caplog.text and "(example: hangs)" in caplog.text
+    assert "refresh step failed (example: broken): RuntimeError at " in caplog.text and "(example: hangs)" in caplog.text
+    assert "SECRET" not in caplog.text  # type and place only, like a failure to load
 
 
 def test_removing_a_profile_deletes_its_rows_only(host, install, owner_client, session_factory, monkeypatch):
@@ -208,20 +210,63 @@ def test_removing_a_profile_deletes_its_rows_only(host, install, owner_client, s
         assert [r.profile_id for r in s.exec(select(ExampleWatched))] == [other]
 
 
-def test_a_failing_removal_hook_keeps_the_profile_to_try_again(host, owner_client, monkeypatch, caplog):
-    # Ids are used again: rows left behind would be the next friend's.
-    async def broken(session, profile_id):
-        raise RuntimeError("SECRET")
+def test_a_profile_is_signed_out_before_the_hooks_run(host, install, owner_client, session_factory, monkeypatch):
+    # Regression: a device still signed in wrote a row after the hook had deleted them, and
+    # the next friend, with the same id, got it.
+    phone, friend = add_friend(owner_client)
+    code = invite(owner_client, friend)
+    app = FastAPI()
+    app.dependency_overrides = real_app.dependency_overrides
+    install(example=EXAMPLE)
+    load_extensions(app, host)
+    answers = []
 
-    host.profile_removed.append(("example", broken))
+    async def slow(session, profile_id):
+        await forget(session, profile_id)
+        session.commit()
+        late = TestClient(app, cookies=dict(phone.cookies))
+        answers.append((await asyncio.to_thread(late.post, "/api/example/videos/late/watched")).status_code)
+        join(TestClient(real_app), code, status=404)  # the invite is gone too
+
+    host.profile_removed[:] = [("example", slow)]
     monkeypatch.setattr(container, "extension_host", host)
-    _, friend = add_friend(owner_client)
-    quiet = TestClient(real_app, headers=KEY, raise_server_exceptions=False)
-    assert quiet.delete(f"/api/profiles/{friend}").status_code == 500
-    assert friend in [p["id"] for p in owner_client.get("/api/profiles").json()]
-    assert "the extension example couldn't delete its data" in caplog.text
-    host.profile_removed.clear()
+    assert TestClient(app, cookies=dict(phone.cookies)).post("/api/example/videos/a1/watched").json() == ["a1"]
     assert owner_client.delete(f"/api/profiles/{friend}").status_code == 204
+    assert answers == [401]
+    _, next_friend = add_friend(owner_client, "Alex")
+    assert next_friend == friend  # the id is used again
+    with session_factory() as s:
+        assert s.exec(select(ExampleWatched)).all() == []
+
+
+async def _hangs(session, profile_id):
+    await asyncio.Event().wait()
+
+
+async def _breaks(session, profile_id):
+    raise RuntimeError("SECRET")
+
+
+@pytest.mark.parametrize("hook", [_breaks, _hangs])
+def test_a_failing_removal_hook_keeps_the_profile_signed_out_to_try_again(host, owner_client, monkeypatch, caplog, hook):
+    ran = []
+
+    async def first(session, profile_id):
+        ran.append(profile_id)
+
+    host.profile_removed.extend([("first", first), ("example", hook)])
+    monkeypatch.setattr(container, "extension_host", host)
+    monkeypatch.setattr(extensions, "HOOK_TIMEOUT_S", 0.05)
+    phone, friend = add_friend(owner_client)
+    r = owner_client.delete(f"/api/profiles/{friend}")
+    assert r.status_code == 503 and "“example” couldn't delete" in r.json()["detail"]
+    assert friend in [p["id"] for p in owner_client.get("/api/profiles").json()]
+    assert phone.get("/api/tube/history").status_code == 401
+    assert "the extension example couldn't delete its data: " in caplog.text
+    assert "SECRET" not in caplog.text and "SECRET" not in r.text
+    host.profile_removed.pop()
+    assert owner_client.delete(f"/api/profiles/{friend}").status_code == 204
+    assert ran == [friend, friend]  # so a hook has to be safe to run twice
 
 
 def register_then_fail(ctx):
@@ -249,6 +294,44 @@ def test_a_failing_extension_is_skipped_whole_and_the_others_load(host, install,
     ]
     assert "RuntimeError at" in lines[0] and "test_extensions.py" in lines[0]  # where, never what it said
     assert "SECRET" not in caplog.text
+
+
+TABLE = """
+from sqlmodel import Field, Relationship, SQLModel
+
+class {name}(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    {column}
+
+def register(ctx):
+    ctx.add_resolver("bad", object())
+    {then}
+"""
+MISSING_FK = 'other_id: int = Field(foreign_key="nosuchtable.id")'
+
+
+@pytest.mark.parametrize(("name", "column", "then"), [
+    ("BadFkAndFails", MISSING_FK, "raise RuntimeError"),  # regression: skipped, then init_db failed
+    ("BadFk", MISSING_FK, "pass"),
+    ("BadLink", 'others: list["NoSuchClass"] = Relationship()', "pass"),  # would fail every query
+    ("BadLinkAndFails", 'others: list["NoSuchClass"] = Relationship()', "raise RuntimeError"),
+    ("Video", "", "pass"),  # a removed table's name: init_db drops it at every start
+    ("Exits", "", "raise SystemExit(1)"),
+])
+def test_a_skipped_extensions_tables_are_not_in_the_apps_way(host, install, tmp_path, monkeypatch, name, column, then):
+    module = f"extension_{name.lower()}"
+    (tmp_path / f"{module}.py").write_text(TABLE.format(name=name, column=column, then=then))
+    monkeypatch.syspath_prepend(tmp_path)
+    install(bad=f"{module}:register", good=EXAMPLE)
+    assert load_extensions(FastAPI(), host) == ["good"]
+    assert not host.streams.has_source("bad")
+    engine = create_engine(f"sqlite:///{tmp_path}/new.db")
+    monkeypatch.setattr(db, "engine", engine)
+    db.init_db()
+    tables = set(inspect(engine).get_table_names())
+    assert name.lower() not in tables and "examplewatched" in tables
+    with Session(engine) as s:  # the app's own queries work
+        assert s.exec(select(Profile)).one().is_owner
 
 
 def test_two_extensions_cant_have_the_same_kind(host, install):

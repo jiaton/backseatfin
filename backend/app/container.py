@@ -114,19 +114,14 @@ async def disconnect_google(session: Session, profile_id: int) -> None:
 
 
 async def remove_profile(session: Session, profile_id: int) -> None:
-    """A friend's profile goes: its Google account is revoked first (auth → tube), then the
-    extensions delete what they keep for it. One that fails stops the removal: ids are used
-    again, so its rows would become the next friend's."""
+    """A friend's profile goes. First it's signed out, so nothing new is written for it while
+    the rest waits for others: its Google account is revoked (auth → tube), and the extensions
+    delete what they keep for it. One that fails (ProfileDataError) leaves the profile, signed
+    out, to be removed again: ids are used again, so rows left behind would be the next friend's."""
     profile_service.check_removable(session, profile_id)
+    profile_service.sign_out(session, profile_id)
     await disconnect_google(session, profile_id)
-    for name, hook in extension_host.profile_removed:
-        try:
-            await hook(session, profile_id)
-            session.commit()
-        except Exception:
-            session.rollback()
-            log.error("profile %d stays: the extension %s couldn't delete its data", profile_id, name)
-            raise
+    await extension_host.forget_profile(session, profile_id)
     profile_service.remove(session, profile_id)
 
 
