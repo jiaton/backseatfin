@@ -43,7 +43,7 @@ Nothing Google-specific is in the repo. `.env`:
 
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - `GOOGLE_REDIRECT_URI` = `https://<admin host>/api/google/callback`
-- `GOOGLE_TOKEN_KEY` = the key that encrypts the stored tokens (`backseatfin-keygen` prints
+- `TOKEN_KEY` (once `GOOGLE_TOKEN_KEY`, still read) = the key that encrypts the stored tokens (`backseatfin-keygen` prints
   one)
 
 All four set → the feature is on; otherwise it is hidden (`/api/google/status` says
@@ -82,7 +82,7 @@ That's plenty, and the doc says so.
 - Stored: `GoogleAccount` (new table; key `profile_id`) holds:
   - `channel_id` and `channel_title` (+ `title_read_at`: `FeedRefreshLoop` re-reads the
     name after 25 days; one it couldn't re-read for 29 is dropped, `google_titles.py`)
-  - `refresh_token_enc` (AES-GCM, key `GOOGLE_TOKEN_KEY`, from `cryptography`, a new
+  - `refresh_token_enc` (AES-GCM, key `TOKEN_KEY`, from `cryptography`, a new
     dependency)
   - `scopes`, `connected_at`
   - `needs_reconnect`, `last_error`
@@ -180,7 +180,7 @@ at the same position, `playlistItems.insert`, 50 units).
 - `tube/google_adapter.py` (httpx) is the only file calling Google.
 - `tube/google_service.py` handles connecting, tokens and the ownership cache;
   `tube/google_removals.py` the removal queue, removing by hand and Undo;
-  `tube/google_crypto.py` AES-GCM for the stored refresh token;
+  `core/secrets.py` AES-GCM for the stored refresh token;
   `tube/google_schemas.py` the account's API shapes.
 - `tube/google_routes.py`, `tube/models.py` (tables).
 - `container.py` wires it only when configured. `openapi.json` and `schema.d.ts` are

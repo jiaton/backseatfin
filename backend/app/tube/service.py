@@ -7,6 +7,7 @@ import re
 import time
 from pathlib import Path
 
+from app.core.image_hosts import ImageHosts
 from app.stream.ports import (
     OutputFormat,
     ResolvedInput,
@@ -34,7 +35,7 @@ from app.tube.ports import (
     VideoCard,
     VideoDetails,
 )
-from app.tube.urls import CHANNEL_ID, PLAYLIST_ID, VIDEO_ID, is_youtube_caption, is_youtube_image
+from app.tube.urls import CHANNEL_ID, PLAYLIST_ID, VIDEO_ID, is_youtube_caption
 from app.tube.video_loader import VIEWER_ATTEMPTS, VideoLoader
 
 log = logging.getLogger(__name__)
@@ -73,10 +74,11 @@ def _check(pattern, value: str, what: str) -> str:
 
 
 class TubeService:
-    def __init__(self, source: TubeSourcePort, web: TubeWebPort, image_dir: Path) -> None:
+    def __init__(self, source: TubeSourcePort, web: TubeWebPort, image_dir: Path, image_hosts: ImageHosts) -> None:
         self._source = source
         self._web = web
         self._image_dir = image_dir
+        self._image_hosts = image_hosts
         self._searches: TtlCache[SearchResults] = TtlCache(200)
         self._videos = VideoLoader(lambda video_id, clients: self._source.video(video_id, clients), _video_ttl)
         self._channels: TtlCache[ChannelPage] = TtlCache(200)
@@ -157,10 +159,10 @@ class TubeService:
         self._playlists.drop(playlist_id)
 
     async def image(self, url: str) -> tuple[bytes, str]:
-        """A YouTube thumbnail/avatar through our server (the car never contacts Google
-        for it), cached on disk."""
-        if not is_youtube_image(url):
-            raise InvalidIdError("not a YouTube image URL")
+        """A thumbnail/avatar through our server (the car never contacts the source's image
+        host, e.g. Google, for it), cached on disk. Registered hosts only."""
+        if not self._image_hosts.allows(url):
+            raise InvalidIdError("not an image URL this server fetches")
         name = hashlib.sha256(url.encode()).hexdigest()
         cached = next(self._image_dir.glob(f"{name}.*"), None) if self._image_dir.exists() else None
         if cached:
@@ -205,7 +207,7 @@ class TubeService:
         live = details.card.is_live
         width, height, kbps = output_size(output, request)
         # The level's own height (not shrunk to the box) and the box: a passed-through
-        # picture is the smallest that covers the box (formats.pick_stream).
+        # picture is the smallest that covers the box (choice.pick_picture).
         size: _Size = (quality_preset(output, request.quality)[0], request.max_width, request.max_height)
         choice = await self._playable(details, size)
         if choice is None and details.formats:

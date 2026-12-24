@@ -1,7 +1,7 @@
 """A profile's Google account: connecting (OAuth 2.0 + PKCE), its tokens, and which
 playlists it owns. Removing videos from those playlists is `google_removals.py`.
 
-Credentials: the refresh token is stored encrypted (`google_crypto`), access tokens are
+Credentials: the refresh token is stored encrypted (`core/secrets.py`), access tokens are
 kept in memory only. Neither is ever logged, put in a URL or handed to the frontend, and
 nothing here touches playback or yt-dlp."""
 
@@ -16,7 +16,7 @@ from typing import Literal
 
 from sqlmodel import Session, col, select, update
 
-from app.tube import google_crypto
+from app.core import secrets as secret_store
 from app.tube.google_ports import (
     SCOPE,
     ForbiddenError,
@@ -31,6 +31,9 @@ from app.tube.models import GoogleAccount, PlaylistFollow, utcnow
 
 log = logging.getLogger(__name__)
 
+# What its refresh tokens are encrypted for (core/secrets.py). Never change it: the stored
+# ones would stop opening.
+SECRET_PURPOSE = "google"
 STATE_TTL_S = 600
 MAX_STATES = 200
 # Refresh an access token this long before Google says it expires.
@@ -151,7 +154,7 @@ class GoogleService:
                                    refresh_token_enc="", scopes="")
         row.channel_id = channel.id
         row.channel_title = channel.title
-        row.refresh_token_enc = google_crypto.encrypt(self._key, profile_id, grant.refresh_token)
+        row.refresh_token_enc = secret_store.encrypt(self._key, SECRET_PURPOSE, profile_id, grant.refresh_token)
         row.scopes = grant.scope
         row.connected_at = row.title_read_at = utcnow()
         row.needs_reconnect = False
@@ -172,7 +175,7 @@ class GoogleService:
         if row is None:
             return
         try:
-            await self._port.revoke(google_crypto.decrypt(self._key, profile_id, row.refresh_token_enc))
+            await self._port.revoke(secret_store.decrypt(self._key, SECRET_PURPOSE, profile_id, row.refresh_token_enc))
         except GoogleError as e:
             log.warning("Google revoke for profile %s failed (forgotten anyway): %s", profile_id, e)
         except Exception:  # noqa: BLE001 (a token we can't decrypt can't be revoked either)
@@ -198,8 +201,8 @@ class GoogleService:
         if cached and cached[1] - self._clock() > REFRESH_MARGIN_S:
             return cached[0]
         try:
-            grant = await self._port.refresh(google_crypto.decrypt(self._key, profile_id, row.refresh_token_enc))
-        except (InvalidGrantError, google_crypto.TokenKeyError) as e:  # revoked, or GOOGLE_TOKEN_KEY was changed
+            grant = await self._port.refresh(secret_store.decrypt(self._key, SECRET_PURPOSE, profile_id, row.refresh_token_enc))
+        except (InvalidGrantError, secret_store.TokenKeyError) as e:  # revoked, or TOKEN_KEY was changed
             row.needs_reconnect = True
             row.last_error = str(e)[:300]
             session.add(row)
@@ -210,7 +213,7 @@ class GoogleService:
         except GoogleError as e:
             raise action_error(e) from None
         if grant.refresh_token:  # Google rotated it
-            row.refresh_token_enc = google_crypto.encrypt(self._key, profile_id, grant.refresh_token)
+            row.refresh_token_enc = secret_store.encrypt(self._key, SECRET_PURPOSE, profile_id, grant.refresh_token)
             session.add(row)
             session.commit()
         self._access[profile_id] = (grant.access_token, self._clock() + grant.expires_in)

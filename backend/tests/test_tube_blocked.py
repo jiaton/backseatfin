@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 import app.tube.video_loader as video_loader
+from app.core.image_hosts import ImageHosts
 from app.container import tube_service
 from app.core.db import get_session
 from app.main import app
@@ -55,7 +56,7 @@ def _loader(src: FakeSource, clock: Clock) -> VideoLoader:
 
 def _svc(tmp_path, took: float = 1.2):
     src, web, clock = FakeSource(), FakeWeb(), Clock(took)
-    svc = TubeService(src, web, tmp_path / "images")
+    svc = TubeService(src, web, tmp_path / "images", ImageHosts())
     svc._videos = _loader(src, clock)
     return svc, src, web, clock
 

@@ -54,7 +54,7 @@ export interface StreamSize {
 }
 
 /** Which of YouTube's H.264 sizes a level gets in a box. Mirrors the server's
- * `tube/formats.py: pick_stream`: of the sizes whose short side is within the level's
+ * `stream/choice.py: pick_picture`: of the sizes whose short side is within the level's
  * height, the smallest that covers the box (width ≥ the box's or height ≥ the box's, so
  * the canvas never enlarges it), else the largest; none within the level: the smallest.
  * A zero box side never counts. */

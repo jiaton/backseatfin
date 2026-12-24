@@ -136,7 +136,7 @@ class ProfileInbox(SQLModel, table=True):
 class GoogleAccount(SQLModel, table=True):
     """A profile's Google account, connected to edit its own YouTube playlists and read
     its private ones (the official Data API with OAuth; docs/google.md). The refresh token is stored encrypted
-    (AES-GCM, GOOGLE_TOKEN_KEY); access tokens live in memory only."""
+    (AES-GCM, TOKEN_KEY); access tokens live in memory only."""
 
     profile_id: int = Field(primary_key=True)
     channel_id: str

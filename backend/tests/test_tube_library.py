@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from app.core.image_hosts import ImageHosts
 from app.tube import library as library_module
 from sqlmodel import select
 
@@ -20,7 +21,7 @@ def _no_retry_wait(monkeypatch):
 
 
 def _lib(tmp_path, web=None):
-    return TubeLibrary(TubeService(FakeSource(), web or FakeWeb(), tmp_path))
+    return TubeLibrary(TubeService(FakeSource(), web or FakeWeb(), tmp_path, ImageHosts()))
 
 
 def test_follow_fills_the_feed_with_dates_and_durations_and_unfollow_clears_it(tmp_path, session_factory):

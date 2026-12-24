@@ -10,7 +10,7 @@ import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.container import playlist_library, tube_service
-from app.tube import google_crypto
+from app.core import secrets
 from app.tube.google_adapter import PAGE, HttpYouTubeAccount
 from app.tube.google_playlists import MINE_TTL_S
 from app.tube.google_ports import (
@@ -19,6 +19,7 @@ from app.tube.google_ports import (
 )
 from app.tube.google_reads import forget_reads
 from app.tube.google_removals import prune_removals
+from app.tube.google_service import SECRET_PURPOSE
 from app.tube.models import GoogleAccount, Playlist, PlaylistFollow, PlaylistItem, PlaylistRemoval, ProfileSearch, ReadVia
 from app.tube.ports import TubeUnavailableError
 from tests.google_helpers import KEY, MINE, OTHERS, REFRESH, SECOND, connected, one_loop_run
@@ -505,7 +506,7 @@ def test_the_database_can_be_written_while_youtube_and_google_are_asked(mine, go
 
     monkeypatch.setattr(tube_service._source, "playlist", refused)
     with Session(engine) as s:
-        token = google_crypto.encrypt(google_crypto.parse_key(KEY), 1, REFRESH)
+        token = secrets.encrypt(secrets.parse_key(KEY), SECRET_PURPOSE, 1, REFRESH)
         s.add(GoogleAccount(profile_id=1, channel_id="UCmine", channel_title="My channel", refresh_token_enc=token, scopes=""))
         s.add(Playlist(playlist_id=PRIVATE, title="Was public", last_checked_at=T))
         s.add(PlaylistFollow(profile_id=1, playlist_id=PRIVATE))
@@ -525,7 +526,7 @@ def test_a_changed_token_key_asks_to_reconnect_and_home_still_opens(owner_client
     connected(owner_client)
     _put_follow(owner_client)
     google[3].now += 7200
-    google[1]._key = google_crypto.parse_key(google_crypto.new_key())
+    google[1]._key = secrets.parse_key(secrets.new_key())
     r = owner_client.get("/api/google/playlists")
     assert r.status_code == 409 and r.json()["detail"]["reason"] == "reconnect"
     assert owner_client.get("/api/google/status").json()["needs_reconnect"] is True  # the card says so too

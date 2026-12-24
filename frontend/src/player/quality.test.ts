@@ -75,8 +75,8 @@ it.each(shared.cases)('picks like the server: $name', ({ sizes, level, box, expe
 })
 
 // The backend's tests run the same cases from the original (the backend and web images
-// are built apart, so each keeps its own file). Only where both are checked out (CI).
+// are built apart, so each keeps its own file). Skipped where only the frontend is there (its image build), never in CI.
 const original = path.resolve(__dirname, '../../../backend/tests/fixtures/stream_sizes.json')
-it.skipIf(!existsSync(original))('the shared size cases are the same file as the backend\'s', () => {
+it.skipIf(!process.env.CI && !existsSync(original))('the shared size cases are the same file as the backend\'s', () => {
   expect(readFileSync(path.resolve(__dirname, '__fixtures__/stream-sizes.json'), 'utf8')).toBe(readFileSync(original, 'utf8'))
 })

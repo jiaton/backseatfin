@@ -85,7 +85,7 @@ GOOGLE_CLIENT_SECRET=...
 # Exactly the redirect URI from step 3.
 GOOGLE_REDIRECT_URI=https://bsf.example.com/api/google/callback
 # Encrypts the stored refresh tokens (32 random bytes, urlsafe base64).
-GOOGLE_TOKEN_KEY=...
+TOKEN_KEY=...
 ```
 
 Make the key with the image:
@@ -101,7 +101,8 @@ python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).de
 ```
 
 Keep the key: without it the stored tokens can't be read, and every profile has to
-connect again. Then `docker compose up -d`. With all four set, Settings shows **Google
+connect again. It used to be called `GOOGLE_TOKEN_KEY`, and that name still works; to rename it,
+keep the same value (`TOKEN_KEY` wins when both are set). Then `docker compose up -d`. With all four set, Settings shows **Google
 account**; with any missing (or a key that isn't 32 bytes, which the log says), none of
 this shows.
 
@@ -143,7 +144,7 @@ resets at midnight Pacific time) and happen then by themselves.
 
 ## Security
 
-- The server encrypts each refresh token with AES-256-GCM using `GOOGLE_TOKEN_KEY`,
+- The server encrypts each refresh token with AES-256-GCM using `TOKEN_KEY`,
   a fresh random nonce on every write, and the profile ID as authenticated data.
   The database holds the encrypted token and nonce. The operator configures the key
   separately. Access tokens stay in server memory. BackseatFin keeps both tokens out

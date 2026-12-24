@@ -14,9 +14,9 @@ from sqlmodel import select
 
 import app.container as container
 from app.container import tube_service
+from app.core import secrets
 from app.core.config import settings
 from app.main import app, hide_credentials
-from app.tube import google_crypto
 from app.tube.google_ports import (
     DROP_AFTER_DAYS,
     KEEP_DAYS,
@@ -30,7 +30,7 @@ from app.tube.google_ports import (
     TokenGrant,
 )
 from app.tube.google_removals import MAX_TRIES, next_quota_day
-from app.tube.google_service import GoogleService
+from app.tube.google_service import SECRET_PURPOSE, GoogleService
 from app.tube.google_titles import REFRESH_AFTER_DAYS
 from app.tube.models import GoogleAccount, PlaylistFollow, PlaylistItem, PlaylistRemoval
 from app.tube.ports import VideoCard
@@ -69,7 +69,7 @@ def test_connect_and_callback_store_the_refresh_token_encrypted(owner_client, go
     with session_factory() as s:
         row = s.get(GoogleAccount, owner)
         assert row.refresh_token_enc != REFRESH and REFRESH not in row.refresh_token_enc
-        assert google_crypto.decrypt(google_crypto.parse_key(KEY), owner, row.refresh_token_enc) == REFRESH
+        assert secrets.decrypt(secrets.parse_key(KEY), SECRET_PURPOSE, owner, row.refresh_token_enc) == REFRESH
     status = owner_client.get("/api/google/status").json()
     assert status["available"] and status["connected"] and status["channel_title"] == "My channel"
     assert not status["needs_reconnect"] and status["connected_at"].endswith("Z")
@@ -453,16 +453,6 @@ def test_the_access_log_hides_the_callbacks_code_and_state():
     assert "c0de" not in record.getMessage() and "s7ate" not in record.getMessage()
 
 
-def test_stored_tokens_get_a_fresh_nonce_and_open_only_for_their_profile():
-    key = google_crypto.parse_key(KEY)
-    a, b = google_crypto.encrypt(key, 1, REFRESH), google_crypto.encrypt(key, 1, REFRESH)
-    assert a != b and google_crypto.decrypt(key, 1, a) == REFRESH
-    with pytest.raises(Exception):
-        google_crypto.decrypt(key, 2, a)
-    with pytest.raises(google_crypto.TokenKeyError):
-        google_crypto.parse_key("dG9vIHNob3J0")
-
-
 # --- the adapter's mapping (no network) -----------------------------------------------------
 
 
@@ -622,7 +612,7 @@ def test_a_stored_token_that_does_not_open_does_not_stop_the_loop(owner_client, 
     fake, *_ = google
     connected(owner_client)
     _title_read(session_factory, owner, DROP_AFTER_DAYS + 1)
-    other_key = GoogleService(fake, google_crypto.parse_key(google_crypto.new_key()))
+    other_key = GoogleService(fake, secrets.parse_key(secrets.new_key()))
     one_loop_run(monkeypatch, session_factory, google=other_key)
     assert _account(session_factory, owner).channel_title == ""
 

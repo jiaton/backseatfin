@@ -1,6 +1,3 @@
-import json
-from pathlib import Path
-
 import pytest
 
 from app.tube.formats import h264_sizes, pick_stream
@@ -32,11 +29,6 @@ def test_best_h264_that_fits_the_level_and_screen_is_copied_with_aac():
     assert pick_stream(FORMATS, 1080, 1000).video.format_id == "298"
 
 
-def test_portrait_video_is_limited_by_its_short_side():
-    shorts = [_v("a", 1920, 1080), _v("b", 1280, 720), _a("140")]
-    assert pick_stream(shorts, 720, 1280).video.format_id == "b"
-
-
 # The shape of a real news video's list (made-up ids and URLs): H.264 over HLS and as
 # files, VP9 and AV1 alongside.
 NEWS = [
@@ -61,47 +53,6 @@ def test_the_car_gets_the_smallest_h264_that_covers_its_box_under_the_level(leve
     assert c.video.protocol.startswith("m3u8") is hls
 
 
-SHORT = [
-    _v("a", 1920, 1080), _v("b", 1280, 720), _v("c", 854, 480), _v("d", 640, 360), _a("140"),
-]
-
-
-@pytest.mark.parametrize(("level", "fid"), [("low", "c"), ("medium", "b"), ("high", "b"), ("max", "b")])
-def test_a_portrait_short_in_the_car_box(level, fid):
-    # 720×1280 drawn into 1576×1250 reaches the box's height: it needs no enlarging, so
-    # 1080×1920 would only add bytes. 480×854 doesn't reach it: the largest under "low".
-    assert pick_stream(SHORT, LEVELS[level], *CAR_BOX).video.format_id == fid
-
-
-def test_a_portrait_short_in_a_portrait_box_takes_the_bigger_one():
-    assert pick_stream(SHORT, 1080, 1080, 1900).video.format_id == "a"
-    assert pick_stream(SHORT, 1080, 700, 1240).video.format_id == "b"  # 720 wide covers 700
-
-
-def test_a_box_smaller_than_480p_gets_the_smallest_covering_format_under_the_cap():
-    fmts = [_v("160", 144), _v("133", 240), _v("134", 360), _v("135", 480), _v("298", 720), _a("140")]
-    assert pick_stream(fmts, 720, 500, 300).video.format_id == "134"  # 640×360 covers 500×300, 426×240 not
-    assert pick_stream(fmts, 240, 500, 300).video.format_id == "133"  # none under 240p covers it
-
-
-def test_no_box_is_the_largest_under_the_level():
-    assert [pick_stream(NEWS, h).video.height for h in (480, 720, 1080)] == [480, 720, 1080]
-    assert pick_stream(NEWS, 1080, hls=True).video.format_id == "270"
-
-
-def test_same_size_takes_the_highest_bitrate():
-    fmts = [_v("x", 1080, kbps=2500), _v("y", 1080, kbps=4000), _v("z", 720, kbps=9000), _a("140")]
-    assert pick_stream(fmts, 1080, *CAR_BOX).video.format_id == "y"
-    assert pick_stream(fmts, 720, *CAR_BOX).video.format_id == "z"
-
-
-def test_without_h264_the_transcoded_picture_still_fits_the_box():
-    fmts = [_v("302", 720, codec="vp9"), _v("303", 1080, codec="vp9"), _a("251", codec="opus")]
-    assert pick_stream(fmts, 1080, *CAR_BOX).video.format_id == "302"  # 1920 wide doesn't fit 1576
-    assert pick_stream(fmts, 1080).video.format_id == "303"
-    assert pick_stream(fmts, 1080, *CAR_BOX).copy is False
-
-
 def test_h264_sizes_lists_what_the_player_can_get_hls_first():
     assert [(f.width, f.height, f.kbps) for f in h264_sizes(NEWS)] == [(853, 480, 753), (1280, 720, 2864), (1920, 1080, 4201)]
     files = [f for f in NEWS if f.protocol == "https"]
@@ -109,8 +60,7 @@ def test_h264_sizes_lists_what_the_player_can_get_hls_first():
     assert h264_sizes([_v("303", 1080, codec="vp9")]) == []
 
 
-def test_smallest_h264_when_nothing_fits_and_transcode_without_h264():
-    assert pick_stream([_v("298", 720), _a("140")], 480, None).video.format_id == "298"
+def test_another_codec_is_transcoded_only_without_h264():
     c = pick_stream([_v("303", 1080, codec="vp9"), _a("251", codec="opus")], 720, None)
     assert (c.video.format_id, c.audio.format_id, c.copy) == ("303", "251", False)
     assert pick_stream([_a("140")], 720, None) is None
@@ -177,19 +127,3 @@ def test_the_original_is_never_its_drc_version():
         _track("140-0-drc", "en", 10, "English original (default), medium, DRC", 131),
         _track("140-1", "ko", -1, "Korean, medium", 130),
     ) == "140-0"
-
-
-SHARED_CASES = json.loads((Path(__file__).parent / "fixtures" / "stream_sizes.json").read_text())["cases"]
-
-
-@pytest.mark.parametrize("case", SHARED_CASES, ids=[c["name"] for c in SHARED_CASES])
-def test_the_shared_size_cases(case):
-    # The player's settings sheet mirrors this rule (quality.ts: pickStreamSize) and runs
-    # the same cases: a change to one rule fails the other's test.
-    fmts = [
-        MediaFormat(f"v{i}", f"https://v.example.com/v{i}", vcodec="avc1.640028", acodec=None, width=w, height=h, kbps=kbps)
-        for i, (w, h, kbps) in enumerate(case["sizes"])
-    ]
-    box = case["box"] or [None, None]
-    c = pick_stream([*fmts, _a("140")], case["level"], *box)
-    assert [c.video.width, c.video.height, c.video.kbps] == case["expect"]

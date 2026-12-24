@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from app.core.image_hosts import ImageHosts
 from app.tube.captions import parse_json3, pick_tracks
 from app.tube.ports import CaptionTrack, Cue
 from app.tube.service import InvalidIdError, TubeService
@@ -62,7 +63,7 @@ def test_service_serves_a_tracks_cues_and_refuses_unknown_tracks(tmp_path):
             return json.dumps({"events": [{"tStartMs": 1000, "dDurationMs": 1000, "segs": [{"utf8": "Hi"}]}]})
 
     web = Web()
-    svc = TubeService(Src(), web, tmp_path)
+    svc = TubeService(Src(), web, tmp_path, ImageHosts())
     assert asyncio.run(svc.captions(VID, "sub:en")) == [Cue(1.0, 2.0, "Hi")]
     asyncio.run(svc.captions(VID, "sub:en"))
     assert web.fetched == 1  # cached

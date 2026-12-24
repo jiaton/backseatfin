@@ -129,7 +129,8 @@ stream resolver), `stream/` (resolver dispatch + ffmpeg). Per domain: `routes.py
 ffmpeg; `tube/` has two: `adapter.py` = yt-dlp, `web_adapter.py` = httpx for RSS feeds,
 images and stream-URL checks; and `google_adapter.py` = httpx for Google's OAuth and
 the YouTube Data API, the only file calling Google with an account). `tube/worker.py` holds the background loop; `tube/urls.py`,
-`tube/formats.py`, `tube/cache.py` and `tube/recommend.py: pick` are pure. `auth/` has
+`tube/formats.py`, `tube/cache.py`, `tube/recommend.py: pick`, `stream/choice.py` (which picture
+for a level and a screen, for every source) and `core/image_hosts.py` are pure. `auth/` has
 no external
 adapter of their own (DB session + in-memory stores); `auth/ports.py` declares the
 Emby token check that `emby.adapter.EmbyHttpApi` implements. `auth/deps.py` holds every
@@ -143,10 +144,17 @@ Streams: a request is `StreamRequest(source="<kind>:<id>" | "test", t, audio, su
 `StreamService` looks up the resolver for `<kind>` (`resolvers={"emby": …, "youtube": …}` in the
 container), gets a `ResolvedInput` (a `StreamSpec` plus temp files to delete), takes a
 slot (`stream/slots.py: SlotPolicy`, see "Stream slots" under Auth), and cleans up after. A new source (e.g. `youtube:`) = one resolver,
-nothing else.
+wired in the container. What sources share: `stream/choice.py: pick_picture` (H.264 for the level
+and the screen, else the best other picture, transcoded), `StreamSpec.input_headers` (sent with
+every request of **each** input, `input_url` and `audio_url`; never logged),
+`core/image_hosts.py: ImageHosts` (the image proxy's allowlist: each source's hosts are
+registered in the container, `img.example.com` or `*.example.com`; anything else is refused)
+and `core/secrets.py` (secrets at rest: AES-GCM under `TOKEN_KEY`, a random nonce per write,
+the purpose and the profile id as associated data).
 
 `app/container.py` is the composition root: the one place concrete adapters are chosen
-and cross-domain wiring happens. `app/core/` = config, DB and shared API types only. Split files past ~250
+and cross-domain wiring happens. `app/core/` = config, DB, shared API types, secrets at rest and
+the image-host registry only. Split files past ~250
 lines.
 
 ## FE/BE type contract
@@ -227,7 +235,8 @@ count are in memory by design.
   `following`, `playlists/{id}/follow`, `search?q&kind=videos|channels|playlists`,
   `link?url` (a pasted link → kind + id), `videos/{id}` (+ `progress`), `channels/{id}`
   (+ `follow`), `playlists/{id}`, `history`, `image?u=` (thumbnails via
-  the server; only YouTube's image hosts, `tube/urls.py: IMAGE_HOSTS`; cached on disk,
+  the server; only registered image hosts, `core/image_hosts.py`: YouTube's are
+  `tube/urls.py: IMAGE_HOSTS`; cached on disk,
   newest 4000 kept).
 - **Caching** (`tube/service.py`): search 10 min, channels/playlists 30 min, a video's
   details (and stream URLs) until 30 min before YouTube's `expire`. One load per key in
@@ -254,7 +263,7 @@ count are in memory by design.
   by itself (`lib/query-client.ts`; the player's splice waits a minute).
   Channel and playlist lists (feed loop, recommendations) go through YouTube's browse
   pages, where no check has been seen; one there isn't retried until the next round.
-- **Format choice** (`tube/formats.py`, order in `service.py: _playable`): **HLS first**,
+- **Format choice** (`tube/formats.py`; the size: `stream/choice.py`; order in `service.py: _playable`): **HLS first**,
   the plain files (DASH `https`) only when HLS doesn't answer. HLS is short segment
   requests, so no hour-long connection for YouTube to cut, and on 2026-10-23 every file
   URL of one client answered 403 while HLS played; seeks start in ~1 s either way.
@@ -263,7 +272,7 @@ count are in memory by design.
   which. The original track (yt-dlp's `language_preference` 10 or "original" in the note),
   else the default (5), else any; a descriptive one only when there's nothing else. HLS
   dubs have no `language_preference`, only a note ("… - dubbed"). No language data: all
-  tracks are equal. Then, within a kind: H.264 within the level (short side ≤ its
+  tracks are equal. The picture, within a kind (`choice.py: pick_picture`): H.264 within the level (short side ≤ its
   height) that is the smallest to cover the window (width ≥ the box's or height ≥ the box's:
   the canvas never enlarges it; none covers: the largest within the level), so the car's
   1576×1250 box gets 1080p at high/max; `TubeVideoOut.stream_sizes` lets the settings sheet
@@ -367,18 +376,19 @@ hand, with Undo.
   play. `tube/google_adapter.py` is the only file calling Google.
 - On only with all four of `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
   `GOOGLE_REDIRECT_URI` (`https://<admin host>/api/google/callback`) and
-  `GOOGLE_TOKEN_KEY` (32 bytes urlsafe base64, `backseatfin-keygen`); else
+  `TOKEN_KEY` (32 bytes urlsafe base64, `backseatfin-keygen`; its old name `GOOGLE_TOKEN_KEY` is
+  still read when `TOKEN_KEY` is empty, `Settings.secrets_key`); else
   `container.google_service` is None, `/api/google/status` says `available: false` and
   the other routes 404 (a video's `removals` answer `[]`).
 - Code: `google_ports.py` (`YouTubeAccountPort`), `google_adapter.py`,
   `google_service.py` (connect, tokens, ownership), `google_removals.py` (queue, by hand,
   Undo), `google_batches.py` (several at once, and their Undo), `google_playlists.py` (listing and reading own playlists), `google_reads.py` (who
-  sees a private one, what it needs, what goes when), `google_titles.py`, `google_crypto.py`, `google_routes.py`, `google_schemas.py`.
+  sees a private one, what it needs, what goes when), `google_titles.py`, `google_routes.py`, `google_schemas.py`; the encryption is `core/secrets.py`.
 - Connect: `POST /api/google/connect` → Google's URL, scope `youtube.force-ssl` only,
   `access_type=offline`, `prompt=consent`, PKCE S256; the state (128 bits) is in memory,
   10 min, one use, bound to the profile. `GET /api/google/callback` needs no sign-in and
   always redirects to `/settings?google=connected|failed|denied`: never 401/403.
-- Tokens: the refresh token is in `GoogleAccount.refresh_token_enc` (AES-GCM, random
+- Tokens: the refresh token is in `GoogleAccount.refresh_token_enc` (`core/secrets.py`: AES-GCM, random
   nonce per write, the profile id as associated data); access tokens in memory, refreshed
   < 60 s before expiry. `invalid_grant` → `needs_reconnect`, nothing retried until the
   profile reconnects. Google's refusals are 409 (`not_connected`, `reconnect`,
@@ -1008,7 +1018,7 @@ log (`log_format redacted`) write it as `…`/`...`; the same two hide the whole
 of `/api/google/callback` (Google's code and state). httpx logs at WARNING only (at INFO
 it logged every signed googlevideo URL). **Google tokens** (a profile's own Google
 account, `docs/google.md`) are credentials like the rest: the refresh token encrypted at
-rest (`GOOGLE_TOKEN_KEY`), access tokens in memory only, both sent only in the
+rest (`TOKEN_KEY`), access tokens in memory only, both sent only in the
 `Authorization` header or a POST body, never logged, put in a URL or returned to the
 frontend.
 yt-dlp runs without YouTube cookies by design.

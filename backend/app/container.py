@@ -11,6 +11,8 @@ from app.auth.profiles import ProfileService
 from app.auth.service import AuthService
 from app.core.config import settings
 from app.core.db import engine
+from app.core.image_hosts import ImageHosts
+from app.core.secrets import TokenKeyError, parse_key
 from app.emby.adapter import EmbyHttpApi
 from app.emby.service import EmbyPlaybackService
 from app.emby.subtitles import SubtitleCache
@@ -18,7 +20,6 @@ from app.stream.adapter import FfmpegTranscoder
 from app.stream.service import StreamService
 from app.tube.adapter import YtDlpTube
 from app.tube.google_adapter import HttpYouTubeAccount
-from app.tube.google_crypto import TokenKeyError, parse_key
 from app.tube.google_playlists import GooglePlaylists
 from app.tube.google_batches import PlaylistBatches
 from app.tube.google_removals import PlaylistRemovals
@@ -29,6 +30,7 @@ from app.tube.library import TubeLibrary
 from app.tube.playlists import PlaylistLibrary
 from app.tube.recommend import Recommender
 from app.tube.service import TubeService
+from app.tube.urls import IMAGE_HOSTS as YOUTUBE_IMAGE_HOSTS
 from app.tube.web_adapter import HttpTubeWeb
 from app.tube.worker import FeedRefreshLoop
 
@@ -54,7 +56,10 @@ auth_service = AuthService(settings.api_key, emby_verifier=emby_api)
 
 subtitle_cache = SubtitleCache(emby_api, Path(settings.database_path).parent / "subtitles")
 emby_playback = EmbyPlaybackService(emby_api, settings.emby_api_key, subtitle_cache)
-tube_service = TubeService(YtDlpTube(), HttpTubeWeb(), Path(settings.database_path).parent / "images")
+# What the image proxy may fetch: each source registers its own image hosts here.
+image_hosts = ImageHosts()
+image_hosts.register(*YOUTUBE_IMAGE_HOSTS)
+tube_service = TubeService(YtDlpTube(), HttpTubeWeb(), Path(settings.database_path).parent / "images", image_hosts)
 tube_library = TubeLibrary(tube_service)
 tube_history = TubeHistory()
 inbox = Inbox()
@@ -66,7 +71,7 @@ def _google() -> GoogleService | None:
     if not settings.google_configured:
         return None
     try:
-        key = parse_key(settings.google_token_key)
+        key = parse_key(settings.secrets_key)
     except TokenKeyError as e:
         log.error("Google accounts are off: %s (docs/google.md)", e)
         return None

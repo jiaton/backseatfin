@@ -97,6 +97,13 @@ def _video_graph(spec: StreamSpec, video_in: str, tone_map: ToneMapping | None =
 _RECONNECT = ["-reconnect", "1", "-reconnect_on_network_error", "1", "-reconnect_delay_max", "10"]
 
 
+def _url_input(spec: StreamSpec, url: str) -> list[str]:
+    """One URL input with its own options: ffmpeg applies them to the next -i only, so the
+    headers have to be repeated for each. They can hold credentials: never log these args."""
+    headers = "".join(f"{k}: {v}\r\n" for k, v in spec.input_headers.items())
+    return [*(["-headers", headers] if headers else []), *_RECONNECT, "-i", url]
+
+
 def build_ffmpeg_args(spec: StreamSpec, fast_probe: bool = True, tone_map: ToneMapping | None = None) -> list[str]:
     """fast_probe: skip most of ffmpeg's input analysis (default ~5 s / 5 MB of reading).
     Streams are mapped by index from what Emby already knows, so the long probe only
@@ -115,8 +122,6 @@ def build_ffmpeg_args(spec: StreamSpec, fast_probe: bool = True, tone_map: ToneM
         ]
         video_in, audio_map = "[0:v:0]", "1:a:0"
     else:
-        if spec.input_headers:
-            args += ["-headers", "".join(f"{k}: {v}\r\n" for k, v in spec.input_headers.items())]
         if fast_probe:
             args += ["-probesize", "1M", "-analyzeduration", "1000000"]
         if spec.start_seconds > 0:
@@ -131,12 +136,12 @@ def build_ffmpeg_args(spec: StreamSpec, fast_probe: bool = True, tone_map: ToneM
             if spec.output is OutputFormat.H264_TS:
                 args += ["-readrate_initial_burst", "2"]
             args += ["-re"]
-        args += [*_RECONNECT, "-i", spec.input_url]
+        args += _url_input(spec, spec.input_url)
         if spec.audio_url:
             # The same seek and pacing for the sound's own input.
             args += ["-ss", f"{spec.start_seconds:.3f}"] if spec.start_seconds > 0 else []
             args += ["-re"] if spec.paced else []
-            args += [*_RECONNECT, "-i", spec.audio_url]
+            args += _url_input(spec, spec.audio_url)
         args += ["-t", str(spec.max_duration_seconds)]
         video_in = f"[0:{spec.video_stream_index}]" if spec.video_stream_index is not None else "[0:v:0]"
         # Trailing "?" = optional: a file without audio still streams.

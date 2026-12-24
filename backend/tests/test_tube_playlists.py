@@ -1,5 +1,6 @@
 import asyncio
 
+from app.core.image_hosts import ImageHosts
 from app.tube.playlists import PlaylistLibrary
 from app.tube.ports import VideoCard
 from app.tube.service import TubeService
@@ -10,7 +11,7 @@ PL = "PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6"
 
 def _lib(tmp_path):
     src = FakeSource()
-    return PlaylistLibrary(TubeService(src, FakeWeb(), tmp_path)), src
+    return PlaylistLibrary(TubeService(src, FakeWeb(), tmp_path, ImageHosts())), src
 
 
 def test_following_a_playlist_lists_its_videos_newest_added_first(tmp_path, session_factory):

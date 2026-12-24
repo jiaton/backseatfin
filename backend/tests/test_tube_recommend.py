@@ -1,5 +1,6 @@
 import asyncio
 
+from app.core.image_hosts import ImageHosts
 from app.tube.models import ChannelFollow, ProfileSearch, ProfileWatched
 from app.tube.ports import VideoCard
 from app.tube.recommend import Recommender, pick
@@ -24,7 +25,7 @@ def test_recommends_from_often_watched_channels_and_searches_but_nothing_already
     src = FakeSource()
     src.channel_videos = [_v("w"), _v("x"), _v("y")]
     src.search_videos = [_v("s"), _v("x")]
-    rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
+    rec = Recommender(TubeService(src, FakeWeb(), tmp_path, ImageHosts()))
     with session_factory() as s:
         for vid in ("1", "2"):  # watched the same channel twice
             s.add(ProfileWatched(profile_id=1, video_id=vid * 11, title=vid, channel_id=UCX, position_seconds=100))
@@ -39,7 +40,7 @@ def test_recommends_from_often_watched_channels_and_searches_but_nothing_already
 def test_followed_channels_contribute_their_older_videos(tmp_path, session_factory):
     src = FakeSource()
     src.channel_videos = [_v(c) for c in "abcdefg"]  # the newest five are in the feed already
-    rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
+    rec = Recommender(TubeService(src, FakeWeb(), tmp_path, ImageHosts()))
     with session_factory() as s:
         s.add(ChannelFollow(profile_id=1, channel_id=UCY))
         s.commit()
@@ -49,7 +50,7 @@ def test_followed_channels_contribute_their_older_videos(tmp_path, session_facto
 def test_early_on_the_channels_watched_last_fill_in(tmp_path, session_factory):
     src = FakeSource()
     src.channel_videos = [_v("n"), _v("m")]
-    rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
+    rec = Recommender(TubeService(src, FakeWeb(), tmp_path, ImageHosts()))
     with session_factory() as s:
         s.add(ProfileWatched(profile_id=1, video_id="o" * 11, title="once", channel_id=UCX))  # one watch only
         s.commit()
@@ -64,7 +65,7 @@ def test_a_one_off_or_old_search_is_not_an_interest(tmp_path, session_factory):
     src = FakeSource()
     src.search_videos = [_v("s")]
     src.channel_videos = []
-    rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
+    rec = Recommender(TubeService(src, FakeWeb(), tmp_path, ImageHosts()))
     with session_factory() as s:
         rec.record_search(s, 1, "big buck bunny")  # once
         s.add(ProfileSearch(profile_id=1, query="old interest", count=5, last_at=utcnow() - timedelta(days=40)))
@@ -81,7 +82,7 @@ def test_recommendations_come_from_the_profiles_own_watches_and_searches_and_no_
     src = FakeSource()
     src.channel_videos = [_v("c"), _v("d")]  # what the often-watched channel has
     src.search_videos = [_v("s"), _v("t")]  # what the repeated search finds
-    rec = Recommender(TubeService(src, FakeWeb(), tmp_path))
+    rec = Recommender(TubeService(src, FakeWeb(), tmp_path, ImageHosts()))
     with session_factory() as s:
         for vid in ("1", "2"):  # profile 1 watched an unfollowed channel twice…
             s.add(ProfileWatched(profile_id=1, video_id=vid * 11, title=vid, channel_id=UCX, position_seconds=100))

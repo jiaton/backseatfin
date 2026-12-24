@@ -4,9 +4,11 @@ from pathlib import Path
 
 import pytest
 
+from app.core.image_hosts import ImageHosts
 from app.stream.ports import OutputFormat, Quality, SourceUnavailableError, StreamRequest, Viewer
 from app.tube.ports import ChannelCard, ChannelPage, MediaFormat, PlaylistCard, PlaylistPage, SearchResults, TubeUnavailableError, VideoCard, VideoDetails
 from app.tube.service import InvalidIdError, TubeService
+from app.tube.urls import IMAGE_HOSTS
 
 VID = "aqz-KE-bpKQ"
 
@@ -80,7 +82,7 @@ class FakeWeb:
 
 def _svc(tmp_path: Path):
     src, web = FakeSource(), FakeWeb()
-    return TubeService(src, web, tmp_path / "images"), src, web
+    return TubeService(src, web, tmp_path / "images", ImageHosts(*IMAGE_HOSTS)), src, web
 
 
 def _request(**kw):

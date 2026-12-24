@@ -1,5 +1,5 @@
 {
- "_comment": "H.264 pass-through size choice: backend tube/formats.py pick_stream and frontend player/quality.ts pickStreamSize must both give `expect` (width, height, kbps). sizes: [width, height, kbps|null]; level: the level's height; box: [width|null, height|null] in device px, or null. The frontend keeps a copy (src/player/__fixtures__/stream-sizes.json) that a test keeps identical.",
+ "_comment": "H.264 pass-through size choice: backend stream/choice.py pick_picture and frontend player/quality.ts pickStreamSize must both give `expect` (width, height, kbps). sizes: [width, height, kbps|null]; level: the level's height; box: [width|null, height|null] in device px, or null. The frontend keeps a copy (src/player/__fixtures__/stream-sizes.json) that a test keeps identical.",
  "cases": [
   {"name": "car box, level 480", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 480, "box": [1576, 1250], "expect": [854, 480, 753]},
   {"name": "car box, level 720", "sizes": [[854, 480, 753], [1280, 720, 2864], [1920, 1080, 4201]], "level": 720, "box": [1576, 1250], "expect": [1280, 720, 2864]},

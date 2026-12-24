@@ -12,8 +12,8 @@ import app.tube.library_routes as library_routes
 import app.tube.routes as tube_routes
 import app.tube.views as views
 from app.container import tube_service
+from app.core import secrets
 from app.main import app
-from app.tube import google_crypto
 from app.tube.google_playlists import GooglePlaylists
 from app.tube.google_ports import SCOPE, GoogleChannel, InvalidGrantError, OwnPlaylist, OwnPlaylistItem, RemoteItem, TokenGrant
 from app.tube.google_batches import PlaylistBatches
@@ -27,7 +27,7 @@ MINE = "PLmine000000000000000001"
 OTHERS = "PLothers0000000000000002"
 SECOND = "PLmine000000000000000003"
 REFRESH = "refresh-SECRET-0123456789"
-KEY = google_crypto.new_key()
+KEY = secrets.new_key()
 
 
 class FakeGoogle:
@@ -124,7 +124,7 @@ class Clock:
 def google(monkeypatch, session_factory):
     fake = FakeGoogle()
     clock = Clock()
-    service = GoogleService(fake, google_crypto.parse_key(KEY), clock=clock)
+    service = GoogleService(fake, secrets.parse_key(KEY), clock=clock)
     removals = PlaylistRemovals(service, session_factory, tube_service.forget_playlist)
     batches = PlaylistBatches(service, removals)
     playlists = GooglePlaylists(service, clock=clock)

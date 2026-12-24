@@ -111,9 +111,10 @@ class StreamSpec:
     # H.264_TS only: the input's video is already H.264 the car decodes, so pass it
     # through (no scaling, no subtitles, no tone mapping) and only re-encode the sound.
     copy_video: bool = False
-    # Sent with the input request (e.g. the Emby token) instead of in the URL, so it
-    # can't leak through ffmpeg error messages or process listings of the URL.
-    input_headers: dict[str, str] = field(default_factory=dict)
+    # Sent with every request for input_url and audio_url (e.g. the Emby token) instead of
+    # in the URL, so it can't leak through ffmpeg error messages. Never logged: not in the
+    # repr either.
+    input_headers: dict[str, str] = field(default_factory=dict, repr=False)
     # Absolute input stream indexes; None = ffmpeg's default pick.
     video_stream_index: int | None = None
     audio_stream_index: int | None = None

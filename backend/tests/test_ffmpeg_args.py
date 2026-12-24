@@ -202,3 +202,24 @@ def test_every_input_reconnects_after_a_dropped_connection():
         opts = args[start:end]
         assert opts[opts.index("-reconnect") + 1] == "1"
         assert opts[opts.index("-reconnect_on_network_error") + 1] == "1"
+
+
+@pytest.mark.parametrize("copy_video", [True, False])
+def test_every_input_sends_the_headers(copy_video):
+    # Regression: only the first input got them, so a server that wants a Referer or a
+    # User-Agent on every request refused the sound.
+    args = build_ffmpeg_args(StreamSpec(
+        input_url="https://v.example.com/video", audio_url="https://v.example.com/audio", output=OutputFormat.H264_TS,
+        copy_video=copy_video, input_headers={"Referer": "https://example.com/", "User-Agent": "Example/1.0"},
+    ))
+    inputs = [i for i, a in enumerate(args) if a == "-i"]
+    assert [args[i + 1] for i in inputs] == ["https://v.example.com/video", "https://v.example.com/audio"]
+    for start, end in zip([0, *inputs], inputs):
+        opts = args[start:end]
+        assert opts.count("-headers") == 1
+        assert opts[opts.index("-headers") + 1] == "Referer: https://example.com/\r\nUser-Agent: Example/1.0\r\n"
+
+
+def test_no_headers_no_option_and_a_spec_never_prints_their_values():
+    assert "-headers" not in build_ffmpeg_args(_spec())
+    assert "secret" not in repr(_spec(input_headers={"X-Emby-Token": "secret"}))

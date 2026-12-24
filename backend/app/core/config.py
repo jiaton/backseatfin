@@ -45,12 +45,20 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     # https://<admin host>/api/google/callback, exactly as in the Google Cloud client.
     google_redirect_uri: str = ""
-    # Encrypts the stored refresh tokens: 32 bytes, urlsafe base64 (backseatfin-keygen).
+
+    # Encrypts the secrets stored in the DB (core/secrets.py; Google's refresh tokens): 32
+    # bytes, urlsafe base64 (backseatfin-keygen).
+    token_key: str = ""
+    # TOKEN_KEY's old name, still read when TOKEN_KEY isn't set (or is empty).
     google_token_key: str = ""
 
     @property
+    def secrets_key(self) -> str:
+        return self.token_key.strip() or self.google_token_key
+
+    @property
     def google_configured(self) -> bool:
-        return all((self.google_client_id, self.google_client_secret, self.google_redirect_uri, self.google_token_key))
+        return all((self.google_client_id, self.google_client_secret, self.google_redirect_uri, self.secrets_key))
 
 
 @lru_cache
