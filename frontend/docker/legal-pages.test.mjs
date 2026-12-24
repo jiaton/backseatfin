@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
-import { privacy as example } from '../src/extensions/example/privacy'
+import { privacySections as example } from '../src/extensions/example/privacy'
 import { addPrivacySections } from '../src/legal/privacy-sections'
 
 const root = join(import.meta.dirname, '..')
@@ -46,7 +46,7 @@ it.each([{}, { BSF_OPERATOR_NAME: '', BSF_OPERATOR_CONTACT: ' \n' }])('reads wel
 it("fills in an extension's text on the privacy page too", () => {
   const src = mkdtempSync(join(tmpdir(), 'legal-src-'))
   dirs.push(src)
-  writeFileSync(join(src, 'privacy.html'), addPrivacySections(readFileSync(join(root, 'privacy.html'), 'utf8'), [example]))
+  writeFileSync(join(src, 'privacy.html'), addPrivacySections(readFileSync(join(root, 'privacy.html'), 'utf8'), example))
   writeFileSync(join(src, 'terms.html'), readFileSync(join(root, 'terms.html')))
   const [named] = fill({ BSF_OPERATOR_CONTACT: 'owner@example.com' }, src)
   expect(named).toContain('Questions: <a href="mailto:owner@example.com">owner@example.com</a></p>')

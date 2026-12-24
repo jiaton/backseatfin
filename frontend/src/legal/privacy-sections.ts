@@ -65,7 +65,7 @@ function sectionHtml(id: string, text: PrivacyText): string {
 
 /** The app's build doesn't type-check an extension, so its sections are checked here. */
 function check(sections: unknown): asserts sections is PrivacySection[] {
-  if (!Array.isArray(sections)) throw new Error('privacySections must be a list')
+  if (!Array.isArray(sections)) throw new Error('privacy.ts must export privacySections, a list')
   const ids = new Set<string>()
   for (const section of sections as Partial<PrivacySection>[]) {
     const fail = (what: string) => {

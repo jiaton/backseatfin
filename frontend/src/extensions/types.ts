@@ -7,7 +7,7 @@ import type { Lang } from '@/player/i18n'
 import type { PlaybackSource } from '@/player/source'
 
 /** What an extension adds to the app and the player, built in with BSF_EXTENSIONS
- * (docs/extensions.md). Its module exports the lists of `ExtensionModule` by name.
+ * (docs/extensions.md). Its module exports the four lists of `ExtensionModule` by name.
  * The app and the player both load that module, so it stays small: everything with code
  * behind it is a `load` with a dynamic import, and the player never gets React. */
 export interface ExtensionModule {
@@ -15,11 +15,10 @@ export interface ExtensionModule {
   routes: ExtensionRoute[]
   settingsCards: ExtensionCard[]
   playerSources: ExtensionPlayerSource[]
-  /** What it stores, sends or asks for, written into /privacy at build time. Needed as soon
-   * as there is any of that. Read in Node: the module can't touch the browser while loading. */
-  privacySections?: PrivacySection[]
 }
 
+/** What it stores, sends or asks for, for /privacy: `privacySections` of the `privacy.ts` next
+ * to that module, which doesn't import it (the text isn't for the app's JavaScript). */
 export type { PrivacySection }
 
 /** An entry of home's source switch, shown once there's more than YouTube. */

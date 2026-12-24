@@ -1,11 +1,11 @@
 // Builds the app and the player with the example extension (BSF_EXTENSIONS, docs/extensions.md)
 // from a folder outside the project, and checks that it's in there, styled, on the privacy
 // page, and that the player still loads no React. Nothing is kept.
-import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { build } from 'vite'
+import { build, resolveConfig } from 'vite'
 
 const root = path.resolve(import.meta.dirname, '..')
 const dir = mkdtempSync(path.join(tmpdir(), 'bsf-extension-'))
@@ -14,12 +14,31 @@ cpSync(path.join(root, 'src/extensions/example'), dir, { recursive: true })
 // because Tailwind reads this file too).
 const MARK = 'min-h-[' + '4321px]'
 appendFileSync(path.join(dir, 'strings.ts'), `\nexport const mark = '${MARK}'\n`)
+// It reads window.location while it loads, so index.ts can't be run outside a browser.
+appendFileSync(path.join(dir, 'index.ts'), `\nimport { API_PREFIX } from '@/player/net'\nexport const prefix = API_PREFIX\n`)
 process.env.BSF_EXTENSIONS = path.join(dir, 'index.ts')
 
+/** The privacy page as the build step alone makes it, and what it warns about. */
+async function privacyStep() {
+  const config = await resolveConfig({ root, configFile: path.join(root, 'vite.config.ts'), logLevel: 'warn' }, 'build')
+  const step = config.plugins.find((p) => p.name === 'bsf-extension-privacy').transformIndexHtml.handler
+  const warned = []
+  const { warn } = console
+  console.warn = (line) => warned.push(line)
+  try {
+    return { page: await step(readFileSync(path.join(root, 'privacy.html'), 'utf8'), { path: '/privacy.html' }), warned }
+  } finally {
+    console.warn = warn
+  }
+}
+
 let output
+let without
 try {
   const result = await build({ root, configFile: path.join(root, 'vite.config.ts'), logLevel: 'warn', build: { write: false } })
   output = [result].flat().flatMap((r) => r.output)
+  rmSync(path.join(dir, 'privacy.ts'))
+  without = await privacyStep()
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }
@@ -58,6 +77,8 @@ const privacy = String(output.find((f) => f.fileName === 'privacy.html').source)
 if (privacy.match(/<section data-extension="example">/g)?.length !== 2) problems.push("the privacy page doesn't have the extension's section in both languages")
 if (privacy.includes('<!-- extensions:')) problems.push('the privacy page still has its marks for extensions')
 if (chunks.some((c) => c.code.includes('which of its videos you watched'))) problems.push("the extension's privacy text is in the JavaScript too")
+if (without.page.includes('data-extension') || without.warned.length !== 1 || !without.warned[0].includes('has no privacy section'))
+  problems.push('without privacy.ts the build should leave the page alone and say so once')
 if (problems.length) {
   console.error(problems.join('\n'))
   process.exit(1)

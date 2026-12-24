@@ -21,18 +21,27 @@ const extensionStyles: Plugin = {
   transform: (code, id) => (id.split('?')[0] === path.resolve(import.meta.dirname, 'src/index.css') ? `${code}\n@source ${JSON.stringify(path.dirname(extensions))};\n` : null),
 }
 
-/** Writes the extensions' `privacySections` into privacy.html. The extensions' module runs in
- * Node for that; its screens and player are behind `load`, so they don't. Last of the HTML
- * steps ('post'), so that nothing reads the text as HTML or as a %VARIABLE% again. */
+/** What the extensions add to the privacy page: `privacySections` of the privacy.ts next to
+ * their module. Only that file runs in Node: the module itself may need a browser. Vite's
+ * runner and not Node's own import, so its imports work as everywhere in the app (`@/…`, no
+ * file endings: one privacy.ts can join several extensions'), whatever package.json is near. */
+async function privacySections(): Promise<PrivacySection[]> {
+  if (!chosen) return []
+  const file = path.join(path.dirname(chosen), 'privacy.ts')
+  if (!existsSync(file)) {
+    console.warn(`This extension has no privacy section (docs/extensions.md, "The privacy page"): there is no ${file}`)
+    return []
+  }
+  return (await runnerImport<{ privacySections: PrivacySection[] }>(file, { logLevel: 'error', resolve: { alias } })).module.privacySections
+}
+
+/** Writes them into privacy.html. Last of the HTML steps ('post'), so that nothing reads the
+ * text as HTML or as a %VARIABLE% again. */
 const extensionPrivacy: Plugin = {
   name: 'bsf-extension-privacy',
   transformIndexHtml: {
     order: 'post',
-    handler: async (html, { path: page }) => {
-      if (page !== '/privacy.html') return
-      const { module } = await runnerImport<{ privacySections?: PrivacySection[] }>(extensions, { logLevel: 'error', resolve: { alias } })
-      return addPrivacySections(html, module.privacySections ?? [])
-    },
+    handler: async (html, { path: page }) => (page === '/privacy.html' ? addPrivacySections(html, await privacySections()) : undefined),
   },
 }
 

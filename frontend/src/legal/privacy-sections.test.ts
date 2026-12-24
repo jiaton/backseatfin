@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { privacy as example } from '@/extensions/example/privacy'
+import { privacySections as example } from '@/extensions/example/privacy'
 
 import source from '../../privacy.html?raw'
 import { addPrivacySections, type PrivacySection } from './privacy-sections'
@@ -80,7 +80,7 @@ it("the page's own two dates are the same day, as the build step writes them", (
 })
 
 it.each<[string, unknown, RegExp]>([
-  ['no list', {}, /must be a list/],
+  ['no list', undefined, /must export privacySections, a list/],
   ['no id', [section({ id: ' ' })], /needs an id/],
   ['an id twice', [section(), section()], /"test": this id is there twice/],
   ['no such day', [section({ updated: '2026-02-30' })], /YYYY-MM-DD/],
@@ -101,5 +101,5 @@ it('stops the build when the page has lost a mark or a date', () => {
 })
 
 it('the example extension has a section that passes', () => {
-  expect(articles(addPrivacySections(source, [example])).map((a) => a.querySelectorAll('section').length)).toEqual([1, 1])
+  expect(articles(addPrivacySections(source, example)).map((a) => a.querySelectorAll('section').length)).toEqual([1, 1])
 })

@@ -2,8 +2,6 @@
 // scripts/check-extensions.mjs builds with it, and the tests use it.
 import type { ExtensionModule, InboxVideo } from '@/extensions/types'
 
-import { privacy } from './privacy'
-
 /** The server half's ids are "example:<item>". */
 const itemOf = (v: InboxVideo) => v.id.replace(/^example:/, '')
 
@@ -15,4 +13,3 @@ export const settingsCards: ExtensionModule['settingsCards'] = [{ id: 'example',
 export const playerSources: ExtensionModule['playerSources'] = [
   { param: 'example', server: 'Example Videos', load: () => import('./player-source') },
 ]
-export const privacySections: ExtensionModule['privacySections'] = [privacy]
