@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import traceback
 from contextlib import aclosing, suppress
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
@@ -7,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, s
 from app.auth.deps import claimant_for, require_ws_player, viewer_for
 from app.auth.service import Principal
 from app.container import stream_service
+from app.failure import hide_urls
 from app.stream.ports import OutputFormat, Quality, SourceBlockedError, SourceUnavailableError, StreamRequest, UnknownSourceError
 from app.stream.service import TooManyStreamsError
 
@@ -134,7 +136,8 @@ async def stream_ws(
             return  # client left mid-stream
         except Exception:
             # Never leave the player waiting on a dead socket: say so and close.
-            log.exception("stream %s failed", source)
+            # Not log.exception: an HTTP client's error has the whole address in its message.
+            log.error("stream %s failed\n%s", source, hide_urls(traceback.format_exc()))
             with suppress(RuntimeError):
                 await websocket.close(code=status.WS_1011_INTERNAL_ERROR, reason="server error")
             return

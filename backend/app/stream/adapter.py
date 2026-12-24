@@ -8,6 +8,7 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
+from app.failure import hide_urls
 from app.stream.ports import ImageSubtitle, OutputFormat, StreamSpec, TextSubtitle
 
 log = logging.getLogger(__name__)
@@ -240,4 +241,4 @@ class FfmpegTranscoder:
                 await proc.wait()
             err = (await proc.stderr.read()).decode(errors="replace").strip()
             if err and proc.returncode not in (0, -9):
-                log.warning("ffmpeg exited %s: %s", proc.returncode, err[-2000:])
+                log.warning("ffmpeg exited %s: %s", proc.returncode, hide_urls(err)[-2000:])

@@ -1,6 +1,17 @@
-"""How an extension's failure is logged."""
+"""How a failure is logged without the secrets it may hold."""
 
+import re
 from traceback import extract_tb
+
+
+_URL = re.compile(r"(https?://)(?:[^\s/?#@]*@)?([^\s/?#'\"<>]+)\S*", re.IGNORECASE)
+
+
+def hide_urls(text: str) -> str:
+    """Every http(s) address as scheme://host/…: a stream's path and query are signed, and
+    whoever has them can play it. All of it up to the next space goes, punctuation too. Do
+    this before cutting a text short: a cut address no longer looks like one."""
+    return _URL.sub(r"\1\2/…", text)
 
 
 def place(e: BaseException) -> str:
