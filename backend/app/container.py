@@ -130,8 +130,11 @@ async def remove_profile(session: Session, profile_id: int) -> None:
     profile_service.remove(session, profile_id)
 
 
+transcoder = _transcoder()
+# Again every round: the system may have dropped it from memory since.
+feed_refresh_loop.add_step("load ffmpeg", lambda _session: transcoder.warm_up())
 stream_service = StreamService(
-    _transcoder(), max_concurrent=settings.max_concurrent_streams,
+    transcoder, max_concurrent=settings.max_concurrent_streams,
     resolvers={"emby": emby_playback, "youtube": tube_service},
 )
 

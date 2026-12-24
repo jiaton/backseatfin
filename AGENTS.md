@@ -230,6 +230,11 @@ count are in memory by design.
 - `tube/worker.py: FeedRefreshLoop`: every `FEED_REFRESH_INTERVAL_SECONDS` re-reads
   every channel and playlist at least one profile follows (each once, however many
   follow it), runs the due playlist removals (Google), then prunes the image cache.
+- ffmpeg is loaded before the first play (`FfmpegTranscoder.warm_up`): its first start in a
+  fresh container reads ~400 MB from disk (it links ~200 libraries), ~3 s (measured on a home server;
+  ~0.07 s after that). `ffmpeg -version`, and the HDR one when there is one, runs in the background at server
+  start and again in every refresh round, since the system may drop it from memory. Low priority;
+  a failure is one WARNING. One INFO line gives the seconds, later ones only when it had gone cold.
 - The container drops to `PUID:PGID` (`backend/entrypoint.sh`, default 1000:1000) after
   updating yt-dlp (`YTDLP_AUTO_UPDATE`). The update installs `yt-dlp[default]` with its
   dependencies, never `--no-deps yt-dlp`: each release needs one exact `yt-dlp-ejs` (the JS

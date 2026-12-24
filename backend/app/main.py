@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -9,7 +11,7 @@ from app.auth.routes import router as auth_router
 from sqlmodel import Session
 
 from app.auth import setup_codes
-from app.container import extension_host, feed_refresh_loop, subtitle_cache
+from app.container import extension_host, feed_refresh_loop, subtitle_cache, transcoder
 from app.core.config import settings
 from app.core.db import engine, init_db
 from app.emby.routes import router as emby_router
@@ -77,7 +79,12 @@ async def lifespan(app: FastAPI):
     _first_start_code()
     subtitle_cache.prune()
     feed_refresh_loop.start()
+    # Not left to the loop's first round, which refreshes every feed first.
+    warm_up = asyncio.create_task(transcoder.warm_up(), name="load-ffmpeg")
     yield
+    warm_up.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await warm_up
     await feed_refresh_loop.stop()
 
 

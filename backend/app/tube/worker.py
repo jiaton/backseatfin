@@ -1,6 +1,6 @@
 """Background loop: re-read followed channels and playlists, retry playlist removals
 (Google), drop old Google data, keep Google channel names current, prune the image cache,
-then run the extensions' steps."""
+then load ffmpeg again and run the extensions' steps."""
 
 import asyncio
 import contextlib
@@ -42,7 +42,7 @@ class FeedRefreshLoop:
         self._steps: list[tuple[str, RefreshStep]] = []
 
     def add_step(self, name: str, step: RefreshStep) -> None:
-        """Run every round, after the app's own work (extensions)."""
+        """Run every round, after the feeds (loading ffmpeg, the extensions' steps)."""
         self._steps.append((name, step))
 
     def start(self) -> None:

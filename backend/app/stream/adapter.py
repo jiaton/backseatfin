@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import logging
 import re
+import shutil
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -14,6 +15,9 @@ from app.stream.ports import ImageSubtitle, OutputFormat, StreamSpec, TextSubtit
 log = logging.getLogger(__name__)
 
 CHUNK_BYTES = 64 * 1024
+WARM_UP_TIMEOUT_S = 30
+# A repeated warm-up that takes this long found ffmpeg gone from memory (a warm one: ~0.07 s).
+COLD_S = 0.5
 
 
 _SAFE_PATH = re.compile(r"^[A-Za-z0-9_./-]+$")
@@ -189,6 +193,29 @@ def build_ffmpeg_args(spec: StreamSpec, fast_probe: bool = True, tone_map: ToneM
     return args
 
 
+def _low_priority() -> list[str]:
+    """Behind the streams that are playing. Not ionice's idle class: a play that comes meanwhile
+    needs the same files, and would wait for reads that a busy disk keeps putting off."""
+    ways = (["nice", "-n", "19"], ["ionice", "-c", "2", "-n", "7"])
+    return [arg for way in ways if shutil.which(way[0]) for arg in way]
+
+
+async def _start_once(ffmpeg: str) -> int:
+    """Its exit code."""
+    proc = None
+    try:
+        async with asyncio.timeout(WARM_UP_TIMEOUT_S):
+            proc = await asyncio.create_subprocess_exec(
+                *_low_priority(), ffmpeg, "-version", stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            )
+            return await proc.wait()
+    finally:
+        if proc is not None and proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+            await proc.wait()
+
+
 class FfmpegTranscoder:
     # After the GPU path fails, HDR streams use the CPU for this long before trying again.
     GPU_COOLDOWN_S = 600
@@ -199,6 +226,32 @@ class FfmpegTranscoder:
         self._hdr_ffmpeg = hdr_ffmpeg
         self._gpu_device = gpu_device
         self._gpu_off_until = 0.0
+        self._warming = asyncio.Lock()
+        self._warmed = False
+
+    async def warm_up(self) -> None:
+        """Start each ffmpeg once, so its libraries are in memory before a play needs them: the
+        first start in a fresh container reads ~400 MB from disk (~3 s). Never raises."""
+        async with self._warming:
+            took, cold = [], not self._warmed
+            for name, ffmpeg in (("ffmpeg", "ffmpeg"), ("the HDR ffmpeg", self._hdr_ffmpeg)):
+                if ffmpeg is None:
+                    continue
+                started = time.monotonic()
+                try:
+                    code = await _start_once(ffmpeg)
+                    failure = f"exit code {code}" if code else None
+                except Exception as e:
+                    failure = type(e).__name__
+                if failure:
+                    log.warning("loading %s failed: %s", name, failure)
+                    continue
+                seconds = time.monotonic() - started
+                took.append(f"{name} {seconds:.2f} s")
+                cold = cold or seconds >= COLD_S
+            self._warmed = True
+            if took:
+                log.log(logging.INFO if cold else logging.DEBUG, "loaded before the next play: %s", ", ".join(took))
 
     def _attempts(self, spec: StreamSpec) -> list[tuple[ToneMapping | None, bool]]:
         """(tone mapping, fast probe) to try in order until one produces output. A file
