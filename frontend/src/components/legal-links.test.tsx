@@ -14,9 +14,8 @@ afterAll(() => server.close())
 it.each([
   ['sign-in', SignInScreen],
   ['settings', AdminScreen],
-])('the %s screen links to the privacy policy and the terms', async (_name, Screen) => {
+])('the %s screen links to the privacy policy and the terms', (_name, Screen) => {
   render(<Screen />, { wrapper: createWrapper() })
-  // Waits: an installed extension's cards load on demand.
-  expect((await screen.findByRole('link', { name: 'Privacy' })).getAttribute('href')).toBe('/privacy')
+  expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy')
   expect(screen.getByRole('link', { name: 'Terms' }).getAttribute('href')).toBe('/terms')
 })

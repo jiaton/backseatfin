@@ -169,7 +169,8 @@ export const playerSources: ExtensionModule['playerSources'] = [
   the way back), `open` a page of the app. Without `inbox` the car doesn't show them.
 - **`routes`**: a path of the app and its screen, a component as the default export, given
   `path` and `params`. The app's own paths win, and `/` stays YouTube's.
-- **`settingsCards`**: cards after the app's own in Settings.
+- **`settingsCards`**: cards after the app's own in Settings. Each appears once it has loaded; the
+  rest of the screen doesn't wait for it.
 - **`playerSources`**: `/play?example=<id>&t=<seconds>&back=/example` plays with the
   `PlaybackSource` that your module's default export makes. Check the id: it comes from the
   address. The link to `/play` is a plain `<a>`, because the player is a page of its own.

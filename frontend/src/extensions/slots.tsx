@@ -1,4 +1,4 @@
-import { type ComponentType, lazy } from 'react'
+import { type ComponentType, lazy, Suspense } from 'react'
 import { routes, settingsCards } from 'virtual:bsf-extensions'
 
 import type { ScreenProps } from './types'
@@ -11,7 +11,12 @@ export function extensionScreen(path: string): ComponentType<ScreenProps> | unde
   return SCREENS.find((r) => r.match(path))?.Screen
 }
 
-/** The extensions' cards in Settings (inside the app's Suspense). */
+/** The extensions' cards in Settings. Each appears once it has loaded: the rest of the
+ * screen doesn't wait for it. */
 export function ExtensionCards() {
-  return CARDS.map(({ id, Card }) => <Card key={id} />)
+  return CARDS.map(({ id, Card }) => (
+    <Suspense key={id} fallback={null}>
+      <Card />
+    </Suspense>
+  ))
 }
