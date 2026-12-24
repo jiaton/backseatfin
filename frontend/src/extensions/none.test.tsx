@@ -19,7 +19,7 @@ it('a normal build has no extensions: no source switch, no screens, no cards', (
   expect(none).toMatchObject({ sources: [], routes: [], settingsCards: [], playerSources: [] })
   const Wrapper = createWrapper()
   render(<Wrapper><SourceSwitch /><ExtensionCards /></Wrapper>)
-  expect(screen.queryByRole('combobox')).toBeNull()
+  expect(screen.queryByRole('navigation')).toBeNull()
   expect(document.body.textContent).toBe('')
   expect(extensionScreen('/example')).toBeUndefined()
   expect(extensionSource(new URLSearchParams({ example: 'first' }))).toBeUndefined()

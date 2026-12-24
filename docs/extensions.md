@@ -200,13 +200,19 @@ export const playerSources: ExtensionModule['playerSources'] = [
 ]
 ```
 
-- **`sources`**: the source switch on the home screen, YouTube first. It only shows once
-  there is a second source. Put `<SourceSwitch />` on your own home screen too.
+- **`sources`**: the source switch on the home screen: every source's name side by side,
+  YouTube first, one tap to change. It only shows once there is a second source, and the app
+  opens on the source picked last in this browser. Put `<SourceSwitch />` on your own home
+  screen too, in a sticky `<header>`. Keep `label` short: in a narrow bar it breaks into two lines.
   `inbox` is for its videos sent from a phone: `play` gives the player's address (the app adds
   the way back, and `t` = the resume point unless the address has one), `open` a page of the app.
   `refusal` words your own refusals by their code; without words the phone says "This can't be
   sent to the car." Without `inbox` the car doesn't show its videos. The phone's install tip
   names every source that has one.
+  `<SectionChips sections={[{ id, label }]} />` is the row of chips of YouTube's home, for
+  yours: one per section, by its element's `id`. A tap scrolls there, and the one in view is
+  highlighted. Put it in the same `<header>`: sections stop below that. The example's home
+  screen has both, in one row in the car and two on a phone.
 - **`routes`**: a path of the app and its screen, a component as the default export, given
   `path` and `params`. The app's own paths win, and `/` stays YouTube's.
 - **`settingsCards`**: cards after the app's own in Settings. Each appears once it has loaded; the
@@ -333,7 +339,7 @@ Import only these. A change to them is in the release notes.
   `app.core.types`, `app.core.image_hosts`, `app.inbox.ports`, `app.stream.ports`,
   `app.stream.choice`.
 - **App**: `@/extensions/types`, `@/components/source-switch`,
-  `@/components/settings-button`, `@/components/ui/*`, `@/lib/i18n` (`useT`),
+  `@/components/section-chips` (`SectionChips`, `Section`), `@/components/settings-button`, `@/components/ui/*`, `@/lib/i18n` (`useT`),
   `@/lib/router`, `@/lib/api/client` (`ApiError`, `unwrap`, `API_PREFIX`). Throw its
   `ApiError` for a failed request (`unwrap` does): at a 401 the app checks whether it's still
   signed in.

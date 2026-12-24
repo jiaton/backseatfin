@@ -15,6 +15,7 @@ const en = {
 
   // admin header
   source: 'Video source',
+  sections: 'Sections',
   signOut: 'Sign out',
 
   // sign-in and pairing
@@ -156,6 +157,7 @@ const zh: Record<Key, string> = {
   play: '开始播放',
 
   source: '视频来源',
+  sections: '分区',
   signOut: '退出登录',
 
   signInWithCode: '用配对码登录',
@@ -290,6 +292,7 @@ const es: Record<Key, string> = {
   play: 'Reproducir',
 
   source: 'Fuente de vídeo',
+  sections: 'Secciones',
   signOut: 'Cerrar sesión',
 
   signInWithCode: 'Iniciar sesión con un código de emparejamiento',
@@ -426,6 +429,7 @@ const ja: Record<Key, string> = {
   play: '再生',
 
   source: '動画ソース',
+  sections: 'セクション',
   signOut: 'ログアウト',
 
   signInWithCode: 'ペアリングコードでログイン',
@@ -562,6 +566,7 @@ const ko: Record<Key, string> = {
   play: '재생',
 
   source: '동영상 소스',
+  sections: '섹션',
   signOut: '로그아웃',
 
   signInWithCode: '페어링 코드로 로그인',
@@ -698,6 +703,7 @@ const de: Record<Key, string> = {
   play: 'Abspielen',
 
   source: 'Videoquelle',
+  sections: 'Bereiche',
   signOut: 'Abmelden',
 
   signInWithCode: 'Mit einem Kopplungscode anmelden',

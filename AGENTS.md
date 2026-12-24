@@ -396,10 +396,15 @@ count are in memory by design.
   own five-language string table `strings.ts` and `format.ts`), screens
   `tube-*-screen.tsx`. A card clicked in a list seeds its video page (`tubeKeys.card`)
   so the page draws at once while the details load.
-  - Home: one sticky bar (name, `SectionChips`, a small `SearchPill`, settings); every
+  - Source switch (`components/source-switch.tsx`, only with an extension's source): links in one
+    pill, all names visible. The one tapped is kept in `backseatfin:source`
+    (`extensions/last-source.ts`), and `main.tsx` starts a freshly opened bare `/` there with a
+    replace; never another address, a reload, Back, or a page load from a page of ours. With
+    the switch the name is "BF" under 1024 px, and on a phone the bar has two rows.
+  - Home: one sticky bar (name, `SectionChips` from `components/`, a small `SearchPill`, settings); every
     shelf is one swipeable row (`Shelf`), Continue watching first, "From your phone"
     after the playlists. A chip jumps to its
-    shelf, and the chip of the shelf in view is highlighted (`hooks/use-section-spy.ts`).
+    shelf, and the chip of the shelf in view is highlighted (`components/use-section-spy.ts`).
     The × on a Continue card is `POST /api/tube/history/{id}/hide` (gone until played
     again).
   - Video page: a short strip (small picture, title, channel, Follow), the Play /

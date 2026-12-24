@@ -57,3 +57,21 @@ it('jumps to the shelf on a tap', () => {
   fireEvent.click(screen.getByRole('link', { name: 'For you' }))
   expect(document.getElementById('shelf-foryou')!.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
 })
+
+it('sections stop below the bar they are in, however tall', () => {
+  layout([80, 170, 1400])
+  const Wrapper = createWrapper()
+  render(
+    <Wrapper>
+      <header ref={(el) => { if (el) el.getBoundingClientRect = () => ({ bottom: 120 }) as DOMRect }}>
+        <SectionChips sections={sections} />
+      </header>
+    </Wrapper>,
+  )
+  act(() => {
+    window.dispatchEvent(new Event('scroll'))
+  })
+  expect(screen.getByRole('link', { name: 'car' }).getAttribute('aria-current')).toBe('true')
+  fireEvent.click(screen.getByRole('link', { name: 'For you' }))
+  expect(document.getElementById('shelf-foryou')!.style.scrollMarginTop).toBe('152px')
+})

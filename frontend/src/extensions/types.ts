@@ -21,7 +21,7 @@ export interface ExtensionModule {
  * to that module, which doesn't import it (the text isn't for the app's JavaScript). */
 export type { PrivacySection }
 
-/** An entry of home's source switch, shown once there's more than YouTube. */
+/** A segment of home's source switch, shown once there's more than YouTube. */
 export interface HomeSource {
   id: string
   /** A name, or one per app language. */

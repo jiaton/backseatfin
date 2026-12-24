@@ -1,24 +1,32 @@
 import { useEffect, useRef } from 'react'
 
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
-import { useSectionSpy } from '../hooks/use-section-spy'
-import { useTubeT } from '../lib/strings'
+import { useSectionSpy } from './use-section-spy'
 
 export interface Section {
+  /** The element's id. */
   id: string
   label: string
 }
 
-/** How far below the window's top a shelf counts as "in view": under the sticky bar. */
+/** How far below the window's top a section counts as "in view": under a bar of one row. */
 const SPY_OFFSET = 120
+/** The same from the bar's lower edge, for a taller bar. */
+const SPY_BELOW_BAR = 56
+/** Between the bar and the section a chip scrolled to. */
+const GAP = 32
 
-/** A swipeable row of chips, one per shelf: a tap scrolls to that shelf, and the chip of
- * the shelf in view is highlighted (and kept visible in the row). */
+/** A swipeable row of chips, one per section of a home screen: a tap scrolls to that section,
+ * and the chip of the one in view is highlighted (and kept visible in the row). It belongs in
+ * the screen's sticky `<header>`, which can be one row or two: sections stop below it. */
 export function SectionChips({ sections }: { sections: Section[] }) {
-  const { t } = useTubeT()
-  const active = useSectionSpy(sections.map((s) => s.id), SPY_OFFSET)
+  const { t } = useT()
   const row = useRef<HTMLElement>(null)
+  /** Where the bar ends, from the window's top. */
+  const barEnd = () => row.current?.closest('header')?.getBoundingClientRect().bottom ?? 0
+  const active = useSectionSpy(sections.map((s) => s.id), () => Math.max(SPY_OFFSET, barEnd() + SPY_BELOW_BAR))
 
   useEffect(() => {
     const chip = row.current?.querySelector<HTMLElement>('[aria-current="true"]')
@@ -43,7 +51,10 @@ export function SectionChips({ sections }: { sections: Section[] }) {
           aria-current={s.id === active}
           onClick={(e) => {
             e.preventDefault()
-            document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            const section = document.getElementById(s.id)
+            if (!section) return
+            section.style.scrollMarginTop = `${barEnd() + GAP}px`
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' })
           }}
           className={cn(
             'flex h-12 shrink-0 items-center rounded-full px-5 text-base font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50',

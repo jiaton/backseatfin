@@ -1,30 +1,42 @@
 import { sources } from 'virtual:bsf-extensions'
 
-import { sourceLabel } from '@/extensions/inbox'
+import { Link } from '@/components/ui/link'
+import { sourceLabel, YOUTUBE } from '@/extensions/inbox'
+import { rememberSource } from '@/extensions/last-source'
 import { useT } from '@/lib/i18n'
-import { navigate, useLocation } from '@/lib/router'
+import { useLocation } from '@/lib/router'
+import { cn } from '@/lib/utils'
 
-const YOUTUBE = { id: 'youtube', label: 'YouTube', homePath: '/' }
+const YOUTUBE_HOME = { id: YOUTUBE, label: 'YouTube', homePath: '/' }
 
-/** Which source's home screen this is, and the way to the others. Nothing while YouTube is
- * the only one. An extension's home screen shows it too. */
+/** Every source side by side in one pill, the current one filled: a tap opens the other's
+ * home, and the app opens there next time. Nothing while YouTube is the only one. An
+ * extension's home screen shows it too.
+ *
+ * Links in a nav with aria-current, not a radiogroup: each is a page with its own address
+ * and history entry. In a bar too narrow for the names they break into two lines. */
 export function SourceSwitch() {
   const { t, lang } = useT()
   const { path } = useLocation()
   if (!sources.length) return null
-  const all = [YOUTUBE, ...sources]
+  const all = [YOUTUBE_HOME, ...sources]
+  const current = all.find((s) => s.homePath === path) ?? YOUTUBE_HOME
   return (
-    <select
-      aria-label={t('source')}
-      value={(all.find((s) => s.homePath === path) ?? YOUTUBE).homePath}
-      onChange={(e) => navigate(e.target.value)}
-      className="h-12 max-w-44 shrink-0 rounded-full border-none bg-muted px-4 text-base font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
+    <nav aria-label={t('source')} className="flex min-w-0 rounded-3xl bg-muted max-sm:grow">
       {all.map((s) => (
-        <option key={s.id} value={s.homePath}>
+        <Link
+          key={s.id}
+          href={s.homePath}
+          aria-current={s === current ? 'page' : undefined}
+          onClick={() => rememberSource(s.id)}
+          className={cn(
+            'flex min-h-12 min-w-20 flex-auto items-center justify-center rounded-3xl px-4 text-center text-base leading-tight font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+            s === current ? 'bg-brand text-brand-foreground' : 'text-muted-foreground active:text-foreground',
+          )}
+        >
           {sourceLabel(s, lang)}
-        </option>
+        </Link>
       ))}
-    </select>
+    </nav>
   )
 }

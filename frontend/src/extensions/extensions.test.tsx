@@ -48,15 +48,18 @@ const HELLO = 'Videos from example.com'
 
 it('home has a source switch, YouTube first, that leads to the extension and back', async () => {
   open('/')
-  const pick = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Video source' })
-  expect(Array.from(pick.options, (o) => o.text)).toEqual(['YouTube', 'Example Videos'])
-  expect(pick.value).toBe('/')
-  fireEvent.change(pick, { target: { value: '/example' } })
+  const pick = within(await screen.findByRole('navigation', { name: 'Video source' }))
+  expect(pick.getAllByRole('link').map((l) => l.textContent)).toEqual(['YouTube', 'Example Videos'])
+  expect(pick.getByRole('link', { current: 'page' }).textContent).toBe('YouTube')
+  fireEvent.click(pick.getByRole('link', { name: 'Example Videos' }))
   expect(await screen.findByRole('heading', { name: HELLO })).toBeTruthy()
   expect(window.location.pathname).toBe('/example')
-  const there = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Video source' })
-  expect(there.value).toBe('/example')
-  fireEvent.change(there, { target: { value: '/' } })
+  const there = within(screen.getByRole('navigation', { name: 'Video source' }))
+  expect(there.getByRole('link', { current: 'page' }).textContent).toBe('Example Videos')
+  // The app's own chips, for its sections.
+  const chips = within(screen.getByRole('navigation', { name: 'Sections' }))
+  expect(chips.getAllByRole('link').map((l) => l.textContent)).toEqual(['New', 'Popular'])
+  fireEvent.click(there.getByRole('link', { name: 'YouTube' }))
   expect(await screen.findByRole('link', { name: 'BackseatFin' })).toBeTruthy()
 })
 

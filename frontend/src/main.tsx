@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import App from './App.tsx'
+import { startAtLastSource } from './extensions/last-source'
 import { takeInviteFromUrl } from './features/auth/lib/invite-code'
 import { createQueryClient } from './lib/query-client'
 import './index.css'
@@ -14,6 +15,8 @@ document.documentElement.classList.add('dark')
 // /join#XXXX-XXXX: keep the invite code and clear it from the address bar before
 // anything renders or fetches.
 takeInviteFromUrl()
+// Opened at "/": on the source this browser picked last.
+startAtLastSource()
 
 const queryClient = createQueryClient()
 // Coming back from the player restores this page as it was (back/forward cache): what
