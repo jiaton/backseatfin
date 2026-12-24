@@ -1,14 +1,24 @@
 """YouTube's links for "Send to car" (inbox/links.py)."""
 
+from sqlmodel import Session
+
 from app.inbox.links import YOUTUBE
 from app.inbox.ports import LinkCard, NotAVideoError
+from app.tube.history import TubeHistory
 from app.tube.service import TubeService
 from app.tube.urls import parse_link, video_thumbnail
 
 
 class YouTubeLinks:
-    def __init__(self, tube: TubeService) -> None:
+    def __init__(self, tube: TubeService, history: TubeHistory) -> None:
         self._tube = tube
+        self._history = history
+
+    def resume_position(self, session: Session, profile_id: int, video_id: str) -> float | None:
+        return self._history.resume_position(session, profile_id, video_id)
+
+    def thumbnail(self, video_id: str) -> str:
+        return video_thumbnail(video_id)
 
     async def resolve(self, url: str) -> LinkCard | None:
         """TubeUnavailableError (private, removed, the bot check) when YouTube won't say."""

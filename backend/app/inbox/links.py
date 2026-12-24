@@ -9,7 +9,7 @@ from sqlmodel import Session
 
 from app.failure import place
 from app.inbox.ports import (
-    LinkCard, LinkError, LinkRefusedError, LinkResolver, LookupFailedError, NoLinkError, NotAVideoError, ResumePoint,
+    LinkCard, LinkError, LinkRefusedError, LinkResolver, LookupFailedError, NoLinkError, NotAVideoError, ResumePoint, YouTubePort,
 )
 
 log = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ def _checked(card: LinkCard | None) -> LinkCard | None:
 
 
 class Links:
-    def __init__(self, youtube: LinkResolver) -> None:
+    def __init__(self, youtube: YouTubePort) -> None:
         self._youtube = youtube
         self._others: list[tuple[str, LinkResolver]] = []
         # source → (extension name, lookup)
@@ -63,8 +63,10 @@ class Links:
         self._resume_points[source] = (name, resume_point)
 
     def resume_position(self, session: Session, profile_id: int, source: str, video_id: str, part: int | None) -> float | None:
-        """Where the profile stopped in an extension's video, asked anew each time. One that
+        """Where the profile stopped in a video, asked anew each time. An extension's that
         fails only means playing from the start: the inbox is still shown."""
+        if source == YOUTUBE:
+            return self._youtube.resume_position(session, profile_id, video_id)
         if source not in self._resume_points:
             return None
         name, resume_point = self._resume_points[source]
@@ -75,6 +77,10 @@ class Links:
             session.rollback()
             log.error("resume point of the extension %s skipped: %s", name, place(e))
             return None
+
+    def thumbnail(self, source: str, video_id: str) -> str | None:
+        """For a video stored without one: only YouTube's address follows from the id."""
+        return self._youtube.thumbnail(video_id) if source == YOUTUBE else None
 
     async def resolve(self, text: str) -> LinkCard:
         """The first video that a link in the text points at. A LinkError says why there is

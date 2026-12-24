@@ -67,7 +67,7 @@ tube_library = TubeLibrary(tube_service)
 tube_history = TubeHistory()
 inbox = Inbox()
 # Which video a sent link is: YouTube's, then the extensions'.
-links = Links(YouTubeLinks(tube_service))
+links = Links(YouTubeLinks(tube_service, tube_history))
 recommender = Recommender(tube_service)
 
 

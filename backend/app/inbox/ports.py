@@ -49,6 +49,16 @@ class LinkResolver(Protocol):
         ...
 
 
+class YouTubePort(LinkResolver, Protocol):
+    """YouTube's half of the inbox (tube/links.py)."""
+
+    def resume_position(self, session: Session, profile_id: int, video_id: str) -> float | None: ...
+
+    def thumbnail(self, video_id: str) -> str:
+        """For a sent video that was stored without one."""
+        ...
+
+
 class LinkError(Exception):
     """Nothing to send. `reason` is for the app's wording, the message for people and logs."""
 

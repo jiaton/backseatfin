@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy import inspect, text
 from sqlmodel import Session, create_engine, select
 
+import app.container as container
 import app.inbox.links as links_module
 import app.inbox.routes as inbox_routes
 from app.core import db
@@ -276,7 +277,7 @@ def test_a_youtube_preview_has_its_views_age_and_live_badge(owner_client, monkey
             published = datetime(2026, 10, 1, tzinfo=timezone.utc)
             return SimpleNamespace(card=VideoCard(video_id, "On air", view_count=1200, published_at=published, is_live=True))
 
-    monkeypatch.setattr(inbox_routes.links, "_youtube", YouTubeLinks(Tube()))
+    monkeypatch.setattr(inbox_routes.links, "_youtube", YouTubeLinks(Tube(), container.tube_history))
     preview = owner_client.post("/api/inbox/resolve", json={"url": SHARED}).json()
     assert (preview["view_count"], preview["published_at"], preview["is_live"]) == (1200, "2026-10-01T00:00:00Z", True)
 
