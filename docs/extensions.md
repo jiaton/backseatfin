@@ -144,11 +144,13 @@ class ExampleLinks:
 
 ## The app and player half
 
-A TypeScript module that exports four lists (`src/extensions/types.ts` has the types):
+A TypeScript module that exports these lists (`src/extensions/types.ts` has the types):
 
 ```ts
 // index.ts
 import type { ExtensionModule, InboxVideo } from '@/extensions/types'
+
+import { privacy } from './privacy'
 
 // The link resolver's ids are "example:<item>".
 const itemOf = (v: InboxVideo) => v.id.replace(/^example:/, '')
@@ -161,6 +163,7 @@ export const settingsCards: ExtensionModule['settingsCards'] = [{ id: 'example',
 export const playerSources: ExtensionModule['playerSources'] = [
   { param: 'example', server: 'Example Videos', load: () => import('./player-source') },
 ]
+export const privacySections: ExtensionModule['privacySections'] = [privacy]
 ```
 
 - **`sources`**: the source switch on the home screen, YouTube first. It only shows once
@@ -174,6 +177,8 @@ export const playerSources: ExtensionModule['playerSources'] = [
 - **`playerSources`**: `/play?example=<id>&t=<seconds>&back=/example` plays with the
   `PlaybackSource` that your module's default export makes. Check the id: it comes from the
   address. The link to `/play` is a plain `<a>`, because the player is a page of its own.
+- **`privacySections`** (optional): what it adds to the privacy page. See
+  "The privacy page" below.
 
 Both the app and the player load `index.ts`. Keep it to these lists, with everything else
 behind `load`. **The player must not get React**: `player-source.ts` imports nothing from
@@ -190,6 +195,45 @@ React or the screens.
 `BSF_EXTENSIONS` names the module, as an absolute path, for `npm run dev`, `npm run build`
 and the tests. The folder can be anywhere; `@/…`, React, TanStack Query and Lucide come from
 the app. The app's build doesn't type-check it.
+
+### The privacy page
+
+`/privacy` tells people what this server stores, sends and asks for. **An extension that
+stores, sends or asks for anything new must have a section there, and a change to any of that
+must update the section**, or the page is untrue. Say what is stored, who gets what, how long
+it's kept and how to delete it.
+
+```ts
+// privacy.ts
+import type { PrivacySection } from '@/extensions/types'
+
+export const privacy: PrivacySection = {
+  id: 'example',
+  updated: '2026-12-24',
+  en: {
+    heading: 'Example Videos',
+    body: [
+      'When you watch Example Videos, this server stores:',
+      ['which of its videos you watched, and when;', 'where you stopped in each.'],
+      'example.com gets this server’s address and which video is asked for, not who asked. What is stored here is kept until your profile is removed. Questions: @@CONTACT_EN@@',
+    ],
+  },
+  zh: { heading: 'Example Videos', body: [/* the same in Chinese */] },
+}
+```
+
+- **Both languages are required.** In `body`, a string is a paragraph and a list of strings a
+  bulleted list. It's plain text: HTML in it shows as written, and there are no links.
+- **`updated`** is the day the text last changed. The page's "last updated" shows the latest
+  date it has, its own or a section's.
+- **It's built in**: `npm run build` writes the sections into `privacy.html`, in both
+  languages, right after what BackseatFin itself stores. They're there without JavaScript and
+  without the server. A section with something missing stops the build.
+- **The operator**: `@@OPERATOR_EN@@`, `@@OPERATOR_ZH@@`, `@@CONTACT_EN@@` and `@@CONTACT_ZH@@`
+  work in the text as on the rest of the page: the web image fills in `BSF_OPERATOR_NAME` and
+  `BSF_OPERATOR_CONTACT` at each start. Any other `@@…@@` stops the build.
+- The build runs `index.ts` in Node to read the sections, so nothing in it may need the
+  browser while loading. What is behind `load` isn't run.
 
 ## Images
 

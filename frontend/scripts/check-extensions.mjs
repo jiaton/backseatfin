@@ -1,6 +1,6 @@
 // Builds the app and the player with the example extension (BSF_EXTENSIONS, docs/extensions.md)
-// from a folder outside the project, and checks that it's in there, styled, and that the
-// player still loads no React. Nothing is kept.
+// from a folder outside the project, and checks that it's in there, styled, on the privacy
+// page, and that the player still loads no React. Nothing is kept.
 import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -53,6 +53,11 @@ if (loadedBy([entry('play').fileName]).some(isReact)) problems.push('the player 
 const source = holding('player-source.ts').map((c) => c.fileName)
 if (loadedBy(source, true).some(isReact)) problems.push("the extension's player source loads React")
 if (!output.some((f) => f.fileName.endsWith('.css') && String(f.source).includes('4321px'))) problems.push("the extension's classes have no styles")
+// Its section on the privacy page: in the HTML itself, once in each language, and only there.
+const privacy = String(output.find((f) => f.fileName === 'privacy.html').source)
+if (privacy.match(/<section data-extension="example">/g)?.length !== 2) problems.push("the privacy page doesn't have the extension's section in both languages")
+if (privacy.includes('<!-- extensions:')) problems.push('the privacy page still has its marks for extensions')
+if (chunks.some((c) => c.code.includes('which of its videos you watched'))) problems.push("the extension's privacy text is in the JavaScript too")
 if (problems.length) {
   console.error(problems.join('\n'))
   process.exit(1)

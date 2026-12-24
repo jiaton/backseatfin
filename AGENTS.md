@@ -102,7 +102,9 @@ job (when deploy-pages says "No artifacts named github-pages", re-run just that 
     backend; `docker/30-legal-pages.sh` fills in `BSF_OPERATOR_NAME`/`BSF_OPERATOR_CONTACT`
     at each start, outside the web root so the car host doesn't serve them. Keep them true:
     a change in what is stored, sent or asked for changes `privacy.html` (both languages
-    and the date).
+    and the date). An extension's changes do the same to its own section: `privacySections`,
+    written into both articles at build time (`src/legal/privacy-sections.ts`, `vite.config.ts`),
+    at the `<!-- extensions: … -->` marks; the page shows the latest of all the dates.
   - `:8080`, the car host (`templates/car-host.conf.template`, `EMBY_URL` filled in by
     the image's entrypoint). It serves Emby's `/web/` and `/web/index.html` with the
     script tag added (`sub_filter`, `Accept-Encoding` cleared), the player's static files
