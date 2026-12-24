@@ -18,7 +18,10 @@ export const sources: ExtensionModule['sources'] = [
     inbox: { play: (v) => `/play?example=${itemOf(v)}`, open: () => '/example', refusal: (code, lang) => words(REFUSALS, code, lang) },
   },
 ]
-export const routes: ExtensionModule['routes'] = [{ match: (path) => path === '/example', load: () => import('./home-screen') }]
+export const routes: ExtensionModule['routes'] = [
+  { match: (path) => path === '/example', load: () => import('./home-screen') },
+  { match: (path) => path === '/example/list', load: () => import('./list-screen') },
+]
 export const settingsCards: ExtensionModule['settingsCards'] = [{ id: 'example', load: () => import('./settings-card') }]
 export const playerSources: ExtensionModule['playerSources'] = [
   { param: 'example', server: 'Example Videos', blocked: (reason, lang) => words(BLOCKED, reason, lang), load: () => import('./player-source') },

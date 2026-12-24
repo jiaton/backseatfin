@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 
-import { UNDO_MS } from '@/features/tube/components/undo-toast'
+import { UNDO_MS } from '@/components/removal/undo-toast'
 import { createWrapper } from '@/test/render'
 
 import { TubeVideoScreen } from './tube-video-screen'

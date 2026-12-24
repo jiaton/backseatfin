@@ -229,3 +229,28 @@ it('a source this build does not know is left out of the car', async () => {
   expect(within(banner).getByRole('heading', { name: 'A YouTube One' })).toBeTruthy()
   expect(screen.queryByText('From Elsewhere')).toBeNull()
 })
+
+it("the example's list: several removed in one call, one that stays, and Undo", async () => {
+  open('/example/list')
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  for (const n of [1, 3]) fireEvent.click(screen.getByRole('checkbox', { name: `Example ${n}` }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove from playlist (2)' }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Remove 2 videos from My example list?' }))
+  expect(sheet.getByText('Made up: nothing is removed anywhere.')).toBeTruthy()
+  fireEvent.click(sheet.getByRole('button', { name: 'Remove' }))
+  await screen.findByText('Removing 2…')
+  await screen.findByText("1 couldn't be removed (locked)")
+  expect(screen.queryByRole('link', { name: 'Example 1' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Example 3' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(await screen.findByRole('link', { name: 'Example 1' })).toBeTruthy()
+})
+
+it("the example's video: removed from the list by hand, and back", async () => {
+  open('/example/list?video=ex2')
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove from My example list' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  await screen.findByText('Removed from My example list')
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(await screen.findByRole('button', { name: 'Remove from My example list' })).toBeTruthy()
+})

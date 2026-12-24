@@ -1,15 +1,17 @@
 import { Play } from 'lucide-react'
 
+import { RemoveSeveralButtons, RemoveSeveralPanel, SelectRow, useRemoveSeveral } from '@/components/removal'
 import { Button } from '@/components/ui/button'
 import { usePlaylist } from '@/features/tube/api/use-browse'
+import { usePlaylistBatch } from '@/features/tube/api/use-playlist-batch'
 import { FollowPlaylistButton } from '@/features/tube/components/follow-playlist-button'
-import { RemoveSeveralButtons, RemoveSeveralPanel } from '@/features/tube/components/remove-several'
-import { SelectRow } from '@/features/tube/components/select-row'
+import { Thumbnail } from '@/features/tube/components/thumbnail'
 import { TubePage } from '@/features/tube/components/tube-page'
 import { TubeQueryState } from '@/features/tube/components/tube-query-state'
+import { VideoMeta } from '@/features/tube/components/video-meta'
 import { VideoRow } from '@/features/tube/components/video-row'
-import { useRemoveSeveral } from '@/features/tube/hooks/use-remove-several'
 import { playerHref, playlistPath, playlistTitle } from '@/features/tube/lib/format'
+import { googleReasons } from '@/features/tube/lib/google-errors'
 import { useTubeT } from '@/features/tube/lib/strings'
 import type { PlaylistPage } from '@/features/tube/types'
 import { cn } from '@/lib/utils'
@@ -28,7 +30,7 @@ export function TubePlaylistScreen({ id }: { id: string }) {
 function Playlist({ page }: { page: PlaylistPage }) {
   const { t } = useTubeT()
   const { playlist, videos, following, owned } = page
-  const several = useRemoveSeveral(page)
+  const several = useRemoveSeveral(usePlaylistBatch(page))
   const name = playlistTitle(t, playlist)
   const list = `playlist:${playlist.id}`
   return (
@@ -62,7 +64,9 @@ function Playlist({ page }: { page: PlaylistPage }) {
           {videos.map((v) => (
             <SelectRow
               key={v.id}
-              video={v}
+              title={v.title}
+              picture={<Thumbnail video={v} />}
+              meta={<VideoMeta video={v} />}
               checked={several.chosen.includes(v.id)}
               watched={several.watched.includes(v.id)}
               disabled={several.running !== null}
@@ -73,7 +77,7 @@ function Playlist({ page }: { page: PlaylistPage }) {
       ) : (
         videos.map((v) => <VideoRow key={v.id} video={v} list={list} />)
       )}
-      {(owned || several.outcome) && <RemoveSeveralPanel several={several} playlist={name} />}
+      {(owned || several.outcome) && <RemoveSeveralPanel several={several} playlist={name} note={t('batchConfirmBody')} reasons={googleReasons(t)} />}
     </div>
   )
 }

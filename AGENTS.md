@@ -493,7 +493,12 @@ hand, with Undo.
     on screen changes by the results, it isn't read again (YouTube could still give the
     old list); the server's cached copy is dropped on every change
     (`TubeService.forget_playlist`). Undo stays while the page is open
-    (`hooks/use-remove-several.ts`, `components/remove-several.tsx`).
+    (`components/removal/`).
+  - **`components/removal/` is for any source** (also stable for extensions): several at once,
+    one with Undo, the "after watching" switch. It gets the source's operations and its words
+    for its reasons (`reasons`), and knows nothing of YouTube or Google: that is in
+    `features/tube/api/use-playlist-batch.ts`, `use-playlist-edits.ts` and
+    `lib/google-errors.ts: googleReasons`. Its own strings are in `lib/i18n.ts`.
 - Disconnect (`POST /api/google/disconnect`; the owner: `DELETE
   /api/profiles/{id}/google`) and profile removal (`container.remove_profile`) revoke at
   `oauth2.googleapis.com/revoke`, turn the switches off, delete the row, every `PlaylistRemoval` of the profile, and the items and titles of the

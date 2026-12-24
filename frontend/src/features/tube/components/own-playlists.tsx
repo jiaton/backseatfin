@@ -6,7 +6,7 @@ import { Link } from '@/components/ui/link'
 
 import { useFollowPlaylist } from '../api/use-library'
 import { playlistPath, playlistTitle } from '../lib/format'
-import { playlistErrorText } from '../lib/google-errors'
+import { usePlaylistErrorText } from '../lib/google-errors'
 import { useTubeT } from '../lib/strings'
 import type { OwnPlaylist } from '../types'
 import { FollowError } from './follow-error'
@@ -42,6 +42,7 @@ export function OwnPlaylists({ playlists }: { playlists: OwnPlaylist[] }) {
 
 function OwnPlaylistRow({ playlist: p }: { playlist: OwnPlaylist }) {
   const { t } = useTubeT()
+  const errorText = usePlaylistErrorText()
   const follow = useFollowPlaylist(p.playlist_id)
   const title = playlistTitle(t, p)
   const details = (
@@ -81,7 +82,7 @@ function OwnPlaylistRow({ playlist: p }: { playlist: OwnPlaylist }) {
           {p.following ? t('unfollow') : t('follow')}
         </Button>
       </div>
-      {follow.error && <FollowError error={follow.error}>{playlistErrorText(t, follow.error)}</FollowError>}
+      {follow.error && <FollowError error={follow.error}>{errorText(follow.error)}</FollowError>}
       {p.following && <RemoveAfterPlay playlistId={p.playlist_id} enabled={p.remove_after_play} />}
     </li>
   )

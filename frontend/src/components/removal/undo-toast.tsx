@@ -1,15 +1,14 @@
 import { useEffect } from 'react'
 
 import { Button } from '@/components/ui/button'
-
-import { useTubeT } from '../lib/strings'
+import { useT } from '@/lib/i18n'
 
 /** How long an Undo is offered. */
 export const UNDO_MS = 5000
 
 /** Bottom centre, over everything: what just happened, with Undo, for UNDO_MS. */
 export function UndoToast({ text, onUndo, onDone, busy }: { text: string; onUndo: () => void; onDone: () => void; busy?: boolean }) {
-  const { t } = useTubeT()
+  const { t } = useT()
   useEffect(() => {
     if (busy) return
     const timer = window.setTimeout(onDone, UNDO_MS)

@@ -1,28 +1,29 @@
 import { Check } from 'lucide-react'
+import type { ReactNode } from 'react'
 
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
-import { useTubeT } from '../lib/strings'
-import type { VideoCard } from '../types'
-import { Thumbnail } from './thumbnail'
-import { VideoMeta } from './video-meta'
-
-/** A playlist's video while choosing some: a big check circle, and a tap anywhere on it
- * toggles. Lower than VideoRow, so more of them fit. */
-export function SelectRow({ video, checked, watched, disabled, onToggle }: {
-  video: VideoCard
+/** A list's video while choosing some: a big check circle, and a tap anywhere on it
+ * toggles. */
+export function SelectRow({ title, picture, meta, checked, watched, disabled, onToggle }: {
+  title: string
+  /** 16:9, 10 rem wide. */
+  picture?: ReactNode
+  /** A line under the title. */
+  meta?: ReactNode
   checked: boolean
   watched: boolean
   disabled: boolean
   onToggle: () => void
 }) {
-  const { t } = useTubeT()
+  const { t } = useT()
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
-      aria-label={video.title}
+      aria-label={title}
       disabled={disabled}
       onClick={onToggle}
       className={cn(
@@ -38,12 +39,12 @@ export function SelectRow({ video, checked, watched, disabled, onToggle }: {
       >
         {checked && <Check aria-hidden className="size-7" strokeWidth={3} />}
       </span>
-      <Thumbnail video={video} />
+      {picture ?? <span className="aspect-video rounded-xl bg-muted" />}
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="line-clamp-2 text-lg leading-snug font-medium">{video.title}</span>
+        <span className="line-clamp-2 text-lg leading-snug font-medium">{title}</span>
         <span className="flex min-w-0 items-center gap-2">
           {watched && <span className="shrink-0 rounded-md border border-muted-foreground/60 px-2 py-0.5 text-sm">{t('watched')}</span>}
-          <VideoMeta video={video} />
+          {meta}
         </span>
       </span>
     </button>

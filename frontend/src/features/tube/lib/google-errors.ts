@@ -1,37 +1,29 @@
+import { errorText, type ReasonWords } from '@/components/removal'
 import { errorReason } from '@/lib/api/client'
+import { useT } from '@/lib/i18n'
 
 import type { GoogleReason } from '../types'
-import type { TubeKey, TubeTranslate } from './strings'
-
-const WORDING: Record<GoogleReason, TubeKey> = {
-  not_owned: 'rmNotOwned',
-  reconnect: 'rmReconnect',
-  not_connected: 'rmNotConnected',
-  quota: 'rmQuota',
-  unavailable: 'rmUnavailable',
-  not_found: 'rmNotFound',
-}
-
-/** Why changing a playlist failed, in words (Google's reason when there is one). */
-export function playlistErrorText(t: TubeTranslate, e: unknown): string {
-  const key = WORDING[errorReason(e) as GoogleReason]
-  return key ? t(key) : t('rmFailed', { message: e instanceof Error ? e.message : String(e) })
-}
-
-const SHORT: Record<GoogleReason, TubeKey> = {
-  not_owned: 'whyNotOwned',
-  reconnect: 'whyReconnect',
-  not_connected: 'whyReconnect',
-  quota: 'whyQuota',
-  unavailable: 'whyUnavailable',
-  not_found: 'whyNotFound',
-}
-
-/** The same in a few words, for "3 couldn't be removed (…)". */
-export const shortReason = (t: TubeTranslate, reason: GoogleReason) => t(SHORT[reason])
+import { type TubeTranslate, useTubeT } from './strings'
 
 /** Settings' Google card. */
 export const GOOGLE_SETTINGS = '/settings#google'
+
+/** Google's reasons in words. */
+export const googleReasons = (t: TubeTranslate): Record<GoogleReason, ReasonWords> => ({
+  not_owned: { text: t('rmNotOwned'), short: t('whyNotOwned') },
+  reconnect: { text: t('rmReconnect'), short: t('whyReconnect'), settings: GOOGLE_SETTINGS },
+  not_connected: { text: t('rmNotConnected'), short: t('whyReconnect'), settings: GOOGLE_SETTINGS },
+  quota: { text: t('rmQuota'), short: t('whyQuota'), overForToday: true },
+  unavailable: { text: t('rmUnavailable'), short: t('whyUnavailable') },
+  not_found: { text: t('rmNotFound'), short: t('whyNotFound') },
+})
+
+/** Why changing a playlist failed, in words (Google's reason when there is one). */
+export function usePlaylistErrorText(): (e: unknown) => string {
+  const { t } = useT()
+  const { t: tube } = useTubeT()
+  return (e) => errorText(t, googleReasons(tube), e)
+}
 
 /** Google's quota is used up, or it can't be reached. */
 export const isGoogleBusy = (e: unknown) => ['quota', 'unavailable'].includes(errorReason(e) ?? '')

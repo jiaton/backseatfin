@@ -3,16 +3,16 @@ import { CheckCheck, ListChecks, ListMinus, LoaderCircle, Undo2 } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
 import { Sheet } from '@/components/ui/sheet'
-import { errorReason, isGatewayError } from '@/lib/api/client'
+import { isGatewayError } from '@/lib/api/client'
+import { type T, useT } from '@/lib/i18n'
 
-import type { Outcome, RemoveSeveral } from '../hooks/use-remove-several'
-import { removedCount, summarize } from '../lib/batch'
-import { GOOGLE_SETTINGS, needsGoogleSettings, playlistErrorText, shortReason } from '../lib/google-errors'
-import { type TubeTranslate, useTubeT } from '../lib/strings'
+import { removedCount, summarize } from './batch'
+import type { Outcome, RemoveSeveral } from './use-remove-several'
+import { errorText, reasonOf, type Reasons } from './words'
 
-/** The page's own buttons for it (only on a playlist the profile's account owns). */
+/** The page's own buttons for it (only where the viewer can change the list). */
 export function RemoveSeveralButtons({ several }: { several: RemoveSeveral }) {
-  const { t } = useTubeT()
+  const { t } = useT()
   const busy = several.running !== null
   return (
     <>
@@ -32,28 +32,35 @@ export function RemoveSeveralButtons({ several }: { several: RemoveSeveral }) {
 
 /** Everything else: the question, and at the bottom of the screen what came of the last
  * batch (with its Undo, as long as the page is open) above the bar for choosing. */
-export function RemoveSeveralPanel({ several, playlist }: { several: RemoveSeveral; playlist: string }) {
+export function RemoveSeveralPanel({ several, playlist, note, reasons }: {
+  several: RemoveSeveral
+  /** The list's name. */
+  playlist: string
+  /** Under the question: what removing them does besides. */
+  note?: string
+  reasons: Reasons
+}) {
   const { asking, outcome, running, selecting } = several
   return (
     <>
-      {asking && <ConfirmSheet several={several} playlist={playlist} />}
+      {asking && <ConfirmSheet several={several} playlist={playlist} note={note} />}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3">
-        {outcome && !running && <Notice outcome={outcome} playlist={playlist} onUndo={several.undo} />}
+        {outcome && !running && <Notice outcome={outcome} playlist={playlist} reasons={reasons} onUndo={several.undo} />}
         {selecting || running ? <Bar several={several} /> : outcome && <div className="h-3" />}
       </div>
     </>
   )
 }
 
-function ConfirmSheet({ several, playlist }: { several: RemoveSeveral; playlist: string }) {
-  const { t } = useTubeT()
+function ConfirmSheet({ several, playlist, note }: { several: RemoveSeveral; playlist: string; note?: string }) {
+  const { t } = useT()
   const { ids, left, watched } = several.asking!
   return (
     <Sheet
       title={ids.length === 1 ? t('removeConfirmTitle', { playlist }) : t('batchConfirmTitle', { n: ids.length, playlist })}
       onClose={several.dismiss}
     >
-      <p className="text-lg text-muted-foreground">{t('batchConfirmBody')}</p>
+      {note && <p className="text-lg text-muted-foreground">{note}</p>}
       {left > 0 && <p className="text-lg">{t(watched ? 'batchConfirmLeft' : 'batchConfirmLeftPicked', { n: ids.length, left })}</p>}
       <div className="grid grid-cols-2 gap-2">
         <Button size="car" variant="secondary" onClick={several.dismiss}>
@@ -69,7 +76,7 @@ function ConfirmSheet({ several, playlist }: { several: RemoveSeveral; playlist:
 }
 
 function Bar({ several }: { several: RemoveSeveral }) {
-  const { t } = useTubeT()
+  const { t } = useT()
   const { running, selecting, chosen, watched } = several
   return (
     <div className="pointer-events-auto w-full border-t border-border bg-popover text-popover-foreground">
@@ -77,7 +84,9 @@ function Bar({ several }: { several: RemoveSeveral }) {
         {running ? (
           <p role="status" className="flex h-14 flex-1 items-center gap-3 text-lg tabular-nums">
             <LoaderCircle aria-hidden className="size-6 animate-spin" />
-            {t(running.action === 'removing' ? 'removingProgress' : 'restoringProgress', { done: running.done, n: running.total })}
+            {running.done === null
+              ? t(running.action === 'removing' ? 'removingAll' : 'restoringAll', { n: running.total })
+              : t(running.action === 'removing' ? 'removingProgress' : 'restoringProgress', { done: running.done, n: running.total })}
           </p>
         ) : (
           <>
@@ -103,9 +112,10 @@ function Bar({ several }: { several: RemoveSeveral }) {
   )
 }
 
-function Notice({ outcome, playlist, onUndo }: { outcome: Outcome; playlist: string; onUndo: (batch: Parameters<RemoveSeveral['undo']>[0]) => void }) {
-  const { t } = useTubeT()
-  const { lines, problem, undo } = notice(t, outcome, playlist)
+function Notice({ outcome, playlist, reasons, onUndo }: { outcome: Outcome; playlist: string; reasons: Reasons; onUndo: () => void }) {
+  const { t } = useT()
+  const { lines, problem, undo } = notice(t, outcome, playlist, reasons)
+  const settings = outcome.kind === 'error' && reasonOf(reasons, outcome.error)?.settings
   return (
     <div
       role={problem && !lines.length ? 'alert' : 'status'}
@@ -115,13 +125,13 @@ function Notice({ outcome, playlist, onUndo }: { outcome: Outcome; playlist: str
         {lines.map((line) => <p key={line}>{line}</p>)}
         {problem && <p className="text-destructive">{problem}</p>}
       </div>
-      {outcome.kind === 'error' && needsGoogleSettings(outcome.error) && (
+      {settings && (
         <Button asChild size="car" variant="ghost">
-          <Link href={GOOGLE_SETTINGS}>{t('openSettings')}</Link>
+          <Link href={settings}>{t('openSettings')}</Link>
         </Button>
       )}
       {undo && (
-        <Button size="car" variant="secondary" onClick={() => onUndo(undo)}>
+        <Button size="car" variant="secondary" onClick={onUndo}>
           <Undo2 aria-hidden />
           {t('undo')}
         </Button>
@@ -130,32 +140,32 @@ function Notice({ outcome, playlist, onUndo }: { outcome: Outcome; playlist: str
   )
 }
 
-/** What happened, what didn't, and the batch Undo can (still) put back. */
-function notice(t: TubeTranslate, outcome: Outcome, playlist: string) {
+/** What happened, what didn't, and whether Undo can (still) put it back. */
+function notice(t: T, outcome: Outcome, playlist: string, reasons: Reasons): { lines: string[]; problem?: string; undo?: boolean } {
+  const known = (reason: string | null | undefined) => (reason && Object.hasOwn(reasons, reason) ? reasons[reason] : undefined)
   if (outcome.kind === 'error') {
     const { error, undo } = outcome
-    if (undo && errorReason(error) === 'quota') {
-      return { lines: [], problem: t('batchRestoredSome', { n: 0, left: removedCount(undo), reason: shortReason(t, 'quota') }) }
-    }
-    if (isGatewayError(error)) return { lines: [], problem: t('batchTimedOut') }
-    return { lines: [], problem: playlistErrorText(t, error), undo }
+    const why = reasonOf(reasons, error)
+    if (undo && why?.overForToday) return { lines: [], problem: t('batchRestoredSome', { n: 0, left: removedCount(undo), reason: why.short }) }
+    if (isGatewayError(error)) return { lines: [], problem: t(outcome.followed ? 'batchTimedOut' : 'batchLost') }
+    return { lines: [], problem: errorText(t, reasons, error), undo: !!undo }
   }
   const { done, failed } = summarize(outcome.batch)
   const count = failed.reduce((sum, f) => sum + f.count, 0)
-  const reason = failed.map((f) => shortReason(t, f.reason)).join(' · ')
+  const reason = [...new Set(failed.map((f) => known(f.reason)?.short ?? t('reasonUnknown')))].join(' · ')
   if (outcome.kind === 'removed') {
     return {
       lines: done.length ? [done.length === 1 ? t('removedFrom', { playlist }) : t('batchRemoved', { n: done.length })] : [],
       problem: count ? t('batchFailed', { n: count, reason }) : undefined,
-      undo: outcome.undoable ? outcome.batch : undefined,
+      undo: removedCount(outcome.batch) > 0,
     }
   }
-  if (outcome.batch.stopped === 'quota') {
+  if (known(outcome.batch.stopped)?.overForToday) {
     return { lines: [], problem: t('batchRestoredSome', { n: done.length, left: count, reason }) }
   }
   return {
     lines: done.length ? [t('batchRestored', { n: done.length })] : [],
     problem: count ? t('batchRestoreFailed', { n: count, reason }) : undefined,
-    undo: outcome.retry ? outcome.batch : undefined,
+    undo: count > 0,
   }
 }

@@ -1,31 +1,29 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 
 import { api, errorReason, unwrap } from '@/lib/api/client'
 
-import type { Following, OwnPlaylist } from '../types'
+import type { Following, OwnPlaylist, Removal } from '../types'
 import { tubeKeys } from './keys'
 
-/** A playlist's "Remove videos after watching" switch. Google says it isn't the
+/** Sets a playlist's "Remove videos after watching" switch. Google says it isn't the
  * account's (`not_owned`): the row turns into "not yours" at once, and the list is read
  * again. Google needs (re)connecting: everything is read again, so Settings' Google card
  * says so. */
-export function useRemoveAfterPlay(playlistId: string) {
+export function useSetRemoveAfterPlay(playlistId: string) {
   const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (enabled: boolean) =>
-      unwrap(
+  return async (enabled: boolean) => {
+    try {
+      const playlist = await unwrap(
         api.PUT('/api/tube/playlists/{playlist_id}/remove-after-play', {
           params: { path: { playlist_id: playlistId } },
           body: { enabled },
         }),
-      ),
-    onSuccess: (playlist) => {
+      )
       qc.setQueryData<Following>(tubeKeys.following, (f) => f && { ...f, playlists: f.playlists.map((p) => (p.id === playlist.id ? playlist : p)) })
       qc.setQueryData<OwnPlaylist[]>(tubeKeys.own, (own) =>
         own?.map((p) => (p.playlist_id === playlist.id ? { ...p, remove_after_play: playlist.remove_after_play } : p)),
       )
-    },
-    onError: (e) => {
+    } catch (e) {
       const reason = errorReason(e)
       if (reason === 'not_owned') {
         qc.setQueryData<Following>(
@@ -35,41 +33,31 @@ export function useRemoveAfterPlay(playlistId: string) {
         void qc.invalidateQueries({ queryKey: tubeKeys.following })
         void qc.invalidateQueries({ queryKey: tubeKeys.own })
       } else if (reason === 'reconnect' || reason === 'not_connected') void qc.invalidateQueries()
-    },
-  })
+      throw e
+    }
+  }
 }
 
-/** What shows a playlist's videos: home's shelves and the playlist's page. */
-function useInvalidateLists() {
+/** Remove a video from one of the profile's own playlists, on YouTube too (by hand), and put
+ * it back where it was. On an error nothing changed. What shows a playlist's videos (home's
+ * shelves and the playlist's page) is read again. */
+export function usePlaylistRemoval() {
   const qc = useQueryClient()
-  return (playlistId: string) =>
-    Promise.all([
+  const changed = async (removal: Removal) => {
+    await Promise.all([
       qc.invalidateQueries({ queryKey: tubeKeys.home }),
-      qc.invalidateQueries({ queryKey: tubeKeys.playlist(playlistId) }),
+      qc.invalidateQueries({ queryKey: tubeKeys.playlist(removal.playlist_id) }),
     ])
-}
-
-/** Remove a video from one of the profile's own playlists, on YouTube too (by hand,
- * with Undo). On an error nothing changed. */
-export function useRemoveFromPlaylist() {
-  const invalidate = useInvalidateLists()
-  return useMutation({
-    mutationFn: ({ playlistId, videoId }: { playlistId: string; videoId: string }) =>
+    return removal
+  }
+  return {
+    remove: (playlistId: string, videoId: string) =>
       unwrap(
         api.DELETE('/api/tube/playlists/{playlist_id}/items/{video_id}', {
           params: { path: { playlist_id: playlistId, video_id: videoId } },
         }),
-      ),
-    onSuccess: (removal) => invalidate(removal.playlist_id),
-  })
-}
-
-/** Put a removed video back where it was. */
-export function useUndoRemoval() {
-  const invalidate = useInvalidateLists()
-  return useMutation({
-    mutationFn: (removalId: number) =>
-      unwrap(api.POST('/api/tube/removals/{removal_id}/undo', { params: { path: { removal_id: removalId } } })),
-    onSuccess: (removal) => invalidate(removal.playlist_id),
-  })
+      ).then(changed),
+    undo: (removal: Removal) =>
+      unwrap(api.POST('/api/tube/removals/{removal_id}/undo', { params: { path: { removal_id: removal.id } } })).then(changed),
+  }
 }

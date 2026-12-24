@@ -257,6 +257,48 @@ React or the screens.
 and the tests. The folder can be anywhere; `@/…`, React, TanStack Query and Lucide come from
 the app. The app's build doesn't type-check it.
 
+### Removing videos from a list
+
+`@/components/removal` is what YouTube's playlist page uses, for a list of yours that the viewer
+can change. You bring the operations and the words for your reasons; the choosing, the
+question, the results and Undo are the same for every source. The example's `list.ts` and
+`list-screen.tsx` use all of it, on a made-up list.
+
+```tsx
+const several = useRemoveSeveral({
+  list,      // { videos, finished }: finished = the ids watched to the end, most recent first
+  change,    // (update) => setQueryData(key, (now) => now && update(now))
+  remove,    // (ids) => Promise<{ results, stopped? }>
+  undo,      // (that answer) => the same kind of answer
+  progress,  // optional: () => Promise<{ done, total } | null>
+  reread,    // () => invalidateQueries(…)
+})
+```
+
+- **`RemoveSeveralButtons`** ("Select", "Remove watched (N)"), a **`SelectRow`** per video while
+  `several.selecting`, and **`RemoveSeveralPanel`** (the question, the bar and the notice at the
+  bottom of the screen: leave room there, `pb-40`).
+- **At most 50 at once** (`MAX_BATCH`); the page says how many are left for another time.
+- **One result per video asked for**: `removed`, `already_gone` (counts as removed, but Undo
+  doesn't bring it back), `failed` with a `reason`, or `not_tried` when `stopped` says what ended
+  the batch early. Undo answers `restored` or `failed`. When nothing at all was removed, throw
+  (an `ApiError` with a reason).
+- **The page changes by the results**, through `change`. It isn't read again, because a source can
+  still answer with the old list. Undo stays until the next batch or until the page is left.
+- **Undo** gets back what `remove` answered, so put an id of yours in it. If you note each video's
+  position as it goes, put the last removed back first: only that order gets them all in place.
+- **`progress`** is asked once a second ("Removing 3/10…"), and after a 502 or 504 until it's `null`;
+  then the list is read again. A source that removes them in one call leaves it out: the page
+  says "Removing 10…", and reads the list again at once when an answer is lost.
+- **`reasons`**: `{ [code]: { text, short, settings?, overForToday? } }` in the viewer's language.
+  `text` is a sentence for when nothing changed, `short` goes in "3 couldn't be removed (…)",
+  `settings` is a page of the app that helps, and with `overForToday` a stopped Undo isn't
+  offered again. A code without words is said as "reason unknown". `errorText` gives the sentence
+  for a message of your own.
+- **`RemoveOne`**: "Remove from <list>" on a video's page, asked once, with Undo for 5 seconds.
+- **`RemoveAfterPlaySwitch`**: the "Remove videos after watching" switch. What it does is up to your
+  server half.
+
 ### The privacy page
 
 `/privacy` tells people what this server stores, sends and asks for. **An extension that
@@ -344,7 +386,7 @@ Import only these. A change to them is in the release notes.
   `app.stream.choice`.
 - **App**: `@/extensions/types`, `@/components/home-page` (`HomePage`),
   `@/components/section-chips` (`SectionChips`, `Section`), `@/components/source-switch`,
-  `@/components/settings-button`, `@/components/ui/*`, `@/lib/i18n` (`useT`),
+  `@/components/removal`, `@/components/settings-button`, `@/components/ui/*`, `@/lib/i18n` (`useT`),
   `@/lib/router`, `@/lib/api/client` (`ApiError`, `unwrap`, `API_PREFIX`). Throw its
   `ApiError` for a failed request (`unwrap` does): at a 401 the app checks whether it's still
   signed in.
