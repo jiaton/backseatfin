@@ -94,8 +94,14 @@ it('names the source and the part of a video that is not from YouTube', async ()
 it('says when the link could not be looked up, and can still send', async () => {
   server.use(http.post('*/api/inbox/resolve', () => refused('failed')))
   show('https://videos.example.com/watch/a1')
-  expect(await screen.findByText("Couldn't send it: in English")).toBeTruthy()
-  expect((screen.getByRole('button', { name: 'Send to car' }) as HTMLButtonElement).disabled).toBe(false)
+  expect((await screen.findByRole('alert')).textContent).toBe("Couldn't look up that link.")
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Send to car' })
+  expect(button.disabled).toBe(false)
+  let sends = 0
+  server.use(http.post('*/api/inbox/send', () => (sends++, refused('failed'))))
+  fireEvent.click(button)
+  await waitFor(() => expect(sends).toBe(1))
+  expect((await screen.findByRole('alert')).textContent).toBe("Couldn't look up that link.")
 })
 
 it('looks a typed link up once it stands still, not at every letter', async () => {
@@ -104,4 +110,20 @@ it('looks a typed link up once it stands still, not at every letter', async () =
   for (const value of ['https://y', 'https://youtu.be/vid', 'https://youtu.be/vid00000001']) fireEvent.change(field, { target: { value } })
   expect(await screen.findByRole('heading', { name: 'Ferry Ride Through the Islands' })).toBeTruthy()
   expect(looked).toEqual(['https://youtu.be/vid00000001'])
+})
+
+it("a YouTube preview shows views, age and LIVE", async () => {
+  const published_at = new Date(Date.now() - 3 * 86_400_000).toISOString()
+  server.use(http.post('*/api/inbox/resolve', () => HttpResponse.json({ ...video, view_count: 1200, published_at, is_live: true })))
+  show('https://youtu.be/vid00000001')
+  expect(await screen.findByText('Example Channel · 1.2K views · 3 days ago')).toBeTruthy()
+  expect(screen.getByText('LIVE')).toBeTruthy()
+})
+
+it('a share longer than the server takes is looked up and sent as its links', async () => {
+  show(`${'word '.repeat(500)}https://youtu.be/vid00000001`)
+  await screen.findByRole('heading', { name: 'Ferry Ride Through the Islands' })
+  fireEvent.click(screen.getByRole('button', { name: 'Send to car' }))
+  await screen.findByText('Sent to the car')
+  expect([looked, sent]).toEqual([['https://youtu.be/vid00000001'], ['https://youtu.be/vid00000001']])
 })

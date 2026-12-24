@@ -135,8 +135,11 @@ class ExampleLinks:
 - It may make requests, for a short link's redirect for example. **The link comes from a
   person: request only your own source's hosts**, and check where a redirect leads before
   following it. It's called for the preview and again for the send, so cache what is slow.
+- `view_count`, `published_at` and `is_live` are optional, for the phone's preview only.
 - All links of a text together have 8 seconds. A resolver that raises or takes longer is
-  logged (type and place only) and skipped. Raise `NotAVideoError` for a page of yours that
+  logged (type and place only) and skipped. **It must not block**: the limit can't interrupt
+  blocking code, which stops the whole server meanwhile. Synchronous code goes in
+  `asyncio.to_thread`. Raise `NotAVideoError` for a page of yours that
   isn't a video.
 
 ## The app and player half

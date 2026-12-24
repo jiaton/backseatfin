@@ -7,7 +7,7 @@ import { sendErrorKey, useInbox, useSendPreview, useSendToCar } from '@/features
 import { InstallHint, LinkField, RecentSends, SendPreview, SentCard } from '@/features/tube/components/send-parts'
 import { firstLink } from '@/features/tube/lib/share'
 import { useTubeT } from '@/features/tube/lib/strings'
-import { isYoutubeBlocked } from '@/lib/api/client'
+import { errorReason, isYoutubeBlocked } from '@/lib/api/client'
 import { navigate } from '@/lib/router'
 
 /** `text` once it hasn't changed for a moment: a link being typed isn't looked up at every
@@ -46,7 +46,13 @@ export function TubeSendScreen({ shared }: { shared: string }) {
   // Before sending the preview's error says why not, after it the send's own.
   const error = send.error ?? preview.error
   const refusal = sendErrorKey(error) ?? (text.trim() && !link ? 'sendNoLink' : null)
-  const failed = !error || refusal ? null : isYoutubeBlocked(error) ? t('youtubeBlocked') : t('sendFailed', { message: error.message })
+  // The lookup failed, for the preview or at sending: worded here, not in the server's English.
+  const lookup = !send.error || errorReason(send.error) === 'failed'
+  const failed =
+    !error || refusal ? null
+    : isYoutubeBlocked(error) ? t('youtubeBlocked')
+    : lookup ? t('lookUpFailed')
+    : t('sendFailed', { message: error.message })
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-xl flex-col gap-5 px-4 pb-10">

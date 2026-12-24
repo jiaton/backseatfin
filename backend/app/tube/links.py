@@ -22,4 +22,5 @@ class YouTubeLinks:
         return LinkCard(
             source=YOUTUBE, id=card.id, title=card.title, channel=card.channel_name, channel_id=card.channel_id,
             duration_seconds=card.duration_seconds, thumbnail_url=video_thumbnail(card.id),
+            view_count=card.view_count, published_at=card.published_at, is_live=card.is_live,
         )

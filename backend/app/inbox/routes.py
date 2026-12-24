@@ -58,6 +58,7 @@ async def resolve(body: SendIn, session: Session = Depends(get_session), profile
     return InboxVideoOut(
         source=c.source, id=c.id, part=c.part, title=c.title, channel_id=c.channel_id, channel_name=c.channel,
         duration_seconds=c.duration_seconds, thumbnail_url=c.thumbnail_url,
+        view_count=c.view_count, published_at=c.published_at, is_live=c.is_live,
         position_seconds=_position(session, profile, c.source, c.id),
     )
 

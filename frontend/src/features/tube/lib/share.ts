@@ -5,6 +5,17 @@ export function firstLink(text: string): string | undefined {
   return URL_IN_TEXT.exec(text)?.[0]
 }
 
+/** The most the server takes (SendIn.url). */
+export const MAX_SENT = 2000
+
+/** Shared text as it's sent: longer than the server takes, only the links in it are, as
+ * many as fit. */
+export function sendable(text: string): string {
+  if (text.length <= MAX_SENT) return text
+  const links: string[] = text.match(new RegExp(URL_IN_TEXT, 'gi')) ?? []
+  return links.reduce((sent, link) => (sent.length + 1 + link.length <= MAX_SENT ? `${sent} ${link}`.trim() : sent), '')
+}
+
 /** What a share target opening of /send carries. Apps put the link in `url`, `text`
  * (YouTube) or even `title`: every one with a link in it, else the first that says anything. */
 export function sharedText(params: URLSearchParams): string {

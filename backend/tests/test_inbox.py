@@ -1,6 +1,7 @@
 import asyncio
 import time
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
@@ -14,7 +15,8 @@ from app.inbox.links import Links, find_urls
 from app.inbox.models import ProfileInbox
 from app.inbox.ports import LinkCard, LookupFailedError, NoLinkError, NotAVideoError
 from app.inbox.service import INBOX_SIZE, Inbox, cursor_of
-from app.tube.ports import TubeBlockedError
+from app.tube.links import YouTubeLinks
+from app.tube.ports import TubeBlockedError, VideoCard
 from tests.example_extension import ExampleLinks
 from tests.profile_helpers import add_friend
 from tests.test_tube_service import VID
@@ -209,7 +211,7 @@ def test_a_video_of_an_extension_is_previewed_sent_and_kept_as_it_was(owner_clie
     assert preview == {
         "source": "example", "id": "example:a1", "part": 3, "title": "Example a1", "channel_id": None,
         "channel_name": "Example Channel", "duration_seconds": 600, "thumbnail_url": "https://img.example.com/a1.jpg",
-        "is_live": False, "position_seconds": None,
+        "view_count": None, "published_at": None, "is_live": False, "position_seconds": None,
     }
     assert owner_client.get("/api/inbox").json()["items"] == []  # only looked at
     sent = owner_client.post("/api/inbox/send", json={"url": f"{EXAMPLE}?part=3"}).json()
@@ -220,6 +222,17 @@ def test_a_video_of_an_extension_is_previewed_sent_and_kept_as_it_was(owner_clie
     assert [i["video"]["part"] for i in owner_client.get("/api/inbox").json()["items"]] == [4]
     assert owner_client.post("/api/inbox/example:a1/dismiss").status_code == 204
     assert owner_client.get("/api/inbox").json()["items"][0]["dismissed"] is True
+
+
+def test_a_youtube_preview_has_its_views_age_and_live_badge(owner_client, monkeypatch):
+    class Tube:
+        async def video(self, video_id):
+            published = datetime(2026, 10, 1, tzinfo=timezone.utc)
+            return SimpleNamespace(card=VideoCard(video_id, "On air", view_count=1200, published_at=published, is_live=True))
+
+    monkeypatch.setattr(inbox_routes.links, "_youtube", YouTubeLinks(Tube()))
+    preview = owner_client.post("/api/inbox/resolve", json={"url": SHARED}).json()
+    assert (preview["view_count"], preview["published_at"], preview["is_live"]) == (1200, "2026-10-01T00:00:00Z", True)
 
 
 def test_a_car_running_the_old_javascript_keeps_its_long_poll(owner_client, example_links, monkeypatch):

@@ -1196,6 +1196,8 @@ export interface components {
              * @description Where it was stopped (YouTube only)
              */
             position_seconds?: number | null;
+            /** Published At */
+            published_at?: string | null;
             /**
              * Source
              * @description "youtube", or an extension's source
@@ -1208,6 +1210,11 @@ export interface components {
             thumbnail_url?: string | null;
             /** Title */
             title: string;
+            /**
+             * View Count
+             * @description From /resolve only, like published_at and is_live
+             */
+            view_count?: number | null;
         };
         /** InviteOut */
         InviteOut: {

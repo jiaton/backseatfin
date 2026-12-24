@@ -401,6 +401,18 @@
             "description": "Where it was stopped (YouTube only)",
             "title": "Position Seconds"
           },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
           "source": {
             "description": "\"youtube\", or an extension's source",
             "title": "Source",
@@ -421,6 +433,18 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "view_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From /resolve only, like published_at and is_live",
+            "title": "View Count"
           }
         },
         "required": [

@@ -21,6 +21,8 @@ class InboxVideoOut(BaseModel):
     channel_name: str | None = None
     duration_seconds: int | None = None
     thumbnail_url: str | None = Field(None, description="Through /api/tube/image")
+    view_count: int | None = Field(None, description="From /resolve only, like published_at and is_live")
+    published_at: UtcDatetime | None = None
     is_live: bool = False
     position_seconds: float | None = Field(None, description="Where it was stopped (YouTube only)")
 

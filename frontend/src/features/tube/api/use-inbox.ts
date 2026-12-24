@@ -2,6 +2,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api, errorReason, unwrap } from '@/lib/api/client'
 
+import { sendable } from '../lib/share'
 import type { TubeKey } from '../lib/strings'
 import type { Inbox, InboxItem } from '../types'
 import { tubeKeys } from './keys'
@@ -19,7 +20,7 @@ export function useInbox() {
 export function useSendPreview(text: string | undefined) {
   return useQuery({
     queryKey: tubeKeys.preview(text ?? ''),
-    queryFn: () => unwrap(api.POST('/api/inbox/resolve', { body: { url: text! } })),
+    queryFn: () => unwrap(api.POST('/api/inbox/resolve', { body: { url: sendable(text!) } })),
     enabled: !!text,
     staleTime: Infinity,
   })
@@ -29,7 +30,7 @@ export function useSendPreview(text: string | undefined) {
 export function useSendToCar() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (url: string) => unwrap(api.POST('/api/inbox/send', { body: { url } })),
+    mutationFn: (text: string) => unwrap(api.POST('/api/inbox/send', { body: { url: sendable(text) } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: tubeKeys.inbox }),
   })
 }
