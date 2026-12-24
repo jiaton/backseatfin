@@ -1,4 +1,4 @@
-import { ApiError, errorReason } from '@/lib/api/client'
+import { ApiError, errorReason, isGatewayError } from '@/lib/api/client'
 import type { T } from '@/lib/i18n'
 
 /** A source's words for one of its reasons (an `ApiError`'s, a batch result's), in the app's
@@ -19,7 +19,7 @@ export type Reasons = Readonly<Record<string, ReasonWords | undefined>>
 
 /** Not an answer of the source's: the connection dropped, or something on the way gave up.
  * What the request did isn't known. */
-export const isLost = (error: unknown) => !(error instanceof ApiError) || (error.status >= 500 && !error.reason)
+export const isLost = (error: unknown) => !(error instanceof ApiError) || isGatewayError(error) || (error.status >= 500 && !error.reason)
 
 /** The source's words for why it failed, if it has any. */
 export const reasonOf = (reasons: Reasons, error: unknown) => {

@@ -59,7 +59,10 @@ export const isYoutubeBlocked = (e: unknown) => errorReason(e) === YOUTUBE_BLOCK
 /** A source, YouTube or an extension's, is blocking the server for now (503). */
 export const isSourceBlocked = (e: unknown) => e instanceof ApiError && e.status === 503 && isBlockedReason(e.reason)
 
+/** 502, 504, and other proxies' own timeouts: 408, 524 (Cloudflare). */
+const GATEWAY = new Set([408, 502, 504, 524])
+
 /** A proxy gave up on the server, which may still be working on it. */
-export const isGatewayError = (e: unknown) => e instanceof ApiError && !e.reason && (e.status === 502 || e.status === 504)
+export const isGatewayError = (e: unknown) => e instanceof ApiError && !e.reason && GATEWAY.has(e.status)
 
 export const isUnauthorized = (e: unknown) => e instanceof ApiError && e.status === 401
