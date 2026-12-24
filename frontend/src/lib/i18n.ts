@@ -173,7 +173,7 @@ const en = {
   batchRestoreFailed: "{n} couldn't be put back ({reason})",
   removingAll: 'Removing {n}…',
   restoringAll: 'Putting back {n}…',
-  batchLost: 'The server took too long to answer: some of the videos may have been changed. This is the list as it is now.',
+  batchLost: 'No answer came from the server: some of the videos may have been changed. This is the list as it is now.',
   reasonUnknown: 'reason unknown',
 } as const
 export type Key = keyof typeof en
@@ -338,7 +338,7 @@ const zh: Record<Key, string> = {
   batchRestoreFailed: '{n} 个没能放回（{reason}）',
   removingAll: '正在移除 {n} 个…',
   restoringAll: '正在放回 {n} 个…',
-  batchLost: '服务器太久没有响应，部分视频可能已经改动。这里显示的是现在的列表。',
+  batchLost: '没有收到服务器的回应，部分视频可能已经改动。这里显示的是现在的列表。',
   reasonUnknown: '原因未知',
 }
 
@@ -504,7 +504,7 @@ const es: Record<Key, string> = {
   batchRestoreFailed: '{n} no se pudieron devolver ({reason})',
   removingAll: 'Quitando {n}…',
   restoringAll: 'Devolviendo {n}…',
-  batchLost: 'El servidor tardó demasiado en responder: puede que algunos vídeos hayan cambiado. Esta es la lista tal como está ahora.',
+  batchLost: 'No llegó respuesta del servidor: puede que algunos vídeos hayan cambiado. Esta es la lista tal como está ahora.',
   reasonUnknown: 'motivo desconocido',
 }
 
@@ -670,7 +670,7 @@ const ja: Record<Key, string> = {
   batchRestoreFailed: '{n}本は元に戻せませんでした（{reason}）',
   removingAll: '{n} 件を削除中…',
   restoringAll: '{n} 件を戻しています…',
-  batchLost: 'サーバーの応答に時間がかかりすぎました。一部の動画は変更された可能性があります。表示しているのは現在のリストです。',
+  batchLost: 'サーバーから応答がありませんでした。一部の動画は変更された可能性があります。表示しているのは現在のリストです。',
   reasonUnknown: '理由不明',
 }
 
@@ -836,7 +836,7 @@ const ko: Record<Key, string> = {
   batchRestoreFailed: '{n}개는 되돌리지 못했습니다({reason})',
   removingAll: '{n}개 삭제 중…',
   restoringAll: '{n}개 되돌리는 중…',
-  batchLost: '서버 응답이 너무 오래 걸렸습니다. 일부 동영상은 변경되었을 수 있습니다. 지금 보이는 것이 현재 목록입니다.',
+  batchLost: '서버에서 응답이 오지 않았습니다. 일부 동영상은 변경되었을 수 있습니다. 지금 보이는 것이 현재 목록입니다.',
   reasonUnknown: '이유를 알 수 없음',
 }
 
@@ -1002,7 +1002,7 @@ const de: Record<Key, string> = {
   batchRestoreFailed: '{n} konnten nicht zurückgelegt werden ({reason})',
   removingAll: '{n} werden entfernt…',
   restoringAll: '{n} werden zurückgelegt…',
-  batchLost: 'Der Server hat zu lange gebraucht: Einige Videos wurden möglicherweise geändert. Das ist die Liste, wie sie jetzt ist.',
+  batchLost: 'Vom Server kam keine Antwort: Einige Videos wurden möglicherweise geändert. Das ist die Liste, wie sie jetzt ist.',
   reasonUnknown: 'Grund unbekannt',
 }
 

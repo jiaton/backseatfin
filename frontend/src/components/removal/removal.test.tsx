@@ -140,6 +140,68 @@ it('no answer and no progress to follow: the list is read again at once, and not
   expect(reread).toHaveBeenCalledTimes(1)
 })
 
+it.each([
+  ['the connection drops', () => new TypeError('Failed to fetch')],
+  ['a bare 500', () => new ApiError(500, 'Internal Server Error')],
+])('no progress and %s: removing or putting back, what it did is unknown', async (_, error) => {
+  remove.mockRejectedValueOnce(error())
+  show()
+  removeWatched()
+  expect((await screen.findByRole('alert')).textContent).toBe('No answer came from the server: some of the videos may have been changed. This is the list as it is now.')
+  expect(reread).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+
+  removeWatched()
+  await screen.findByText('Removed 2 videos')
+  undo.mockRejectedValueOnce(error())
+  tap('Undo')
+  expect((await screen.findByRole('alert')).textContent).toContain('some of the videos may have been changed')
+  expect(reread).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+})
+
+it('with progress, a dropped connection says what it did before', async () => {
+  progress = async () => null
+  remove.mockRejectedValue(new TypeError('Failed to fetch'))
+  show()
+  removeWatched()
+  expect((await screen.findByRole('alert')).textContent).toContain('Failed to fetch')
+  expect(reread).not.toHaveBeenCalled()
+})
+
+it('a second Undo gets the first one’s answer, and says how many it is putting back', async () => {
+  count = 4
+  remove.mockImplementation(async (ids) => ({ receipt: 9, results: results(ids, 'removed') }))
+  show()
+  tap('Select')
+  for (const box of screen.getAllByRole('checkbox')) fireEvent.click(box)
+  tap('Remove from playlist (4)')
+  yes()
+  await screen.findByText('Removed 4 videos')
+  const first = { receipt: 9, results: [...results(['v4', 'v3', 'v2'], 'restored'), ...results(['v1'], 'failed', 'locked')] }
+  undo.mockResolvedValueOnce(first)
+  tap('Undo')
+  await screen.findByText("1 couldn't be put back (locked)")
+  let done!: (batch: FakeBatch) => void
+  undo.mockImplementationOnce(() => new Promise((resolve) => (done = resolve)))
+  tap('Undo')
+  await screen.findByText('Putting back 1…')
+  expect(undo.mock.calls[1][0]).toBe(first)
+  await act(async () => done({ receipt: 9, results: results(['v4', 'v3', 'v2', 'v1'], 'restored') }))
+  await screen.findByText('Back in the playlist: 4')
+  expect(titles()).toEqual(['Video 1', 'Video 2', 'Video 3', 'Video 4'])
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+})
+
+it('watched counts only the videos the list shows', async () => {
+  count = 3 // v4 is watched too, but isn't there
+  show()
+  tap('Remove watched (1)')
+  yes()
+  await screen.findByText('Removed from My shelf')
+  expect(remove.mock.calls[0][0]).toEqual(['v2'])
+})
+
 it('no answer, with progress: followed until it is over, then read again', async () => {
   const ask = vi.fn(async () => ({ done: 1, total: 2 }) as { done: number; total: number } | null)
   progress = ask

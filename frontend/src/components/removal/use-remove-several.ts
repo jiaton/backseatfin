@@ -1,9 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { errorReason, isGatewayError } from '@/lib/api/client'
+import { ApiError, errorReason, isGatewayError } from '@/lib/api/client'
 
-import { type Batch, MAX_BATCH, removedCount, summarize, type VideoList, withoutVideos, withVideosBack } from './batch'
+import { type Batch, MAX_BATCH, removedCount, summarize, toPutBack, type VideoList, withoutVideos, withVideosBack } from './batch'
 
 const PROGRESS_MS = 1000
 
@@ -14,9 +14,12 @@ export interface RemoveSeveralSource<V extends { id: string }, B extends Batch> 
   /** Change the list on screen (not by reading it again: a source can still answer with the
    * old one). Called with what the results say, video by video. */
   change: (update: (list: VideoList<V>) => VideoList<V>) => void | Promise<void>
-  /** At most MAX_BATCH ids. Throws when nothing was removed. */
+  /** At most MAX_BATCH ids. Throws when nothing was removed. The browser can send a request
+   * twice: a video that went the first time is `already_gone`. */
   remove: (ids: string[]) => Promise<B>
-  /** Puts back what that batch removed. Where the positions were noted as the videos went, the
+  /** Puts back what that batch removed: gets `remove`'s answer, and when tried again after some
+   * came back, its own last one. So both hold what the source knows the batch by, and it
+   * answers for the whole batch each time (one that is back already is `restored`). Where the positions were noted as the videos went, the
    * last removed goes back first: only that order puts them all in place. */
   undo: (batch: B) => Promise<B>
   /** How far the running batch is, asked once a second; null: none is running. Leave it out
@@ -40,9 +43,12 @@ export interface Asking {
 export type Outcome<B extends Batch = Batch> =
   | { kind: 'removed'; batch: B }
   | { kind: 'restored'; batch: B }
-  /** `undo`: it was putting this batch back. `followed`: the list is read again once the
-   * server is done with it. */
-  | { kind: 'error'; error: unknown; undo?: B; followed: boolean }
+  /** `undo`: it was putting this batch back. `lost`: no answer came, so what it did isn't
+   * known. The list is read again: once the server is done with it (`followed`), or at once. */
+  | { kind: 'error'; error: unknown; undo?: B; lost?: 'followed' | 'reread' }
+
+/** Not an answer of the source's: the connection dropped, or something on the way gave up. */
+const isLost = (error: unknown) => !(error instanceof ApiError) || (error.status >= 500 && !error.reason)
 
 /** Removing several videos on a list's page: choosing them, the question, the work, what came
  * of it and its Undo (one batch at a time; gone with the page). For RemoveSeveralButtons,
@@ -80,7 +86,7 @@ export function useRemoveSeveral<V extends { id: string }, B extends Batch>(sour
   const running = remove.isPending ? 'removing' : undo.isPending ? 'restoring' : null
 
   // No answer came, but the server may still be at it: followed until it says it's over (null).
-  const lost = !running && outcome?.kind === 'error' && outcome.followed
+  const lost = !running && outcome?.kind === 'error' && outcome.lost === 'followed'
   const progress = useQuery({
     queryKey: ['removal-progress', useId()],
     queryFn: () => askProgress?.() ?? null,
@@ -99,29 +105,40 @@ export function useRemoveSeveral<V extends { id: string }, B extends Batch>(sour
     if (over) latestReread.current()
   }, [over])
 
-  const watched = list.finished ?? []
   // Only what the page still shows: it can be read again meanwhile.
   const shown = new Set(list.videos.map((v) => v.id))
+  const watched = (list.finished ?? []).filter((id) => shown.has(id))
   const chosen = selected?.filter((id) => shown.has(id)) ?? []
 
   const ask = (ids: string[], onlyWatched: boolean) =>
     setAsking({ ids: ids.slice(0, MAX_BATCH), left: Math.max(0, ids.length - MAX_BATCH), watched: onlyWatched })
 
-  const total = progress?.total ?? (running === 'removing' ? remove.variables?.length : undo.variables && removedCount(undo.variables)) ?? 0
-  const failed = (error: unknown, batch?: B) =>
-    setOutcome({ kind: 'error', error, undo: batch, followed: !!askProgress && isGatewayError(error) })
+  const restoring = undo.variables && (askProgress ? removedCount(undo.variables) : toPutBack(undo.variables))
+  const total = progress?.total ?? (running === 'removing' ? remove.variables?.length : restoring) ?? 0
+  const lostHow = (error: unknown) => {
+    if (askProgress) return isGatewayError(error) ? 'followed' : undefined
+    return isLost(error) ? 'reread' : undefined
+  }
+  const failed = (error: unknown, batch?: B) => setOutcome({ kind: 'error', error, undo: batch, lost: lostHow(error) })
 
   return {
+    // For the screen, which draws the list:
+    /** The viewer is choosing: a SelectRow per video. */
     selecting: selected !== null,
+    /** The ids chosen so far. */
     chosen,
+    /** The ids watched to the end, the most recently watched first. */
     watched,
+    /** A batch is on its way: nothing can be chosen. `done`: null when the source can't say. */
+    running: running && { action: running, done: askProgress ? (progress?.done ?? 0) : null, total },
+    /** Choose this video, or not after all. */
+    toggle: (id: string) => setSelected((s) => s && (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])),
+
+    // For RemoveSeveralButtons and RemoveSeveralPanel only (these can change):
     asking,
     outcome,
-    /** `done`: null when the source can't say. */
-    running: running && { action: running, done: askProgress ? (progress?.done ?? 0) : null, total },
     start: () => setSelected([]),
     cancel: () => setSelected(null),
-    toggle: (id: string) => setSelected((s) => s && (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])),
     // Most recently watched first, so those go first when there are more than one batch.
     selectWatched: () => setSelected((s) => [...new Set([...watched, ...(s ?? [])])]),
     askSelected: () => ask(chosen, false),

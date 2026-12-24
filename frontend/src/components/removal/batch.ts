@@ -1,5 +1,6 @@
 /** The most videos in one batch: each can cost the source a request or more, and the viewer
- * should be able to follow what goes. */
+ * should be able to follow what goes. YouTube's server refuses more than its own `MAX_BATCH`
+ * (backend/app/tube/google_batches.py): change them together. */
 export const MAX_BATCH = 50
 
 export interface BatchResult {
@@ -29,6 +30,12 @@ const DONE = new Set(['removed', 'already_gone', 'restored'])
 
 /** How many videos an Undo of it puts back (one that was gone already isn't among them). */
 export const removedCount = (batch: Batch) => batch.results.filter((r) => r.status !== 'already_gone' && DONE.has(r.status)).length
+
+/** How many videos an Undo is about to put back: what a removal took out, or what an Undo
+ * before it left out. */
+export const toPutBack = (batch: Batch) =>
+  batch.results.filter((r) => r.status === 'removed').length ||
+  batch.results.filter((r) => r.status === 'failed' || r.status === 'not_tried').length
 
 export interface BatchSummary {
   /** Gone from the list (removing), or back in it (putting back). */

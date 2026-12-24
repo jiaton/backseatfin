@@ -14,7 +14,6 @@ export const tubeKeys = {
   card: (id: string) => ['tube', 'card', id] as const,
   channel: (id: string) => ['tube', 'channel', id] as const,
   playlist: (id: string) => ['tube', 'playlist', id] as const,
-  /** How far the removal of several videos running on it is. */
   /** The video a pasted or shared link points at (the send page's preview). */
   preview: (text: string) => ['tube', 'preview', text] as const,
   /** Videos sent from a phone: the home row, the send page's "Sent recently". */

@@ -246,6 +246,23 @@ it("the example's list: several removed in one call, one that stays, and Undo", 
   expect(await screen.findByRole('link', { name: 'Example 1' })).toBeTruthy()
 })
 
+it("the example's list: what the first Undo left out comes back with the second", async () => {
+  open('/example/list')
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  for (const n of [1, 5]) fireEvent.click(screen.getByRole('checkbox', { name: `Example ${n}` }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove from playlist (2)' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  await screen.findByText('Removed 2 videos')
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await screen.findByText("1 couldn't be put back (busy)")
+  expect(screen.getByRole('link', { name: 'Example 1' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Example 5' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(await screen.findByRole('link', { name: 'Example 5' })).toBeTruthy()
+  expect(screen.getAllByRole('link', { name: /^Example \d/ }).map((a) => a.textContent)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Example ${n}`))
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+})
+
 it("the example's video: removed from the list by hand, and back", async () => {
   open('/example/list?video=ex2')
   fireEvent.click(await screen.findByRole('button', { name: 'Remove from My example list' }))

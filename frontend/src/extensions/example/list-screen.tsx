@@ -17,7 +17,7 @@ export default function ExampleListScreen({ params }: ScreenProps) {
   const s = useExampleStrings()
   const list = useExampleList()
   const video = params.get('video')
-  const reasons: Reasons = { locked: { text: s.locked, short: s.lockedShort } }
+  const reasons: Reasons = { locked: { text: s.locked, short: s.lockedShort }, busy: { text: s.busy, short: s.busyShort } }
   return (
     <div className="flex min-h-svh flex-col gap-4 px-4 pb-40">
       <header className="sticky top-0 z-10 -mx-4 flex items-center justify-between bg-background/95 px-4 py-2 backdrop-blur">

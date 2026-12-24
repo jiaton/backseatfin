@@ -3,10 +3,9 @@ import { CheckCheck, ListChecks, ListMinus, LoaderCircle, Undo2 } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
 import { Sheet } from '@/components/ui/sheet'
-import { isGatewayError } from '@/lib/api/client'
 import { type T, useT } from '@/lib/i18n'
 
-import { removedCount, summarize } from './batch'
+import { removedCount, summarize, toPutBack } from './batch'
 import type { Outcome, RemoveSeveral } from './use-remove-several'
 import { errorText, reasonOf, type Reasons } from './words'
 
@@ -146,8 +145,8 @@ function notice(t: T, outcome: Outcome, playlist: string, reasons: Reasons): { l
   if (outcome.kind === 'error') {
     const { error, undo } = outcome
     const why = reasonOf(reasons, error)
-    if (undo && why?.overForToday) return { lines: [], problem: t('batchRestoredSome', { n: 0, left: removedCount(undo), reason: why.short }) }
-    if (isGatewayError(error)) return { lines: [], problem: t(outcome.followed ? 'batchTimedOut' : 'batchLost') }
+    if (undo && why?.overForToday) return { lines: [], problem: t('batchRestoredSome', { n: 0, left: toPutBack(undo), reason: why.short }) }
+    if (outcome.lost) return { lines: [], problem: t(outcome.lost === 'followed' ? 'batchTimedOut' : 'batchLost') }
     return { lines: [], problem: errorText(t, reasons, error), undo: !!undo }
   }
   const { done, failed } = summarize(outcome.batch)

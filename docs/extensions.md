@@ -269,7 +269,7 @@ const several = useRemoveSeveral({
   list,      // { videos, finished }: finished = the ids watched to the end, most recent first
   change,    // (update) => setQueryData(key, (now) => now && update(now))
   remove,    // (ids) => Promise<{ results, stopped? }>
-  undo,      // (that answer) => the same kind of answer
+  undo,      // (the last answer) => the same kind of answer
   progress,  // optional: () => Promise<{ done, total } | null>
   reread,    // () => invalidateQueries(…)
 })
@@ -278,6 +278,8 @@ const several = useRemoveSeveral({
 - **`RemoveSeveralButtons`** ("Select", "Remove watched (N)"), a **`SelectRow`** per video while
   `several.selecting`, and **`RemoveSeveralPanel`** (the question, the bar and the notice at the
   bottom of the screen: leave room there, `pb-40`).
+- **What it returns**: your screen uses `selecting`, `chosen`, `watched`, `running` (not null: rows
+  are disabled) and `toggle`. The rest is for the buttons and the panel only, and can change.
 - **At most 50 at once** (`MAX_BATCH`); the page says how many are left for another time.
 - **One result per video asked for**: `removed`, `already_gone` (counts as removed, but Undo
   doesn't bring it back), `failed` with a `reason`, or `not_tried` when `stopped` says what ended
@@ -285,11 +287,19 @@ const several = useRemoveSeveral({
   (an `ApiError` with a reason).
 - **The page changes by the results**, through `change`. It isn't read again, because a source can
   still answer with the old list. Undo stays until the next batch or until the page is left.
-- **Undo** gets back what `remove` answered, so put an id of yours in it. If you note each video's
+- **Undo** gets what `remove` answered. When only some came back, a second Undo gets what the
+  first Undo answered (`restored` and `failed`), not the removal's results. So put an id of yours
+  in **both** answers, keep what the batch removed under it on your server, and answer for the
+  whole batch each time: a video that is back already is `restored`. If you note each video's
   position as it goes, put the last removed back first: only that order gets them all in place.
+- **Both must be safe to receive twice**: a browser can send a POST again when a connection drops.
+  A video the first request removed is `already_gone`, one that is back is `restored`, and
+  nothing is put back twice.
 - **`progress`** is asked once a second ("Removing 3/10…"), and after a 502 or 504 until it's `null`;
   then the list is read again. A source that removes them in one call leaves it out: the page
-  says "Removing 10…", and reads the list again at once when an answer is lost.
+  says "Removing 10…". When no answer comes (the connection dropped, or a 5xx without a
+  reason), it says that some may have changed, reads the list again at once, and offers no Undo.
+  So give a refusal of yours a reason.
 - **`reasons`**: `{ [code]: { text, short, settings?, overForToday? } }` in the viewer's language.
   `text` is a sentence for when nothing changed, `short` goes in "3 couldn't be removed (…)",
   `settings` is a page of the app that helps, and with `overForToday` a stopped Undo isn't
