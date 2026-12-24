@@ -18,12 +18,13 @@ export function extensionSource(params: URLSearchParams, from: ExtensionPlayerSo
   return from.find((s) => !RESERVED_PARAMS.includes(s.param) && params.get(s.param))
 }
 
-/** An address of this app in full, or null. In full, because the path of "https://<here>//other"
+/** A page of this app, its address in full, or null (a blob: address has its page's origin
+ * too). In full, because the path of "https://<here>//other"
  * alone would lead to another host. */
 export function addressHere(href: string): string | null {
   try {
     const url = new URL(href, window.location.origin)
-    return url.origin === window.location.origin ? url.href : null
+    return /^https?:$/.test(url.protocol) && url.origin === window.location.origin ? url.href : null
   } catch {
     return null
   }

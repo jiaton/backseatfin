@@ -222,7 +222,7 @@ it('at the end the player offers the next video of the source, when there is one
 
 it('the next video is played in this app only', async () => {
   const here = window.location.origin
-  for (const elsewhere of ['https://evil.example.org/play', '//evil.example.org/play', '/\\evil.example.org', 'javascript:alert(1)', 'data:text/html,x', 'http://'])
+  for (const elsewhere of ['https://evil.example.org/play', '//evil.example.org/play', '/\\evil.example.org', 'javascript:alert(1)', 'data:text/html,x', 'http://', `blob:${here}/0b7c`])
     expect(addressHere(elsewhere), elsewhere).toBeNull()
   expect(addressHere('/play?example=second&back=%2Fexample')).toBe(`${here}/play?example=second&back=%2Fexample`)
   // In full: its path alone would be "//evil.example.org", another host.
