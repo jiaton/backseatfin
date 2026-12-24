@@ -74,6 +74,10 @@ Keep it quick, with no network: the server isn't up yet.
   data, `Depends(require_owner)` for the owner only. Answer 401 or 403 only for a wrong
   credential of BackseatFin itself; the reverse proxy may ban on them
   ([why](reverse-proxy.md)). What another service refused is a 409 or 503.
+- **Per-profile accounts**: a resolver finds the profile that's watching in
+  `viewer.profile_id`. Never trust a profile id from the request. It's `None` for someone
+  signed in to Emby only (the Emby car host): refuse with `SourceUnavailableError` if the
+  source needs an account.
 - **Tables**: SQLModel classes imported by the package are created at startup. Start their
   names with your extension's name, and add a `profile_id` to what belongs to a profile.
   There's no migration tool: a new column on a table that exists is yours to add.

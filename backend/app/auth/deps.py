@@ -55,7 +55,7 @@ def is_valid(p: Principal | None) -> bool:
 
 
 def viewer_for(p: Principal) -> Viewer:
-    return Viewer(emby_token=p.emby_token, emby_user_id=p.emby_user_id)
+    return Viewer(emby_token=p.emby_token, emby_user_id=p.emby_user_id, profile_id=p.profile_id)
 
 
 def claimant_for(p: Principal) -> Claimant:

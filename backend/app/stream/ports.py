@@ -154,10 +154,13 @@ class Claimant:
 class Viewer:
     """Whose credentials a resolver should use. emby_token None = the server's own key
     (a BackseatFin device session rather than an Emby login); emby_user_id enables
-    per-user data such as the resume position."""
+    per-user data such as the resume position. profile_id: the signed-in profile (the API
+    key's is the owner's), None for an Emby player session. A source with per-profile accounts
+    reads the profile here; never trust a profile id from the request."""
 
     emby_token: str | None = None
     emby_user_id: str | None = None
+    profile_id: int | None = None
 
 
 @dataclass

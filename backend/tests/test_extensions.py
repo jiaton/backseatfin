@@ -15,6 +15,7 @@ from sqlmodel import Session, create_engine, select
 import app.container as container
 import app.core.db as db
 import app.extensions as extensions
+import app.stream.routes as stream_routes
 import app.tube.worker as worker
 from app.core import secrets
 from app.core.config import Settings
@@ -22,7 +23,7 @@ from app.core.db import get_session
 from app.core.image_hosts import ImageHosts
 from app.extensions import ExtensionContext, ExtensionHost, load_extensions
 from app.main import app as real_app
-from app.stream.ports import Claimant, OutputFormat, StreamRequest, UnknownSourceError, Viewer
+from app.stream.ports import Claimant, OutputFormat, ResolvedInput, StreamRequest, StreamSpec, UnknownSourceError, Viewer
 from app.stream.service import StreamService
 from app.tube.worker import FeedRefreshLoop
 from tests.example_extension import ExampleWatched  # its table: in the fixtures' schema too
@@ -124,6 +125,30 @@ def test_its_source_plays(host, install):
     assert (spec.input_url, spec.start_seconds) == ("https://media.example.com/a1.mp4", 5)
     with pytest.raises(UnknownSourceError):
         _play(host.streams, "other:a1")
+
+
+def test_a_source_learns_the_signed_in_profile_never_one_from_the_request(host, owner_client, owner, monkeypatch):
+    seen = []
+
+    class Resolver:
+        async def resolve(self, source_id, request, viewer, output):
+            seen.append(viewer.profile_id)
+            return ResolvedInput(StreamSpec(input_url="https://media.example.com/a1.mp4", output=output))
+
+    class Emby:
+        async def verify_user_token(self, token, user_id):
+            return True
+
+    host.streams.add_resolver("example", Resolver())
+    monkeypatch.setattr(stream_routes, "stream_service", host.streams)
+    monkeypatch.setattr(container.auth_service, "_emby_verifier", Emby())
+    phone, friend = add_friend(owner_client)  # signed in with a device cookie
+    car = TestClient(real_app)
+    assert car.post("/api/auth/player-session", json={"emby_token": "good-emby-token", "emby_user_id": "u1"}).status_code == 204
+    for browser in (phone, owner_client, car):
+        with browser.websocket_connect(f"/api/stream/ws?source=example:a1&profile_id={owner}") as ws:
+            assert ws.receive_bytes() == b"ts"
+    assert friend != owner and seen == [friend, owner, None]
 
 
 def test_its_image_host_is_allowed(host, install):
