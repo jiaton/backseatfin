@@ -71,12 +71,12 @@ function List({ list, reasons }: { list: VideoList<ExampleVideo>; reasons: Reaso
 
 function One({ id, title, reasons }: { id: string; title: string; reasons: Reasons }) {
   const s = useExampleStrings()
-  const { remove, undo } = useExampleRemoval(id)
+  const { remove, undo, reread } = useExampleRemoval(id)
   return (
     <>
       <Title>{title}</Title>
       <div className="flex flex-wrap gap-3">
-        <RemoveOne playlist={s.list} note={s.note} reasons={reasons} remove={remove} undo={undo} />
+        <RemoveOne playlist={s.list} note={s.note} reasons={reasons} remove={remove} undo={undo} reread={reread} />
       </div>
     </>
   )

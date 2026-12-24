@@ -35,6 +35,9 @@ export function RemoveFromPlaylist({ videoId, videoTitle, playlistId }: { videoI
       reasons={googleReasons(t)}
       remove={() => remove(playlistId, videoId)}
       undo={undo}
+      reread={() => {
+        for (const queryKey of [tubeKeys.video(videoId), tubeKeys.playlist(playlistId), tubeKeys.home]) void qc.invalidateQueries({ queryKey })
+      }}
       playlistOf={(removal) => removal.playlist_title}
       onError={(e) => {
         // Not the account's after all: the page reads again (and the button goes).

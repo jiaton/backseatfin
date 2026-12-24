@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { ApiError, errorReason, isGatewayError } from '@/lib/api/client'
+import { errorReason, isGatewayError } from '@/lib/api/client'
 
 import { type Batch, MAX_BATCH, removedCount, summarize, toPutBack, type VideoList, withoutVideos, withVideosBack } from './batch'
+import { isLost } from './words'
 
 const PROGRESS_MS = 1000
 
@@ -46,9 +47,6 @@ export type Outcome<B extends Batch = Batch> =
   /** `undo`: it was putting this batch back. `lost`: no answer came, so what it did isn't
    * known. The list is read again: once the server is done with it (`followed`), or at once. */
   | { kind: 'error'; error: unknown; undo?: B; lost?: 'followed' | 'reread' }
-
-/** Not an answer of the source's: the connection dropped, or something on the way gave up. */
-const isLost = (error: unknown) => !(error instanceof ApiError) || (error.status >= 500 && !error.reason)
 
 /** Removing several videos on a list's page: choosing them, the question, the work, what came
  * of it and its Undo (one batch at a time; gone with the page). For RemoveSeveralButtons,

@@ -174,6 +174,8 @@ const en = {
   removingAll: 'Removing {n}…',
   restoringAll: 'Putting back {n}…',
   batchLost: 'No answer came from the server: some of the videos may have been changed. This is the list as it is now.',
+  removeLost: 'No answer came from the server: the video may have been removed.',
+  undoLost: 'No answer came from the server: the video may be back in the playlist.',
   reasonUnknown: 'reason unknown',
 } as const
 export type Key = keyof typeof en
@@ -339,6 +341,8 @@ const zh: Record<Key, string> = {
   removingAll: '正在移除 {n} 个…',
   restoringAll: '正在放回 {n} 个…',
   batchLost: '没有收到服务器的回应，部分视频可能已经改动。这里显示的是现在的列表。',
+  removeLost: '没有收到服务器的回应，视频可能已经移除。',
+  undoLost: '没有收到服务器的回应，视频可能已经放回播放列表。',
   reasonUnknown: '原因未知',
 }
 
@@ -505,6 +509,8 @@ const es: Record<Key, string> = {
   removingAll: 'Quitando {n}…',
   restoringAll: 'Devolviendo {n}…',
   batchLost: 'No llegó respuesta del servidor: puede que algunos vídeos hayan cambiado. Esta es la lista tal como está ahora.',
+  removeLost: 'No llegó respuesta del servidor: puede que el vídeo se haya quitado.',
+  undoLost: 'No llegó respuesta del servidor: puede que el vídeo esté de nuevo en la lista.',
   reasonUnknown: 'motivo desconocido',
 }
 
@@ -671,6 +677,8 @@ const ja: Record<Key, string> = {
   removingAll: '{n} 件を削除中…',
   restoringAll: '{n} 件を戻しています…',
   batchLost: 'サーバーから応答がありませんでした。一部の動画は変更された可能性があります。表示しているのは現在のリストです。',
+  removeLost: 'サーバーから応答がありませんでした。動画は削除された可能性があります。',
+  undoLost: 'サーバーから応答がありませんでした。動画は再生リストに戻っている可能性があります。',
   reasonUnknown: '理由不明',
 }
 
@@ -837,6 +845,8 @@ const ko: Record<Key, string> = {
   removingAll: '{n}개 삭제 중…',
   restoringAll: '{n}개 되돌리는 중…',
   batchLost: '서버에서 응답이 오지 않았습니다. 일부 동영상은 변경되었을 수 있습니다. 지금 보이는 것이 현재 목록입니다.',
+  removeLost: '서버에서 응답이 오지 않았습니다. 동영상이 삭제되었을 수 있습니다.',
+  undoLost: '서버에서 응답이 오지 않았습니다. 동영상이 재생목록에 다시 들어갔을 수 있습니다.',
   reasonUnknown: '이유를 알 수 없음',
 }
 
@@ -1003,6 +1013,8 @@ const de: Record<Key, string> = {
   removingAll: '{n} werden entfernt…',
   restoringAll: '{n} werden zurückgelegt…',
   batchLost: 'Vom Server kam keine Antwort: Einige Videos wurden möglicherweise geändert. Das ist die Liste, wie sie jetzt ist.',
+  removeLost: 'Vom Server kam keine Antwort: Das Video wurde möglicherweise entfernt.',
+  undoLost: 'Vom Server kam keine Antwort: Das Video ist möglicherweise wieder in der Playlist.',
   reasonUnknown: 'Grund unbekannt',
 }
 

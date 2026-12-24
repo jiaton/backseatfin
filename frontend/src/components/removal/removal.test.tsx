@@ -217,7 +217,7 @@ it('no answer, with progress: followed until it is over, then read again', async
 it('one video: asks, removes, and Undo gets the answer back', async () => {
   const one = vi.fn(async () => ({ slot: 3, name: 'The Shelf' }))
   const back = vi.fn(async () => {})
-  show(<RemoveOne playlist="My shelf" note="“A” goes." reasons={reasons} remove={one} undo={back} playlistOf={(r) => r.name} />)
+  show(<RemoveOne playlist="My shelf" note="“A” goes." reasons={reasons} remove={one} undo={back} reread={reread} playlistOf={(r) => r.name} />)
   tap('Remove from My shelf')
   expect(within(screen.getByRole('dialog', { name: 'Remove from My shelf?' })).getByText('“A” goes.')).toBeTruthy()
   expect(one).not.toHaveBeenCalled()
@@ -229,12 +229,57 @@ it('one video: asks, removes, and Undo gets the answer back', async () => {
 })
 
 it('one video that stays: why, and the button is still there', async () => {
-  show(<RemoveOne playlist="My shelf" reasons={reasons} remove={() => Promise.reject(new ApiError(409, 'x', 'locked'))} undo={async () => {}} onError={onError} />)
+  show(<RemoveOne playlist="My shelf" reasons={reasons} remove={() => Promise.reject(new ApiError(409, 'x', 'locked'))} undo={async () => {}} reread={reread} onError={onError} />)
   tap('Remove from My shelf')
   yes()
   expect((await screen.findByRole('alert')).textContent).toBe('The shelf is locked.')
   expect(screen.getByRole('button', { name: 'Remove from My shelf' })).toBeTruthy()
   expect(onError).toHaveBeenCalledTimes(1)
+  expect(reread).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['the connection drops', () => new TypeError('Failed to fetch')],
+  ['a bare 500', () => new ApiError(500, 'Internal Server Error')],
+])('one video and %s: says it may be gone, or back, reads again, and that Undo is over', async (_, error) => {
+  const one = vi.fn(async () => 'slot 3')
+  const back = vi.fn(async () => {})
+  one.mockRejectedValueOnce(error())
+  back.mockRejectedValueOnce(error())
+  show(<RemoveOne playlist="My shelf" reasons={reasons} remove={one} undo={back} reread={reread} />)
+  tap('Remove from My shelf')
+  yes()
+  expect((await screen.findByRole('alert')).textContent).toBe('No answer came from the server: the video may have been removed.')
+  expect(reread).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+
+  tap('Remove from My shelf')
+  yes()
+  await screen.findByText('Removed from My shelf')
+  expect(screen.queryByRole('alert')).toBeNull()
+  tap('Undo')
+  expect((await screen.findByRole('alert')).textContent).toBe('No answer came from the server: the video may be back in the playlist.')
+  expect(reread).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+
+  tap('Remove from My shelf')
+  yes()
+  await screen.findByText('Removed from My shelf')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('one video, and Undo is refused: why, and it can be tried again', async () => {
+  const back = vi.fn(async () => {})
+  back.mockRejectedValueOnce(new ApiError(503, 'x', 'locked'))
+  show(<RemoveOne playlist="My shelf" reasons={reasons} remove={async () => 1} undo={back} reread={reread} />)
+  tap('Remove from My shelf')
+  yes()
+  await screen.findByText('Removed from My shelf')
+  tap('Undo')
+  expect((await screen.findByRole('alert')).textContent).toBe('The shelf is locked.')
+  expect(reread).not.toHaveBeenCalled()
+  tap('Undo')
+  await screen.findByRole('button', { name: 'Remove from My shelf' })
 })
 
 it('the switch shows what was asked, and goes back when the source says no', async () => {

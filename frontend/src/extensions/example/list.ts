@@ -81,6 +81,7 @@ export function useExampleRemoval(id: string) {
       await answer(null)
       set(before)
     },
+    reread: () => void qc.invalidateQueries({ queryKey: KEY }),
   }
 }
 

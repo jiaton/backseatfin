@@ -306,6 +306,8 @@ const several = useRemoveSeveral({
   offered again. A code without words is said as "reason unknown". `errorText` gives the sentence
   for a message of your own.
 - **`RemoveOne`**: "Remove from <list>" on a video's page, asked once, with Undo for 5 seconds.
+  When no answer comes (as above), it says the video may have been removed, or may be back, calls
+  your `reread`, and doesn't offer that Undo again.
 - **`RemoveAfterPlaySwitch`**: the "Remove videos after watching" switch. What it does is up to your
   server half.
 
