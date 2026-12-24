@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react' // types only: the player loads the extensions' module too
 
+import type { components } from '@/lib/api/schema'
 import type { EngineKind } from '@/player/engines/types'
 import type { Lang } from '@/player/i18n'
 import type { PlaybackSource } from '@/player/source'
@@ -22,6 +23,20 @@ export interface HomeSource {
   label: string | ((lang: Lang) => string)
   /** The source's home screen: a path one of its routes matches. */
   homePath: string
+  /** Its videos sent from a phone (the server half's link resolver names this `id` as their
+   * `source`). Without it they're only listed on the phone. */
+  inbox?: InboxHooks
+}
+
+/** A video sent from a phone, as the server's link resolver described it. */
+export type InboxVideo = components['schemas']['InboxVideoOut']
+
+/** Where the car's banner and "From your phone" row lead. */
+export interface InboxHooks {
+  /** Its player URL: /play?<param>=<item>. The app adds the way back. */
+  play: (video: InboxVideo) => string
+  /** Its page in the app: a path one of the routes matches. */
+  open: (video: InboxVideo) => string
 }
 
 export interface ScreenProps {

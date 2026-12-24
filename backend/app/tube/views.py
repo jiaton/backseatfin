@@ -8,7 +8,7 @@ from sqlmodel import Session
 
 from app.container import google_service, tube_history
 from app.tube.google_reads import NeedsGoogle, needs_google, visible_title
-from app.tube.models import Channel, FeedVideo, Playlist, PlaylistItem, ProfileInbox, ProfileWatched
+from app.tube.models import Channel, FeedVideo, Playlist, PlaylistItem, ProfileWatched
 from app.tube.ports import TubeBlockedError, TubeUnavailableError, VideoCard
 from app.tube.schemas import TubeBlockedDetail, TubeBlockedOut, TubeChannelCardOut, TubePlaylistCardOut, TubeVideoCardOut
 from app.tube.service import BLOCKED_REASON, InvalidIdError
@@ -55,7 +55,7 @@ def cards(session: Session, profile_id: int, videos: Iterable[VideoCard]) -> lis
 
 
 def stored(
-    session: Session, profile_id: int, row: ProfileWatched | ProfileInbox | FeedVideo | PlaylistItem,
+    session: Session, profile_id: int, row: ProfileWatched | FeedVideo | PlaylistItem,
 ) -> TubeVideoCardOut:
     return TubeVideoCardOut(
         id=row.video_id, title=row.title, channel_id=row.channel_id, channel_name=row.channel_name,

@@ -25,8 +25,8 @@ const server = setupServer(
       recommended: [],
     }),
   ),
-  http.get('*/api/tube/inbox', () =>
-    HttpResponse.json({ items: [{ video: card('vid00000005', 'Sent over from the phone'), sent_at: '2026-11-30T10:00:00Z', dismissed: true }], cursor: 7 }),
+  http.get('*/api/inbox', () =>
+    HttpResponse.json({ items: [{ video: { source: 'youtube', ...card('vid00000005', 'Sent over from the phone') }, sent_at: '2026-11-30T10:00:00Z', dismissed: true }], cursor: 7 }),
   ),
   http.post('*/api/tube/history/:id/hide', ({ params }) => {
     hidden.push(String(params.id))
@@ -94,7 +94,7 @@ it('a private playlist has a badge, and says what it needs from Google, also wit
         ],
       }),
     ),
-    http.get('*/api/tube/inbox', () => HttpResponse.json({ items: [], cursor: 0 })),
+    http.get('*/api/inbox', () => HttpResponse.json({ items: [], cursor: 0 })),
   )
   show()
   const region = (name: string) => within(screen.getByRole('region', { name }))

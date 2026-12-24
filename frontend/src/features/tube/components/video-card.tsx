@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { Link } from '@/components/ui/link'
 import { cn } from '@/lib/utils'
@@ -12,10 +13,13 @@ import { VideoMeta } from './video-meta'
 
 /** A video in a grid or a shelf: picture, two lines of title, then channel and stats.
  * With `onHide`, an × on the picture (next to the link, not inside it). */
-export function VideoCard({ video, showChannel = true, list, onHide, className }: {
+export function VideoCard({ video, showChannel = true, list, href, badge, onHide, className }: {
   video: Video
   showChannel?: boolean
   list?: string
+  /** Where it leads, when that isn't YouTube's video page. */
+  href?: string
+  badge?: ReactNode
   onHide?: () => void
   className?: string
 }) {
@@ -23,8 +27,9 @@ export function VideoCard({ video, showChannel = true, list, onHide, className }
   const seed = useSeedCard()
   return (
     <div className={cn('relative min-w-0', className)}>
-      <Link href={videoPath(video.id, list)} onClick={() => seed(video)} className="group flex min-w-0 flex-col gap-2 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <Link href={href ?? videoPath(video.id, list)} onClick={href ? undefined : () => seed(video)} className="group flex min-w-0 flex-col gap-2 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <Thumbnail video={video} />
+        {badge}
         <h3 className="line-clamp-2 text-base leading-snug font-medium group-active:text-muted-foreground">{video.title}</h3>
         <VideoMeta video={video} showChannel={showChannel} />
       </Link>

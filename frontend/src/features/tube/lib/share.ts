@@ -5,8 +5,12 @@ export function firstLink(text: string): string | undefined {
   return URL_IN_TEXT.exec(text)?.[0]
 }
 
-/** What a share target opening of /send carries: `url` when the sharing app fills it,
- * else `text` (YouTube puts the link there), else nothing. */
+/** What a share target opening of /send carries. Apps put the link in `url`, `text`
+ * (YouTube) or even `title`: every one with a link in it, else the first that says anything. */
 export function sharedText(params: URLSearchParams): string {
-  return (params.get('url') || params.get('text') || '').trim()
+  const given = ['url', 'text', 'title'].map((k) => (params.get(k) ?? '').trim()).filter(Boolean)
+  const links = given.filter(firstLink)
+  // A link that another field repeats is there once.
+  const once = links.filter((s, i) => !links.some((o, j) => j !== i && o.includes(s) && (o !== s || j < i)))
+  return once.join(' ') || given[0] || ''
 }

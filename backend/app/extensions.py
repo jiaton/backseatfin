@@ -24,6 +24,8 @@ from app.core.db import REMOVED_TABLES
 from app.core.image_hosts import ImageHosts
 from app.core.secrets import parse_key
 from app.failure import place
+from app.inbox.links import Links
+from app.inbox.ports import LinkResolver
 from app.stream.ports import SourceResolverPort
 from app.stream.service import StreamService
 from app.tube.worker import FeedRefreshLoop, RefreshStep
@@ -34,8 +36,10 @@ GROUP = "backseatfin.extensions"
 _KIND = re.compile(r"[a-z][a-z0-9_-]*")
 
 ProfileRemovedHook = Callable[[Session, int], Awaitable[None]]
-# Per hook: the owner is waiting, and a reverse proxy gives up on the request after 60 s.
+# Per hook, and all of them together: the owner is waiting, and a reverse proxy gives up on
+# the request after 60 s. Code that blocks the event loop isn't interrupted.
 HOOK_TIMEOUT_S = 20
+HOOKS_TIMEOUT_S = 40
 
 
 class ProfileDataError(Exception):
@@ -50,15 +54,18 @@ class ExtensionHost:
     streams: StreamService
     image_hosts: ImageHosts
     refresh_loop: FeedRefreshLoop
+    links: Links
     # (extension name, hook)
     profile_removed: list[tuple[str, ProfileRemovedHook]] = field(default_factory=list)
 
     async def forget_profile(self, session: Session, profile_id: int) -> None:
         """Run every removal hook, each committed by itself. ProfileDataError at the first
         that fails: the caller keeps the profile, and all of them run again next time."""
+        now = asyncio.get_running_loop().time
+        deadline = now() + HOOKS_TIMEOUT_S
         for name, hook in self.profile_removed:
             try:
-                async with asyncio.timeout(HOOK_TIMEOUT_S):
+                async with asyncio.timeout_at(min(deadline, now() + HOOK_TIMEOUT_S)):
                     await hook(session, profile_id)
                 session.commit()
             except Exception as e:
@@ -72,16 +79,14 @@ class ExtensionHost:
 
 class ExtensionContext:
     """What `register` gets. Each call is checked at once (a ValueError says what's wrong)
-    and applied together with the others when `register` returns.
-
-    Not here yet: turning a pasted or sent link into an extension's video (the app's `/link`
-    and `/send`). It belongs in this class, next to add_resolver."""
+    and applied together with the others when `register` returns."""
 
     def __init__(self, name: str, host: ExtensionHost) -> None:
         self.name = name
         self._host = host
         self._router = APIRouter(prefix="/api")
         self._resolvers: dict[str, SourceResolverPort] = {}
+        self._link_resolvers: list[LinkResolver] = []
         self._image_hosts: list[str] = []
         self._refresh_steps: list[tuple[str, RefreshStep]] = []
         self._profile_removed: list[ProfileRemovedHook] = []
@@ -112,6 +117,11 @@ class ExtensionContext:
             raise ValueError(f"the source kind {kind!r} exists already")
         self._resolvers[kind] = resolver
 
+    def add_link_resolver(self, resolver: LinkResolver) -> None:
+        """Which of this source's videos a link sent to the car is (app.inbox.ports). Asked
+        after YouTube's, for every link in the text."""
+        self._link_resolvers.append(resolver)
+
     def add_image_hosts(self, *patterns: str) -> None:
         """Hosts the image proxy (/api/tube/image) may fetch: "img.example.com", or
         "*.example.com" for every host under it."""
@@ -126,7 +136,7 @@ class ExtensionContext:
     def on_profile_removed(self, hook: ProfileRemovedHook) -> None:
         """`async hook(session, profile_id)`: delete everything kept for this profile. Runs
         just before the profile itself goes, with its devices signed out already, and is
-        committed after it returns. If it raises or takes over HOOK_TIMEOUT_S, the profile
+        committed after it returns. If it raises or takes too long (HOOK_TIMEOUT_S), the profile
         stays, so removing it can be tried again: profile ids are used again, and rows left
         behind would be the next friend's. So it has to be safe to run twice."""
         self._profile_removed.append(hook)
@@ -136,6 +146,8 @@ class ExtensionContext:
             app.include_router(self._router)
         for kind, resolver in self._resolvers.items():
             self._host.streams.add_resolver(kind, resolver)
+        for link_resolver in self._link_resolvers:
+            self._host.links.add(self.name, link_resolver)
         self._host.image_hosts.register(*self._image_hosts)
         for name, step in self._refresh_steps:
             self._host.refresh_loop.add_step(name, step)

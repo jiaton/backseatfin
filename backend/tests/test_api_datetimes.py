@@ -9,8 +9,8 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from app.core.types import UTC, as_utc
+from app.inbox.schemas import InboxItemOut, InboxVideoOut
 from app.main import app
-from app.tube.schemas import TubeInboxItemOut, TubeVideoCardOut
 from tests.profile_helpers import add_friend
 from tests.test_tube_service import VID
 
@@ -87,16 +87,16 @@ def test_a_naive_value_goes_out_as_utc_with_its_offset():
     # How a datetime reaches a response today is aware (SQLModel's UTCDateTime column
     # type, aware parsers); this is what stops a naive one (a plain DateTime column, a
     # SQLModel change, a value built by hand) from going out as browser-local time.
-    item = TubeInboxItemOut(video=TubeVideoCardOut(id=VID, title="A made-up video"), sent_at=datetime(2026, 11, 30, 8, 40), dismissed=False)
+    item = InboxItemOut(video=InboxVideoOut(source="youtube", id=VID, title="A made-up video"), sent_at=datetime(2026, 11, 30, 8, 40), dismissed=False)
     assert '"sent_at":"2026-11-30T08:40:00Z"' in item.model_dump_json()
 
 
 def test_returned_timestamps_carry_their_offset(owner_client):
     phone, _ = add_friend(owner_client)
-    sent = phone.post("/api/tube/send", json={"url": f"https://youtu.be/{VID}"})
+    sent = phone.post("/api/inbox/send", json={"url": f"https://youtu.be/{VID}"})
     assert sent.status_code == 200
     # Read back from SQLite (naive there), not just echoed from memory.
-    stamp = phone.get("/api/tube/inbox").json()["items"][0]["sent_at"]
+    stamp = phone.get("/api/inbox").json()["items"][0]["sent_at"]
     assert stamp.endswith(("Z", "+00:00")), stamp
     devices = owner_client.get("/api/auth/devices").json()
     assert devices and all(d["last_seen_at"].endswith(("Z", "+00:00")) for d in devices), devices

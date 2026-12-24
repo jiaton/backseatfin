@@ -1,4 +1,4 @@
-"""Send to car: a phone sends a YouTube video to its profile; the profile's cars show it
+"""Send to car: a phone sends a video (links.py) to its profile; the profile's cars show it
 (a banner, and the "From your phone" row on home).
 
 The car long-polls (`wait`): it returns at once when the profile has something newer
@@ -11,10 +11,10 @@ import asyncio
 from collections.abc import Sequence
 from datetime import datetime, timezone
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, delete, select
 
-from app.tube.models import ProfileInbox, utcnow
-from app.tube.ports import VideoCard
+from app.inbox.models import ProfileInbox, utcnow
+from app.inbox.ports import LinkCard
 
 INBOX_SIZE = 10
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
@@ -38,14 +38,18 @@ class Inbox:
             .order_by(col(ProfileInbox.sent_at).desc()).limit(INBOX_SIZE)
         ).all()
 
-    def send(self, session: Session, profile_id: int, card: VideoCard) -> ProfileInbox:
-        """Sending a video again brings it back to the top (and its banner back)."""
+    def send(self, session: Session, profile_id: int, card: LinkCard) -> ProfileInbox:
+        """Sending a video again, or another part of it, brings it back to the top (and its
+        banner back)."""
         row = session.get(ProfileInbox, (profile_id, card.id)) or ProfileInbox(
             profile_id=profile_id, video_id=card.id, title=card.title,
         )
         row.title = card.title
+        row.source = card.source
+        row.part = card.part
         row.channel_id = card.channel_id
-        row.channel_name = card.channel_name
+        row.channel_name = card.channel
+        row.thumbnail_url = card.thumbnail_url
         row.duration_seconds = card.duration_seconds
         row.sent_at = utcnow()
         row.dismissed_at = None
@@ -68,6 +72,11 @@ class Inbox:
             row.dismissed_at = utcnow()
             session.add(row)
             session.commit()
+
+    def forget(self, session: Session, profile_id: int) -> None:
+        """A removed profile's."""
+        session.exec(delete(ProfileInbox).where(col(ProfileInbox.profile_id) == profile_id))
+        session.commit()
 
     def newer(self, session: Session, profile_id: int, after: int) -> list[ProfileInbox]:
         return [r for r in self.items(session, profile_id) if cursor_of(r.sent_at) > after]

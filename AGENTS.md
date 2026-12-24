@@ -125,7 +125,7 @@ job (when deploy-pages says "No artifacts named github-pages", re-run just that 
 Domains: `auth/` (device cookies, pairing, profiles and invites, Emby player sessions), `tube/` (YouTube
 browsing, the local library, followed playlists, recommendations, the
 `youtube` stream resolver), `emby/` (playback info, progress reports, and the `emby`
-stream resolver), `stream/` (resolver dispatch + ffmpeg). Per domain: `routes.py` → `service.py` → `ports.py` (Protocol) ←
+stream resolver), `inbox/` (Send to car), `stream/` (resolver dispatch + ffmpeg). Per domain: `routes.py` → `service.py` → `ports.py` (Protocol) ←
 `adapter.py` (the only file importing yt_dlp, calling Emby over HTTP, or running
 ffmpeg; `tube/` has two: `adapter.py` = yt-dlp, `web_adapter.py` = httpx for RSS feeds,
 images and stream-URL checks; and `google_adapter.py` = httpx for Google's OAuth and
@@ -155,17 +155,17 @@ the purpose and the profile id as associated data).
 
 **Extensions** (`app/extensions.py`, `docs/extensions.md`): installed packages with an entry
 point in `backseatfin.extensions`, loaded at the end of `main.py` (services exist, tables not
-yet): `register(ctx)` adds a router under `/api`, a resolver, image hosts, a refresh step, a
-profile-removal hook. Applied only when the whole `register` succeeded; a failing one is
+yet): `register(ctx)` adds a router under `/api`, a resolver, a link resolver, image hosts, a
+refresh step, a profile-removal hook. Applied only when the whole `register` succeeded; a failing one is
 logged (type and place, never the message: `app/failure.py`) and skipped, and its tables and
 mapped classes are taken out of the shared metadata, or they'd stop `init_db` or every query;
 one whose tables can't be created is skipped too (`_NewModels`). `container.extension_host` is
 what they plug into. Removing a profile signs it out first (devices, invite), then runs the
-removal hooks (20 s each); a failing one answers 503 and keeps the profile, signed out: SQLite
+removal hooks (20 s each, 40 s together); a failing one answers 503 and keeps the profile, signed out: SQLite
 uses profile ids again, so left-over rows would be the next friend's. **Stable for
 extensions**, a change needs a line in the release notes: `app.extensions`, `app.auth.deps`,
 `app.core.db`, `app.core.secrets`, `app.core.types`, `app.core.image_hosts`,
-`app.stream.ports`, `app.stream.choice`, and the frontend list in the doc. In the
+`app.inbox.ports`, `app.stream.ports`, `app.stream.choice`, and the frontend list in the doc. In the
 frontend they're built in: `virtual:bsf-extensions` (an alias in `vite.config.ts`, a path in
 `tsconfig.app.json`) is `src/extensions/none.ts` unless `BSF_EXTENSIONS` names a module. The
 app (`src/extensions/slots.tsx`, `components/source-switch.tsx`) and the player
@@ -206,7 +206,7 @@ device cookies (devices re-pair). Pairings, player sessions and the invite failu
 count are in memory by design.
 
 - **Per profile** (`tube/models.py`, key `(profile_id, …)`): `ChannelFollow`,
-  `PlaylistFollow` (+ `remove_after_play`), `ProfileWatched`, `ProfileSearch`, `ProfileInbox`,
+  `PlaylistFollow` (+ `remove_after_play`), `ProfileWatched`, `ProfileSearch`, `ProfileInbox` (`inbox/models.py`),
   `GoogleAccount` (key `profile_id`), `PlaylistRemoval`. **Shared**
   (fetched once, whoever follows): `Channel`/`Playlist` (name, title, refresh state),
   `FeedVideo`, `PlaylistItem`. A profile's feed = `FeedVideo` joined with its
@@ -304,28 +304,39 @@ count are in memory by design.
   → the best other video, transcoded. Live streams: see below.
 - **Following by link**: Settings → Following has a field for a playlist or channel
   link (`useFollowLink`: `/link`, then the follow call); a video link is refused.
-- **Send to car** (`tube/inbox.py`, `inbox_routes.py`; docs/profiles.md): `POST /send
-  {url}` (a video link, or shared text with one) → the profile's `ProfileInbox`
-  (newest 10); `GET /inbox`; `GET /inbox/wait?after=<cursor>` long poll ≤ 25 s, woken
-  per profile by an `asyncio.Event` made on the running loop, holding no DB connection
-  while it waits; `POST /inbox/{id}/dismiss`. The PWA manifest
+- **Send to car** (`app/inbox/`, for every source; docs/profiles.md): `POST /api/inbox/send
+  {url}` (a video link, or shared text with links) → the profile's `ProfileInbox` (newest 10;
+  `source`, `part` and all the car draws are in the row); `/resolve` = the phone's preview;
+  `GET /api/inbox`; `/wait?after=<cursor>` long poll ≤ 25 s, woken per profile by an
+  `asyncio.Event` made on the running loop, holding no DB connection while it waits;
+  `/{id}/dismiss`. `inbox/links.py: Links` finds the video: YouTube's resolver
+  (`tube/links.py`; its errors come through as they are) over all links, then each extension's
+  (`add_link_resolver`, 8 s each, a failing one is skipped). The row's key has no source, so
+  an extension's id that looks like YouTube's is refused there. 422 `{reason}`: `no_link`,
+  `not_video`, `failed`.
+  **`/api/tube/send` and `/api/tube/inbox…` are aliases for one release** (`tube/inbox_routes.py`,
+  not in the schema): open cars run old JavaScript. YouTube's videos only, with the cursor
+  of all. Remove them in the release after the next one.
+  The PWA manifest
   (`public/manifest.webmanifest`) makes the app a share target (`GET /send?title&text&url`,
   YouTube puts the link in `text`); no service worker (Chrome ≥ 108 installs from the
   menu without one).
   - Phone: `/send` (`tube-send-screen.tsx`, opened by the share target or with a pasted
-    link): the video first (`/link`, then its card), one big "Send to car", the link
-    field, "Sent recently" (from `/inbox`: waiting / seen in the car). The 422 reasons
+    link): the video first (`/resolve`, 0.4 s after typing stops), with its
+    source and part when it isn't YouTube's (`SourceBadge`), one big "Send to car", the link
+    field, "Sent recently" (waiting / seen in the car). The 422 reasons
     are worded by `sendErrorKey`. Signed out, the auth gate signs in at the same
     address, so the shared link survives. The install tip hides in `display-mode:
     standalone`.
   - Car: `CarInbox` (in `App.tsx`, on every car screen, not `/send`, `/settings`,
     `/pair`, `/switch`, `/join` or the player page) runs `lib/inbox-watcher.ts` from
-    `/inbox`'s cursor while the page is visible (`visibilitychange` stops it and aborts the wait). Network/5xx
+    the inbox's cursor while the page is visible (`visibilitychange` stops it and aborts the wait). Network/5xx
     back off 2 s doubling to 60 s; a 4xx ends the loop (a 401 re-checks the session);
     an empty answer under 1 s waits out the second. A new video → the banner at the top
     of the screen (Play / Open / ×, each dismisses); one sent < 15 min before the app
     opened and not dismissed greets it too. Home's "From your phone" row (and chip)
-    after the playlists shows the newest 10, dismissed or not.
+    after the playlists shows the newest 10, dismissed or not. Play and Open go through the
+    video's source (`src/extensions/inbox.ts`); one this build doesn't know isn't shown.
 - **Followed playlists** (`tube/playlists.py`): the way in from the phone without a
   Google sign-in: public and unlisted ones (a profile's own private ones are read with its
   Google account, `Playlist.read_via`, see "Google playlists"). Read with `fresh=True` (no cache) whenever home

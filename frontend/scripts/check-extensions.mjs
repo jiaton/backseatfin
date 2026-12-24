@@ -27,11 +27,19 @@ try {
 const chunks = output.filter((f) => f.type === 'chunk')
 const holding = (file) => chunks.filter((c) => Object.keys(c.modules).includes(path.join(dir, file)))
 const entry = (name) => chunks.find((c) => c.isEntry && c.name === name)
-/** The modules these files load, with their static imports. */
-function loadedBy(files) {
+/** The modules these files load with their static imports; with `later`, also what they
+ * and those import on demand, however deep. The extension's index.ts is where that stops:
+ * its on-demand imports are the app's screens too. */
+function loadedBy(files, later = false) {
   const seen = new Set()
+  const index = holding('index.ts').map((c) => c.fileName)
   const todo = [...files]
-  for (const file of todo) if (!seen.has(file)) (seen.add(file), todo.push(...chunks.find((c) => c.fileName === file).imports))
+  for (const file of todo) {
+    if (seen.has(file)) continue
+    seen.add(file)
+    const c = chunks.find((x) => x.fileName === file)
+    todo.push(...c.imports, ...(later && !index.includes(file) ? c.dynamicImports : []))
+  }
   return chunks.filter((c) => seen.has(c.fileName)).flatMap((c) => Object.keys(c.modules))
 }
 const problems = []
@@ -41,9 +49,9 @@ for (const name of ['main', 'play'])
   if (!loadedBy([entry(name).fileName]).includes(path.join(dir, 'index.ts'))) problems.push(`${name} doesn't load the extension`)
 const isReact = (m) => /node_modules\/react(-dom)?\//.test(m)
 if (loadedBy([entry('play').fileName]).some(isReact)) problems.push('the player loads React')
-// What the player loads later, for a video of the extension (and what that loads later still).
-const source = holding('player-source.ts').flatMap((c) => [c.fileName, ...c.dynamicImports])
-if (loadedBy(source).some(isReact)) problems.push("the extension's player source loads React")
+// What the player loads later, for a video of the extension (and all that loads later still).
+const source = holding('player-source.ts').map((c) => c.fileName)
+if (loadedBy(source, true).some(isReact)) problems.push("the extension's player source loads React")
 if (!output.some((f) => f.fileName.endsWith('.css') && String(f.source).includes('4321px'))) problems.push("the extension's classes have no styles")
 if (problems.length) {
   console.error(problems.join('\n'))

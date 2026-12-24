@@ -17,6 +17,8 @@ from app.emby.adapter import EmbyHttpApi
 from app.emby.service import EmbyPlaybackService
 from app.emby.subtitles import SubtitleCache
 from app.extensions import ExtensionHost
+from app.inbox.links import Links
+from app.inbox.service import Inbox
 from app.stream.adapter import FfmpegTranscoder
 from app.stream.service import StreamService
 from app.tube.adapter import YtDlpTube
@@ -26,8 +28,8 @@ from app.tube.google_batches import PlaylistBatches
 from app.tube.google_removals import PlaylistRemovals
 from app.tube.google_service import GoogleService
 from app.tube.history import TubeHistory, delete_profile_rows
-from app.tube.inbox import Inbox
 from app.tube.library import TubeLibrary
+from app.tube.links import YouTubeLinks
 from app.tube.playlists import PlaylistLibrary
 from app.tube.recommend import Recommender
 from app.tube.service import TubeService
@@ -64,6 +66,8 @@ tube_service = TubeService(YtDlpTube(), HttpTubeWeb(), Path(settings.database_pa
 tube_library = TubeLibrary(tube_service)
 tube_history = TubeHistory()
 inbox = Inbox()
+# Which video a sent link is: YouTube's, then the extensions'.
+links = Links(YouTubeLinks(tube_service))
 recommender = Recommender(tube_service)
 
 
@@ -92,8 +96,9 @@ feed_refresh_loop = FeedRefreshLoop(
 
 
 def _forget_profile_library(session: Session, profile_id: int) -> None:
-    """A removed profile's YouTube library (auth → tube, wired here)."""
+    """A removed profile's YouTube library and inbox (auth → tube and inbox, wired here)."""
     delete_profile_rows(session, profile_id)
+    inbox.forget(session, profile_id)
     tube_library.prune_unfollowed(session)
     playlist_library.prune_unfollowed(session)
     recommender.forget(profile_id)
@@ -131,4 +136,4 @@ stream_service = StreamService(
 )
 
 # Where installed extensions plug in; main.py loads them (app/extensions.py).
-extension_host = ExtensionHost(settings, stream_service, image_hosts, feed_refresh_loop)
+extension_host = ExtensionHost(settings, stream_service, image_hosts, feed_refresh_loop, links)

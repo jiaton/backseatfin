@@ -4,7 +4,7 @@ Shared (fetched once, whoever follows): a channel's or playlist's refresh state
 (`Channel`, `Playlist`), recent uploads of followed channels (`FeedVideo`) and the videos
 of followed playlists (`PlaylistItem`). Per profile: who follows what (`ChannelFollow`,
 `PlaylistFollow`), history with resume positions (`ProfileWatched`), searches
-(`ProfileSearch`) and videos sent from a phone (`ProfileInbox`)."""
+(`ProfileSearch`)."""
 
 from datetime import datetime, timezone
 from enum import Enum
@@ -119,20 +119,6 @@ class ProfileSearch(SQLModel, table=True):
     last_at: datetime = Field(default_factory=utcnow, index=True)
 
 
-class ProfileInbox(SQLModel, table=True):
-    """A video sent from a phone to the profile's cars ("Send to car"); newest kept."""
-
-    profile_id: int = Field(primary_key=True)
-    video_id: str = Field(primary_key=True)
-    title: str
-    channel_id: str | None = None
-    channel_name: str | None = None
-    duration_seconds: int | None = None
-    sent_at: datetime = Field(default_factory=utcnow, index=True)
-    # The car's banner was closed (×); the "From your phone" row still lists it.
-    dismissed_at: datetime | None = None
-
-
 class GoogleAccount(SQLModel, table=True):
     """A profile's Google account, connected to edit its own YouTube playlists and read
     its private ones (the official Data API with OAuth; docs/google.md). The refresh token is stored encrypted
@@ -185,5 +171,5 @@ class PlaylistRemoval(SQLModel, table=True):
 # Rows that belong to one profile (removed with it). A GoogleAccount is revoked at
 # Google before (container.remove_profile); this only makes sure the row goes.
 PER_PROFILE = (
-    ChannelFollow, PlaylistFollow, ProfileWatched, ProfileSearch, ProfileInbox, PlaylistRemoval, GoogleAccount,
+    ChannelFollow, PlaylistFollow, ProfileWatched, ProfileSearch, PlaylistRemoval, GoogleAccount,
 )

@@ -5,7 +5,7 @@ import { ApiError } from '@/lib/api/client'
 import type { Inbox, InboxItem } from '../types'
 import { BASE_BACKOFF_MS, backoffMs, InboxWatcher, MAX_BACKOFF_MS, MIN_ROUND_MS } from './inbox-watcher'
 
-const item = (id: string): InboxItem => ({ video: { id, title: `Made-up ${id}`, is_live: false }, sent_at: '2026-11-30T10:00:00Z', dismissed: false })
+const item = (id: string): InboxItem => ({ video: { source: 'youtube', id, title: `Made-up ${id}`, is_live: false }, sent_at: '2026-11-30T10:00:00Z', dismissed: false })
 
 /** A fake server: each wait() takes the next scripted answer (a value, an error, or
  * "hang" until aborted), and records what it was asked. */

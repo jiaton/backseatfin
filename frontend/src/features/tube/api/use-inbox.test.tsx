@@ -8,20 +8,20 @@ import { createWrapper } from '@/test/render'
 import { tubeTranslator } from '../lib/strings'
 import { sendErrorKey, useDismissInbox, useInbox, useSendToCar } from './use-inbox'
 
-const card = (id: string) => ({ id, title: `Made-up ${id}`, channel_name: 'Example Channel', duration_seconds: 300, is_live: false })
+const card = (id: string) => ({ source: 'youtube', id, title: `Made-up ${id}`, channel_name: 'Example Channel', duration_seconds: 300, is_live: false })
 let items: { video: ReturnType<typeof card>; sent_at: string; dismissed: boolean }[] = []
 const dismissed: string[] = []
 const server = setupServer(
-  http.get('*/api/tube/inbox', () => HttpResponse.json({ items, cursor: items.length })),
-  http.post('*/api/tube/send', async ({ request }) => {
+  http.get('*/api/inbox', () => HttpResponse.json({ items, cursor: items.length })),
+  http.post('*/api/inbox/send', async ({ request }) => {
     const { url } = (await request.json()) as { url: string }
-    if (url.includes('/playlist')) return HttpResponse.json({ detail: 'only a video can be sent to the car, not a playlist' }, { status: 422 })
-    if (!url.includes('youtu')) return HttpResponse.json({ detail: 'no YouTube link in that' }, { status: 422 })
+    if (url.includes('/playlist')) return HttpResponse.json({ detail: { reason: 'not_video', message: 'only a video can be sent to the car, not a playlist' } }, { status: 422 })
+    if (!url.includes('youtu')) return HttpResponse.json({ detail: { reason: 'no_link', message: 'no video link in that' } }, { status: 422 })
     const item = { video: card('vid00000001'), sent_at: '2026-11-30T10:00:00Z', dismissed: false }
     items = [item, ...items]
     return HttpResponse.json(item)
   }),
-  http.post('*/api/tube/inbox/:id/dismiss', ({ params }) => {
+  http.post('*/api/inbox/:id/dismiss', ({ params }) => {
     dismissed.push(String(params.id))
     return new HttpResponse(null, { status: 204 })
   }),

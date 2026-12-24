@@ -47,12 +47,13 @@ Don't list BackseatFin as a dependency: it isn't on PyPI, and the image has it.
 from app.extensions import ExtensionContext
 
 from .routes import router            # APIRouter(prefix="/example")
-from .source import ExampleResolver, forget, refresh
+from .source import ExampleLinks, ExampleResolver, forget, refresh
 
 
 def register(ctx: ExtensionContext) -> None:
     ctx.include_router(router)
     ctx.add_resolver("example", ExampleResolver())
+    ctx.add_link_resolver(ExampleLinks())
     ctx.add_image_hosts("img.example.com")
     ctx.add_refresh_step("new videos", refresh)
     ctx.on_profile_removed(forget)
@@ -62,9 +63,10 @@ def register(ctx: ExtensionContext) -> None:
 |---|---|
 | `include_router(router)` | Mounts it under `/api`: `/api/example/…`. The app's own routes win over the same path and method. |
 | `add_resolver(kind, resolver)` | Plays the stream source `<kind>:<id>`. `resolver.resolve(…)` answers a `ResolvedInput` (`app.stream.ports.SourceResolverPort`). A kind that exists already is refused. |
+| `add_link_resolver(resolver)` | Lets links of the source be sent to the car: see "Send to car" below. |
 | `add_image_hosts(*patterns)` | Lets `/api/tube/image?u=…` fetch from `img.example.com`, or `*.example.com` for every host under it. |
 | `add_refresh_step(name, step)` | Runs `async step(session)` after each round of the refresh loop (`FEED_REFRESH_INTERVAL_SECONDS`), for at most 10 minutes. |
-| `on_profile_removed(hook)` | Runs `async hook(session, profile_id)` just before a profile goes, its devices signed out already: delete everything kept for it, within 20 seconds. It must be safe to run twice. |
+| `on_profile_removed(hook)` | Runs `async hook(session, profile_id)` just before a profile goes, its devices signed out already: delete everything kept for it, within 20 seconds (all hooks together: 40). It must be safe to run twice. Code that blocks isn't interrupted by the limit: `asyncio.to_thread`. |
 | `settings`, `secrets_key` | The server's settings and the key for `app.core.secrets` (`None` when there is none), to read. |
 
 `register` runs once, after the app's own services exist and before the tables are created.
@@ -85,6 +87,10 @@ Keep it quick, with no network: the server isn't up yet.
   Import them all there: one imported later isn't checked, and could stop the app's queries. Start their
   names with your extension's name, and add a `profile_id` to what belongs to a profile.
   There's no migration tool: a new column on a table that exists is yours to add.
+  No `Relationship` or foreign key to the app's own tables: `profile_id` is a plain column.
+  A relationship would tie the app's classes to yours, and their queries would fail with it.
+  Two entry points of one package must not share a module with tables: if the first one is
+  skipped, its tables go, and the second would run without them.
 - **Database**: never leave a write uncommitted across an `await`. SQLite's write lock would be
   held meanwhile.
 - **Settings**: your own `pydantic_settings.BaseSettings` class. All of `.env` is in the
@@ -95,15 +101,58 @@ Keep it quick, with no network: the server isn't up yet.
 - **WebSockets**: the web image passes them on for the stream only (`/api/stream/ws`), not
   for an extension's routes.
 
+### Send to car
+
+A phone sends a link, or text with links in it, and the video shows up in the car. YouTube's
+links are looked at first, then every extension's link resolver gets the links one after the
+other, and the first card wins:
+
+```python
+from app.inbox.ports import LinkCard
+
+
+class ExampleLinks:
+    async def resolve(self, url: str) -> LinkCard | None:
+        found = re.fullmatch(r"https://videos\.example\.com/watch/([a-z0-9]+)(?:\?part=(\d+))?", url)
+        if found is None:
+            return None  # not ours
+        video, part = found.groups()
+        return LinkCard(
+            source="example", id=f"example:{video}", part=int(part) if part else None, title=f"Example {video}",
+            channel="Example Channel", duration_seconds=600, thumbnail_url=f"https://img.example.com/{video}.jpg",
+        )
+```
+
+- `source` is the `id` of your entry in `sources` (the app half), whose `inbox` plays and
+  opens it.
+- **`id` must not look like a YouTube id** (11 letters, digits, `-` or `_`): start it with your
+  extension's name. The inbox keeps one entry per id, so the prefix also keeps two extensions
+  apart. Such a card, or one with the source `youtube`, counts as a failure.
+- `part` is an episode or part number, for sources that have them. Sending another part of
+  the same `id` replaces the first.
+- The card is stored and drawn as it is, without asking again. The picture's host has to be
+  one of your `add_image_hosts`.
+- It may make requests, for a short link's redirect for example. **The link comes from a
+  person: request only your own source's hosts**, and check where a redirect leads before
+  following it. It's called for the preview and again for the send, so cache what is slow.
+- All links of a text together have 8 seconds. A resolver that raises or takes longer is
+  logged (type and place only) and skipped. Raise `NotAVideoError` for a page of yours that
+  isn't a video.
+
 ## The app and player half
 
 A TypeScript module that exports four lists (`src/extensions/types.ts` has the types):
 
 ```ts
 // index.ts
-import type { ExtensionModule } from '@/extensions/types'
+import type { ExtensionModule, InboxVideo } from '@/extensions/types'
 
-export const sources: ExtensionModule['sources'] = [{ id: 'example', label: 'Example Videos', homePath: '/example' }]
+// The link resolver's ids are "example:<item>".
+const itemOf = (v: InboxVideo) => v.id.replace(/^example:/, '')
+
+export const sources: ExtensionModule['sources'] = [
+  { id: 'example', label: 'Example Videos', homePath: '/example', inbox: { play: (v) => `/play?example=${itemOf(v)}`, open: () => '/example' } },
+]
 export const routes: ExtensionModule['routes'] = [{ match: (path) => path === '/example', load: () => import('./home-screen') }]
 export const settingsCards: ExtensionModule['settingsCards'] = [{ id: 'example', load: () => import('./settings-card') }]
 export const playerSources: ExtensionModule['playerSources'] = [
@@ -113,6 +162,8 @@ export const playerSources: ExtensionModule['playerSources'] = [
 
 - **`sources`**: the source switch on the home screen, YouTube first. It only shows once
   there is a second source. Put `<SourceSwitch />` on your own home screen too.
+  `inbox` is for its videos sent from a phone: `play` gives the player's address (the app adds
+  the way back), `open` a page of the app. Without `inbox` the car doesn't show them.
 - **`routes`**: a path of the app and its screen, a component as the default export, given
   `path` and `params`. The app's own paths win, and `/` stays YouTube's.
 - **`settingsCards`**: cards after the app's own in Settings.
@@ -172,7 +223,8 @@ The log says `extension example 0.1.0 loaded` at startup.
 Import only these. A change to them is in the release notes.
 
 - **Server**: `app.extensions`, `app.auth.deps`, `app.core.db`, `app.core.secrets`,
-  `app.core.types`, `app.core.image_hosts`, `app.stream.ports`, `app.stream.choice`.
+  `app.core.types`, `app.core.image_hosts`, `app.inbox.ports`, `app.stream.ports`,
+  `app.stream.choice`.
 - **App**: `@/extensions/types`, `@/components/source-switch`,
   `@/components/settings-button`, `@/components/ui/*`, `@/lib/i18n` (`useT`),
   `@/lib/router`, `@/lib/api/client` (`ApiError`, `unwrap`, `API_PREFIX`). Throw its
@@ -193,7 +245,7 @@ Everything else can change in any release.
 - A failing refresh step is logged, also without the error's text; the app's own work and the other steps go on.
 - A profile being removed is signed out first, then the `on_profile_removed` hooks run, each
   committed by itself. It's removed only when every one succeeded. After a failure (or 20
-  seconds) the profile stays, signed out, and the owner can remove it again, because profile
+  seconds, 40 for all) the profile stays, signed out, and the owner can remove it again, because profile
   ids are used again and rows left behind would be the next friend's. Then all hooks run
   again, also those that succeeded.
 - Streams of an extension's source go through the same limit as all others

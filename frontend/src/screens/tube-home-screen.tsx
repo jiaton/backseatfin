@@ -1,10 +1,12 @@
 import { QueryState } from '@/components/ui/query-state'
+import { canOpen, inboxOpenPath, YOUTUBE } from '@/extensions/inbox'
 import { useInbox } from '@/features/tube/api/use-inbox'
 import { useHideContinue, useHome } from '@/features/tube/api/use-library'
 import { NeedsGoogleLine } from '@/features/tube/components/google-line'
 import { PrivacyBadge } from '@/features/tube/components/privacy-badge'
 import { type Section, SectionChips } from '@/features/tube/components/section-chips'
 import { Shelf } from '@/features/tube/components/shelf'
+import { SourceBadge } from '@/features/tube/components/source-badge'
 import { TubePage } from '@/features/tube/components/tube-page'
 import { VideoCard } from '@/features/tube/components/video-card'
 import { playlistPath, playlistTitle } from '@/features/tube/lib/format'
@@ -21,7 +23,7 @@ const CARD_W = 'w-72'
 export function TubeHomeScreen() {
   const { t } = useTubeT()
   const home = useHome()
-  const sent = useInbox().data?.items ?? []
+  const sent = (useInbox().data?.items ?? []).filter((i) => canOpen(i.video))
   const sections = home.data ? homeSections(home.data, sent, t) : []
   return (
     <TubePage showBack={false} compact nav={sections.length ? <SectionChips sections={sections} /> : undefined}>
@@ -79,7 +81,15 @@ function HomeShelves({ home: h, sent }: { home: Home; sent: InboxItem[] }) {
         // Keyed by the newest video: one arriving at the front starts the row from the
         // left again (a scroll-snapped row would otherwise stay on its old first card).
         <Shelf key={sent[0].video.id} id="shelf-phone" title={t('fromPhone')} hint={t('fromPhoneHint')}>
-          {sent.map((i) => <VideoCard key={i.video.id} video={i.video} className={CARD_W} />)}
+          {sent.map(({ video: v }) => (
+            <VideoCard
+              key={v.id}
+              video={v}
+              href={v.source === YOUTUBE ? undefined : inboxOpenPath(v)}
+              badge={<SourceBadge video={v} />}
+              className={CARD_W}
+            />
+          ))}
         </Shelf>
       )}
       {h.feed.length > 0 && (

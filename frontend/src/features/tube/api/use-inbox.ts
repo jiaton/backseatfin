@@ -1,6 +1,6 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { ApiError, api, unwrap } from '@/lib/api/client'
+import { api, errorReason, unwrap } from '@/lib/api/client'
 
 import type { TubeKey } from '../lib/strings'
 import type { Inbox, InboxItem } from '../types'
@@ -10,34 +10,35 @@ import { tubeKeys } from './keys'
 export function useInbox() {
   return useQuery({
     queryKey: tubeKeys.inbox,
-    queryFn: () => unwrap(api.GET('/api/tube/inbox')),
+    queryFn: () => unwrap(api.GET('/api/inbox')),
   })
 }
 
-/** What a link points at (a video, channel or playlist), for the send page's preview. */
-export function useLinkTarget(url: string | undefined) {
+/** The video that shared text or a link points at, whichever source it's from: the send
+ * page's preview. */
+export function useSendPreview(text: string | undefined) {
   return useQuery({
-    queryKey: tubeKeys.link(url ?? ''),
-    queryFn: () => unwrap(api.GET('/api/tube/link', { params: { query: { url: url! } } })),
-    enabled: !!url,
+    queryKey: tubeKeys.preview(text ?? ''),
+    queryFn: () => unwrap(api.POST('/api/inbox/resolve', { body: { url: text! } })),
+    enabled: !!text,
     staleTime: Infinity,
   })
 }
 
-/** Send a video (a link, or YouTube's shared "title link" text) to this profile's cars. */
+/** Send a video (a link, or shared text with one) to this profile's cars. */
 export function useSendToCar() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (url: string) => unwrap(api.POST('/api/tube/send', { body: { url } })),
+    mutationFn: (url: string) => unwrap(api.POST('/api/inbox/send', { body: { url } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: tubeKeys.inbox }),
   })
 }
 
-/** Why a send was refused, in the viewer's words: the server answers 422 with an
- * English reason, either "only a video can be sent…" or "no YouTube link…". */
+/** Why there is nothing to send, in the viewer's words. null: something else went wrong
+ * (the link couldn't be looked up, the network…), and trying again may work. */
 export function sendErrorKey(error: unknown): TubeKey | null {
-  if (!(error instanceof ApiError) || error.status !== 422) return null
-  return /only a video/i.test(error.message) ? 'sendOnlyVideo' : 'sendNoLink'
+  const reason = errorReason(error)
+  return reason === 'not_video' ? 'sendOnlyVideo' : reason === 'no_link' ? 'sendNoLink' : null
 }
 
 /** The car closed a sent video's banner (×, Play or Open). The row keeps the video.
@@ -46,7 +47,7 @@ export function useDismissInbox() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (videoId: string) =>
-      unwrap(api.POST('/api/tube/inbox/{video_id}/dismiss', { params: { path: { video_id: videoId } }, keepalive: true })),
+      unwrap(api.POST('/api/inbox/{video_id}/dismiss', { params: { path: { video_id: videoId } }, keepalive: true })),
     onMutate: (videoId) => {
       qc.setQueryData<Inbox>(tubeKeys.inbox, (box) => box && { ...box, items: box.items.map((i) => (i.video.id === videoId ? { ...i, dismissed: true } : i)) })
     },
@@ -55,7 +56,7 @@ export function useDismissInbox() {
 
 /** One long poll: what's newer than `after` (empty after up to 25 s of nothing). */
 export function waitInbox(after: number, signal: AbortSignal): Promise<Inbox> {
-  return unwrap(api.GET('/api/tube/inbox/wait', { params: { query: { after } }, signal }))
+  return unwrap(api.GET('/api/inbox/wait', { params: { query: { after } }, signal }))
 }
 
 /** How many sent videos the server keeps (and the row shows). */

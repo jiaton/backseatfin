@@ -15,7 +15,8 @@ function useProfileMutation<V, R>(fn: (v: V) => Promise<R>, alsoDevices = false)
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => {
+    // Also after a failure: a removal that failed halfway has signed the devices out.
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: PROFILES })
       if (alsoDevices) void qc.invalidateQueries({ queryKey: DEVICES })
     },

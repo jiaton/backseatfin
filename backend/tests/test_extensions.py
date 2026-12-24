@@ -24,6 +24,7 @@ from app.core.db import get_session
 from app.core.image_hosts import ImageHosts
 from app.extensions import ExtensionContext, ExtensionHost, load_extensions
 from app.main import app as real_app
+from app.inbox.links import Links
 from app.stream.ports import Claimant, OutputFormat, ResolvedInput, StreamRequest, StreamSpec, UnknownSourceError, Viewer
 from app.stream.service import StreamService
 from app.tube.worker import FeedRefreshLoop
@@ -56,11 +57,16 @@ class Quiet:
         pass
 
 
+class NoYouTube:
+    async def resolve(self, url):
+        return None
+
+
 @pytest.fixture
 def host(session_factory):
     streams = StreamService(FakeTranscoder(), max_concurrent=2, resolvers={"youtube": object()})
     loop = FeedRefreshLoop(Quiet(), Quiet(), Quiet(), session_factory, interval_seconds=0)
-    return ExtensionHost(Settings(_env_file=None), streams, ImageHosts("i.ytimg.com"), loop)
+    return ExtensionHost(Settings(_env_file=None), streams, ImageHosts("i.ytimg.com"), loop, Links(NoYouTube()))
 
 
 @pytest.fixture
@@ -150,6 +156,13 @@ def test_a_source_learns_the_signed_in_profile_never_one_from_the_request(host, 
         with browser.websocket_connect(f"/api/stream/ws?source=example:a1&profile_id={owner}") as ws:
             assert ws.receive_bytes() == b"ts"
     assert friend != owner and seen == [friend, owner, None]
+
+
+def test_a_link_to_its_video_can_be_sent_to_the_car(host, install):
+    install(example=EXAMPLE)
+    load_extensions(FastAPI(), host)
+    card = asyncio.run(host.links.resolve("Look! https://videos.example.com/watch/a1?part=2"))
+    assert (card.source, card.id, card.part) == ("example", "example:a1", 2)
 
 
 def test_its_image_host_is_allowed(host, install):
@@ -245,6 +258,19 @@ async def _hangs(session, profile_id):
 
 async def _breaks(session, profile_id):
     raise RuntimeError("SECRET")
+
+
+def test_all_removal_hooks_together_have_a_limit_too(host, owner_client, monkeypatch):
+    """Each within its own limit, but the owner's request has to end before the proxy's 60 s."""
+    async def slow(session, profile_id):
+        await asyncio.sleep(0.06)
+
+    host.profile_removed.extend([("one", slow), ("two", slow), ("three", slow)])
+    monkeypatch.setattr(container, "extension_host", host)
+    monkeypatch.setattr(extensions, "HOOKS_TIMEOUT_S", 0.1)
+    _, friend = add_friend(owner_client)
+    r = owner_client.delete(f"/api/profiles/{friend}")
+    assert r.status_code == 503 and "“two”" in r.json()["detail"]
 
 
 @pytest.mark.parametrize("hook", [_breaks, _hangs])

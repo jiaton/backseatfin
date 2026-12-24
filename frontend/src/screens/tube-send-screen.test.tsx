@@ -7,19 +7,20 @@ import { createWrapper } from '@/test/render'
 
 import { TubeSendScreen } from './tube-send-screen'
 
-const video = { id: 'vid00000001', title: 'Ferry Ride Through the Islands', channel_name: 'Example Channel', duration_seconds: 4410, is_live: false }
+const video = { source: 'youtube', id: 'vid00000001', title: 'Ferry Ride Through the Islands', channel_name: 'Example Channel', duration_seconds: 4410, is_live: false }
 let sent: string[] = []
+let looked: string[] = []
+const refused = (reason: string) => HttpResponse.json({ detail: { reason, message: 'in English' } }, { status: 422 })
 const server = setupServer(
-  http.get('*/api/tube/link', ({ request }) => {
-    const url = new URL(request.url).searchParams.get('url') ?? ''
-    if (url.includes('playlist')) return HttpResponse.json({ kind: 'playlist', id: 'PLexample' })
-    if (url.includes('youtu')) return HttpResponse.json({ kind: 'video', id: 'vid00000001' })
-    return HttpResponse.json({ detail: 'not a YouTube link' }, { status: 422 })
+  http.post('*/api/inbox/resolve', async ({ request }) => {
+    const { url } = (await request.json()) as { url: string }
+    looked.push(url)
+    if (url.includes('playlist')) return refused('not_video')
+    if (url.includes('youtu')) return HttpResponse.json(video)
+    if (url.includes('example.com')) return HttpResponse.json({ ...video, source: 'example', id: 'example:a1', title: 'An Example', part: 3 })
+    return refused('no_link')
   }),
-  http.get('*/api/tube/videos/:id', () =>
-    HttpResponse.json({ video, description: '', chapters: [], captions: [], finished: false, following: false }),
-  ),
-  http.get('*/api/tube/inbox', () =>
+  http.get('*/api/inbox', () =>
     HttpResponse.json({
       items: sent.length
         ? [{ video, sent_at: '2026-11-30T10:00:00Z', dismissed: false }]
@@ -27,7 +28,7 @@ const server = setupServer(
       cursor: 1,
     }),
   ),
-  http.post('*/api/tube/send', async ({ request }) => {
+  http.post('*/api/inbox/send', async ({ request }) => {
     const { url } = (await request.json()) as { url: string }
     sent.push(url)
     return HttpResponse.json({ video, sent_at: '2026-11-30T10:00:00Z', dismissed: false })
@@ -37,6 +38,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => {
   server.resetHandlers()
   sent = []
+  looked = []
 })
 afterAll(() => server.close())
 
@@ -68,16 +70,38 @@ it('says a playlist link cannot be sent, before trying', async () => {
 
 it('says when there is no link at all, and takes a pasted one', async () => {
   show('just some words')
-  expect(screen.getByText("There's no YouTube link in that.")).toBeTruthy()
-  fireEvent.change(screen.getByRole('textbox', { name: 'YouTube link' }), { target: { value: 'https://youtu.be/vid00000001' } })
+  expect(screen.getByText("There's no link to a video in that.")).toBeTruthy()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Video link' }), { target: { value: 'https://youtu.be/vid00000001' } })
   expect(await screen.findByRole('heading', { name: 'Ferry Ride Through the Islands' })).toBeTruthy()
   expect(screen.queryByText('Shared from YouTube')).toBeNull()
 })
 
 it('a server refusal is worded too', async () => {
-  server.use(http.post('*/api/tube/send', () => HttpResponse.json({ detail: 'no YouTube link in that' }, { status: 422 })))
+  server.use(http.post('*/api/inbox/send', () => refused('no_link')))
   show('https://youtu.be/vid00000001')
   await screen.findByRole('heading', { name: 'Ferry Ride Through the Islands' })
   fireEvent.click(screen.getByRole('button', { name: 'Send to car' }))
-  expect(await screen.findByText("There's no YouTube link in that.")).toBeTruthy()
+  expect(await screen.findByText("There's no link to a video in that.")).toBeTruthy()
+})
+
+it('names the source and the part of a video that is not from YouTube', async () => {
+  show('https://videos.example.com/watch/a1?part=3')
+  expect(await screen.findByRole('heading', { name: 'An Example' })).toBeTruthy()
+  expect(screen.getByText('example · Part 3')).toBeTruthy() // no extension in this build: its bare name
+  expect(screen.queryByText('Shared from YouTube')).toBeNull()
+})
+
+it('says when the link could not be looked up, and can still send', async () => {
+  server.use(http.post('*/api/inbox/resolve', () => refused('failed')))
+  show('https://videos.example.com/watch/a1')
+  expect(await screen.findByText("Couldn't send it: in English")).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Send to car' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+it('looks a typed link up once it stands still, not at every letter', async () => {
+  show('')
+  const field = screen.getByRole('textbox', { name: 'Video link' })
+  for (const value of ['https://y', 'https://youtu.be/vid', 'https://youtu.be/vid00000001']) fireEvent.change(field, { target: { value } })
+  expect(await screen.findByRole('heading', { name: 'Ferry Ride Through the Islands' })).toBeTruthy()
+  expect(looked).toEqual(['https://youtu.be/vid00000001'])
 })

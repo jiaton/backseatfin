@@ -9,7 +9,7 @@ import { InboxBanner } from './inbox-banner'
 
 const dismissed: string[] = []
 const server = setupServer(
-  http.post('*/api/tube/inbox/:id/dismiss', ({ params }) => {
+  http.post('*/api/inbox/:id/dismiss', ({ params }) => {
     dismissed.push(String(params.id))
     return new HttpResponse(null, { status: 204 })
   }),
@@ -21,7 +21,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const item = { video: { id: 'vid00000001', title: 'Ferry Ride Through the Islands', channel_name: 'Example Channel', duration_seconds: 4410, is_live: false }, sent_at: '2026-11-30T10:00:00Z', dismissed: false }
+const item = { video: { source: 'youtube', id: 'vid00000001', title: 'Ferry Ride Through the Islands', channel_name: 'Example Channel', duration_seconds: 4410, is_live: false }, sent_at: '2026-11-30T10:00:00Z', dismissed: false }
 
 function show(onClose = vi.fn()) {
   const Wrapper = createWrapper()

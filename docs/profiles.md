@@ -153,24 +153,28 @@ still forgets it altogether.
 
 ## Send to car
 
-A phone sends a YouTube video to its profile; that profile's cars show it. Nothing
+A phone sends a video to its profile: YouTube's, or an extension's ([extensions.md](extensions.md)); that profile's cars show it. Nothing
 plays by itself. The phone's `/send` page and the car's banner and "From your phone"
 row are described in AGENTS.md ("Send to car"); this section is the backend.
 
-- `POST /api/tube/send {url}` (a signed-in device): the text is parsed like `/link`,
-  else its first YouTube link is used (YouTube's Share sends "<title> <link>"). Only a
-  video (a channel or playlist → 422 "only a video can be sent to the car, not a …"; no
-  link → 422). Its card comes from the cached video details. Kept per profile in
-  `ProfileInbox` (newest 10; sending a video again puts it back on top, banner included).
-- `GET /api/tube/inbox` → `{items, cursor}`, newest first (the home row).
-- `GET /api/tube/inbox/wait?after=<cursor>`: long poll, up to 25 s (nginx's
+- `POST /api/inbox/send {url}` (a signed-in device): every link in the text is tried
+  (YouTube's Share sends "<title> <link>"), by YouTube's resolver first, then the extensions'.
+  Without a video in it → 422 `{reason, message}`: `no_link`, `not_video` (a channel or
+  playlist) or `failed` (an extension's lookup failed; again may work). YouTube's card comes
+  from the cached video details. Kept per profile in `ProfileInbox` with all that the car
+  draws (newest 10; sending a video again puts it back on top, banner included).
+- `POST /api/inbox/resolve {url}`: the same lookup without sending, for the phone's preview.
+- `GET /api/inbox` → `{items, cursor}`, newest first (the home row).
+- `GET /api/inbox/wait?after=<cursor>`: long poll, up to 25 s (nginx's
   `proxy_read_timeout` is 60 s). Returns at once with what's newer than `after` for
   this profile, else as soon as something is sent, else empty `items` and the same
   cursor. The cursor is the newest `sent_at` in microseconds. Waiters are woken by one
   `asyncio.Event` per profile, made on the running loop when first awaited; the route is
   async (no thread) and gives its database connection back for the wait. In memory, one
   server process.
-- `POST /api/tube/inbox/{id}/dismiss` (204, idempotent): the banner's ×; the row keeps it.
+- `POST /api/inbox/{id}/dismiss` (204, idempotent): the banner's ×; the row keeps it.
+- The old addresses, `/api/tube/send` and `/api/tube/inbox…`, answer for one more release, with
+  YouTube's videos only: a car left open runs the JavaScript it loaded.
 - PWA (`frontend/public/manifest.webmanifest`, linked from `index.html`): name, icons
   (192, 512, maskable 512, from the favicon), `display: standalone`, and `share_target`
   `GET /send?title=&text=&url=`. Chrome's DevTools check (`Page.getInstallabilityErrors`)

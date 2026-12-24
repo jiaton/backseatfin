@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
+import { canOpen } from '@/extensions/inbox'
 import { isUnauthorized } from '@/lib/api/client'
 import { SESSION_KEY } from '@/lib/query-client'
 
@@ -27,13 +28,14 @@ export function useInboxWatch(): { item: InboxItem | undefined; close: () => voi
   useEffect(() => {
     const start = first.current
     if (!ready || !start) return
-    const greet = start.items.find((i) => !i.dismissed && Date.now() - Date.parse(i.sent_at) < GREET_MS)
+    const greet = start.items.find((i) => !i.dismissed && canOpen(i.video) && Date.now() - Date.parse(i.sent_at) < GREET_MS)
     if (greet) setItem(greet)
     const watcher = new InboxWatcher(start.cursor, {
       wait: waitInbox,
       onItems: (items, cursor) => {
         addToInbox(qc, items, cursor)
-        setItem(items[0])
+        const newest = items.find((i) => canOpen(i.video))
+        if (newest) setItem(newest)
       },
       onRefused: (e) => {
         if (isUnauthorized(e)) void qc.invalidateQueries({ queryKey: SESSION_KEY })

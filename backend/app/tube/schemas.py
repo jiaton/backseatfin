@@ -218,21 +218,3 @@ class TubeBatchProgressOut(_Out):
     action: Action
     done: int
     total: int
-
-
-class TubeSendIn(BaseModel):
-    url: str = Field(
-        min_length=1, max_length=2000,
-        description="A YouTube video link, or shared text with one in it (YouTube's Share puts title + link in `text`)",
-    )
-
-
-class TubeInboxItemOut(BaseModel):
-    video: TubeVideoCardOut
-    sent_at: UtcDatetime
-    dismissed: bool = Field(description="The car's banner was closed (×); the row still shows it")
-
-
-class TubeInboxOut(BaseModel):
-    items: list[TubeInboxItemOut] = Field(description="Newest first (all of them, or only the newer ones from /inbox/wait)")
-    cursor: int = Field(description="The newest item's position (0: none yet): pass it as `after` to /inbox/wait")

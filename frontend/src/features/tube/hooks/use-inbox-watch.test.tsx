@@ -10,14 +10,14 @@ import { createWrapper } from '@/test/render'
 
 import { useInboxWatch } from './use-inbox-watch'
 
-const card = (id: string) => ({ id, title: `Made-up ${id}`, channel_name: 'Example Channel', is_live: false })
+const card = (id: string) => ({ source: 'youtube', id, title: `Made-up ${id}`, channel_name: 'Example Channel', is_live: false })
 const old = { video: card('vid00000001'), sent_at: '2026-01-01T10:00:00Z', dismissed: false }
 let waits: string[] = []
 /** What the next wait answers: an item, or nothing (it hangs, like a quiet long poll). */
 let next: unknown[] = []
 const server = setupServer(
-  http.get('*/api/tube/inbox', () => HttpResponse.json({ items: [old], cursor: 100 })),
-  http.get('*/api/tube/inbox/wait', async ({ request }) => {
+  http.get('*/api/inbox', () => HttpResponse.json({ items: [old], cursor: 100 })),
+  http.get('*/api/inbox/wait', async ({ request }) => {
     waits.push(new URL(request.url).searchParams.get('after') ?? '')
     const item = next.shift()
     if (!item) await delay('infinite')
@@ -54,7 +54,7 @@ it('waits from the inbox cursor and shows what arrives (not what was there befor
 function inboxSentMinutesAgo(minutes: number) {
   const sentAt = new Date(Date.now() - minutes * 60_000).toISOString()
   expect(sentAt.endsWith('Z')).toBe(true)
-  server.use(http.get('*/api/tube/inbox', () => HttpResponse.json({ items: [{ video: card('vid00000003'), sent_at: sentAt, dismissed: false }], cursor: 100 })))
+  server.use(http.get('*/api/inbox', () => HttpResponse.json({ items: [{ video: card('vid00000003'), sent_at: sentAt, dismissed: false }], cursor: 100 })))
 }
 
 it('greets the car with a video sent 5 minutes before it opened', async () => {
@@ -88,7 +88,7 @@ it('pauses while the page is hidden and resumes when shown', async () => {
 it('a 401 stops the loop and re-checks the session', async () => {
   let sessionChecks = 0
   server.use(
-    http.get('*/api/tube/inbox/wait', () => {
+    http.get('*/api/inbox/wait', () => {
       waits.push('x')
       return HttpResponse.json({ detail: 'not authenticated' }, { status: 401 })
     }),

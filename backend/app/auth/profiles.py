@@ -87,8 +87,7 @@ class ProfileService:
         """A friend's profile with everything in it: its devices are signed out (their
         rows go, so their cookies are unknown), its invite and its library go."""
         profile = self.check_removable(session, profile_id)
-        session.exec(delete(Device).where(col(Device.profile_id) == profile_id))
-        session.exec(delete(Invite).where(col(Invite.profile_id) == profile_id))
+        self.sign_out(session, profile_id)
         session.delete(profile)
         session.commit()
         self._forget_data(session, profile_id)

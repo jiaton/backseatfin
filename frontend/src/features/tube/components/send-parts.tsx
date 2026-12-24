@@ -2,10 +2,12 @@ import { Check, ClipboardPaste, Download, Share2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { YOUTUBE } from '@/extensions/inbox'
 import { cn } from '@/lib/utils'
 
 import { useTubeT } from '../lib/strings'
-import type { InboxItem, VideoCard } from '../types'
+import type { InboxItem } from '../types'
+import { SourceBadge } from './source-badge'
 import { Thumbnail } from './thumbnail'
 import { VideoMeta } from './video-meta'
 
@@ -33,11 +35,11 @@ export function InstallHint() {
 }
 
 /** The video about to be sent (or just sent). */
-export function SendPreview({ video, shared }: { video: VideoCard; shared?: boolean }) {
+export function SendPreview({ video, shared }: { video: InboxItem['video']; shared?: boolean }) {
   const { t } = useTubeT()
   return (
     <div className="flex flex-col gap-3">
-      {shared && (
+      {shared && video.source === YOUTUBE && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Share2 aria-hidden className="size-4" />
           {t('sharedFromYouTube')}
@@ -45,6 +47,7 @@ export function SendPreview({ video, shared }: { video: VideoCard; shared?: bool
       )}
       <Thumbnail video={video} className="rounded-2xl" />
       <div className="flex flex-col gap-1">
+        <SourceBadge video={video} />
         <h2 className="text-xl leading-snug font-semibold">{video.title}</h2>
         <VideoMeta video={video} />
       </div>
@@ -117,6 +120,7 @@ export function RecentSends({ items }: { items: InboxItem[] }) {
             <Thumbnail video={i.video} className="w-28 shrink-0 rounded-lg" />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-sm leading-snug font-medium">{i.video.title}</p>
+              <SourceBadge video={i.video} />
               <p className={cn('text-xs', i.dismissed ? 'text-muted-foreground' : 'text-brand')}>{t(i.dismissed ? 'inboxSeen' : 'inboxWaiting')}</p>
             </div>
           </li>

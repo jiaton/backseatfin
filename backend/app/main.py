@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.db import engine, init_db
 from app.emby.routes import router as emby_router
 from app.extensions import load_extensions
+from app.inbox.routes import router as inbox_router
 from app.stream.routes import router as stream_router
 from app.tube.google_routes import router as google_router
 from app.tube.inbox_routes import router as tube_inbox_router
@@ -86,7 +87,8 @@ app.include_router(profiles_router)
 app.include_router(stream_router)
 app.include_router(tube_router)
 app.include_router(tube_library_router)
-app.include_router(tube_inbox_router)
+app.include_router(inbox_router)
+app.include_router(tube_inbox_router)  # its old addresses
 app.include_router(emby_router)
 app.include_router(google_router)
 

@@ -2,12 +2,13 @@ import { Play, Smartphone, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
+import { inboxOpenPath, inboxPlayHref } from '@/extensions/inbox'
 import { useLocation } from '@/lib/router'
 
 import { useDismissInbox } from '../api/use-inbox'
-import { playerHref, videoPath } from '../lib/format'
 import { useTubeT } from '../lib/strings'
 import type { InboxItem } from '../types'
+import { SourceBadge } from './source-badge'
 import { Thumbnail } from './thumbnail'
 
 /** "From your phone: <title> [Play] [Open] [×]" at the top of whatever screen the car
@@ -35,19 +36,20 @@ export function InboxBanner({ item, onClose }: { item: InboxItem; onClose: () =>
           <p className="flex items-center gap-1.5 text-sm font-medium text-brand">
             <Smartphone aria-hidden className="size-4" />
             {t('sentFromPhone')}
+            <SourceBadge video={v} />
           </p>
           <h2 className="line-clamp-2 text-lg leading-snug font-semibold">{v.title}</h2>
           {v.channel_name && <p className="truncate text-sm text-muted-foreground">{v.channel_name}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button asChild size="car" variant="brand">
-            <a href={playerHref(v.id, v.position_seconds ?? 0, here)} onClick={close}>
+            <a href={inboxPlayHref(v, here)} onClick={close}>
               <Play aria-hidden />
               {t('play')}
             </a>
           </Button>
           <Button asChild size="car" variant="secondary" className="max-lg:px-4">
-            <Link href={videoPath(v.id)} onClick={close}>
+            <Link href={inboxOpenPath(v)} onClick={close}>
               {t('openVideo')}
             </Link>
           </Button>

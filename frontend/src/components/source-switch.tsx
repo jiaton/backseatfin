@@ -1,5 +1,6 @@
 import { sources } from 'virtual:bsf-extensions'
 
+import { sourceLabel } from '@/extensions/inbox'
 import { useT } from '@/lib/i18n'
 import { navigate, useLocation } from '@/lib/router'
 
@@ -21,7 +22,7 @@ export function SourceSwitch() {
     >
       {all.map((s) => (
         <option key={s.id} value={s.homePath}>
-          {typeof s.label === 'string' ? s.label : s.label(lang)}
+          {sourceLabel(s, lang)}
         </option>
       ))}
     </select>
