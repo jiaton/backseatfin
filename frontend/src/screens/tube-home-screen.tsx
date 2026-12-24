@@ -1,3 +1,4 @@
+import { HomePage } from '@/components/home-page'
 import { type Section, SectionChips } from '@/components/section-chips'
 import { QueryState } from '@/components/ui/query-state'
 import { canOpen, inboxOpenPath, YOUTUBE } from '@/extensions/inbox'
@@ -5,9 +6,9 @@ import { useInbox } from '@/features/tube/api/use-inbox'
 import { useHideContinue, useHome } from '@/features/tube/api/use-library'
 import { NeedsGoogleLine } from '@/features/tube/components/google-line'
 import { PrivacyBadge } from '@/features/tube/components/privacy-badge'
+import { SearchPill } from '@/features/tube/components/search-pill'
 import { Shelf } from '@/features/tube/components/shelf'
 import { SourceBadge } from '@/features/tube/components/source-badge'
-import { TubePage } from '@/features/tube/components/tube-page'
 import { VideoCard } from '@/features/tube/components/video-card'
 import { playlistPath, playlistTitle } from '@/features/tube/lib/format'
 import { type TubeTranslate, useTubeT } from '@/features/tube/lib/strings'
@@ -26,9 +27,9 @@ export function TubeHomeScreen() {
   const sent = (useInbox().data?.items ?? []).filter((i) => canOpen(i.video))
   const sections = home.data ? homeSections(home.data, sent, t) : []
   return (
-    <TubePage showBack={false} compact nav={sections.length ? <SectionChips sections={sections} /> : undefined}>
+    <HomePage chips={sections.length > 0 && <SectionChips sections={sections} />} actions={<SearchPill />}>
       <QueryState query={home}>{(h) => <HomeShelves home={h} sent={sent} />}</QueryState>
-    </TubePage>
+    </HomePage>
   )
 }
 

@@ -399,8 +399,11 @@ count are in memory by design.
   - Source switch (`components/source-switch.tsx`, only with an extension's source): links in one
     pill, all names visible. The one tapped is kept in `backseatfin:source`
     (`extensions/last-source.ts`), and `main.tsx` starts a freshly opened bare `/` there with a
-    replace; never another address, a reload, Back, or a page load from a page of ours. With
-    the switch the name is "BF" under 1024 px, and on a phone the bar has two rows.
+    replace; never another address, a reload, Back, or a page load from a page of ours (the
+    referrer, or the player's own word: `player/returning.ts`). Every source's home is a
+    `components/home-page.tsx: HomePage` (frame, name, switch, chips, actions, Settings), so the
+    switch never moves when tapped. With the switch the name is "BF" under 1024 px, and on a
+    phone the bar has two rows.
   - Home: one sticky bar (name, `SectionChips` from `components/`, a small `SearchPill`, settings); every
     shelf is one swipeable row (`Shelf`), Continue watching first, "From your phone"
     after the playlists. A chip jumps to its

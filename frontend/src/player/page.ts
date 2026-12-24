@@ -27,6 +27,7 @@ import { createSeekFlash } from './seek-flash'
 import { levelText as describeLevel, loadQuality, type Quality, QUALITY_VALUES, saveQuality } from './quality'
 import { createHistory, createNetGraph } from './net-graph'
 import { createQualityAdvisor, type QualityAdvice } from './quality-advisor'
+import { markReturn } from './returning'
 import type { PlaybackSource, StreamChoice, Track } from './source'
 import { type Transcoder, TRANSCODERS } from './transcoder'
 import './page.css'
@@ -125,6 +126,7 @@ export function showMessage(key: StringKey | { text: string }, server: string, v
     event.preventDefault()
     onBack()
   })
+  else back.addEventListener('click', markReturn)
   const main = h(
     'main',
     { class: 'cm-message' },
@@ -299,7 +301,10 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     // was). Standalone: navigate back into it.
     if (params.embed && window.parent !== window) window.parent.postMessage({ type: CLOSE_MESSAGE }, params.server ?? window.location.origin)
     else if (cameFrom(params.back)) window.history.back() // the page we came from, as it was
-    else window.location.replace(params.back)
+    else {
+      markReturn()
+      window.location.replace(params.back)
+    }
   }
   back.addEventListener('click', goBack)
   errorBack.addEventListener('click', goBack)

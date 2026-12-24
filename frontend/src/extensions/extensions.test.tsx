@@ -11,6 +11,7 @@ import { CarVideoElement } from '@/player/car-video'
 import type { EngineCallbacks, StreamEngine } from '@/player/engines/types'
 import type { PlaybackSource } from '@/player/source'
 import { addressHere, extensionSource, RESERVED_PARAMS, startExtension, upNextOf } from '@/player/extension'
+import { takeReturn } from '@/player/returning'
 import { createWrapper } from '@/test/render'
 
 // The app and the player built with the example extension (src/extensions/example).
@@ -87,6 +88,9 @@ it('plays it, with the way back in this app only', async () => {
   window.history.replaceState(null, '', '/play?example=first&back=/example')
   await startExtension(extensionSource(new URLSearchParams(window.location.search))!)
   expect(document.querySelector('car-video')).toBeTruthy()
+  // Back is a page load here: the player tells the app that it's a return.
+  document.querySelector<HTMLElement>('.cm-top button')!.click()
+  expect(takeReturn()).toBe(true)
   document.body.replaceChildren()
   // What the source refuses is said, and Back never leaves the app.
   window.history.replaceState(null, '', '/play?example=NOT-ONE&back=//evil.example.org')

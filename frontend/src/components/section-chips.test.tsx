@@ -73,5 +73,5 @@ it('sections stop below the bar they are in, however tall', () => {
   })
   expect(screen.getByRole('link', { name: 'car' }).getAttribute('aria-current')).toBe('true')
   fireEvent.click(screen.getByRole('link', { name: 'For you' }))
-  expect(document.getElementById('shelf-foryou')!.style.scrollMarginTop).toBe('152px')
+  expect(document.getElementById('shelf-foryou')!.style.scrollMarginTop).toBe('144px')
 })

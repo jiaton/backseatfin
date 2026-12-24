@@ -12,7 +12,7 @@ import { SourceBadge } from './source-badge'
 import { Thumbnail } from './thumbnail'
 
 /** "From your phone: <title> [Play] [Open] [×]" at the top of whatever screen the car
- * shows, just under its top bar (TubeHeader: 3.5 rem + 2 × 0.5 rem), which stays usable.
+ * shows, just under its top bar (one row: 3.5 rem + 2 × 0.5 rem), which stays usable.
  * Any of the three closes it for good (the home row keeps the video). */
 export function InboxBanner({ item, onClose }: { item: InboxItem; onClose: () => void }) {
   const { t } = useTubeT()
@@ -25,7 +25,7 @@ export function InboxBanner({ item, onClose }: { item: InboxItem; onClose: () =>
   }
   const here = path + (params.size ? `?${params}` : '')
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[4.5rem] z-30 px-4 sm:px-6">
+    <div className="pointer-events-none fixed inset-x-0 top-[var(--app-bar,4.5rem)] z-30 px-4 sm:px-6">
       <section
         role="status"
         aria-label={t('sentFromPhone')}

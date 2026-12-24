@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 
 const YOUTUBE_HOME = { id: YOUTUBE, label: 'YouTube', homePath: '/' }
 
-/** Every source side by side in one pill, the current one filled: a tap opens the other's
+/** Every source side by side in one pill, the one whose home this is filled: a tap opens the other's
  * home, and the app opens there next time. Nothing while YouTube is the only one. An
  * extension's home screen shows it too.
  *
@@ -20,7 +20,7 @@ export function SourceSwitch() {
   const { path } = useLocation()
   if (!sources.length) return null
   const all = [YOUTUBE_HOME, ...sources]
-  const current = all.find((s) => s.homePath === path) ?? YOUTUBE_HOME
+  const current = all.find((s) => s.homePath === path)
   return (
     <nav aria-label={t('source')} className="flex min-w-0 rounded-3xl bg-muted max-sm:grow">
       {all.map((s) => (

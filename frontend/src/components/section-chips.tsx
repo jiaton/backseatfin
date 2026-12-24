@@ -16,7 +16,7 @@ const SPY_OFFSET = 120
 /** The same from the bar's lower edge, for a taller bar. */
 const SPY_BELOW_BAR = 56
 /** Between the bar and the section a chip scrolled to. */
-const GAP = 32
+const GAP = 24
 
 /** A swipeable row of chips, one per section of a home screen: a tap scrolls to that section,
  * and the chip of the one in view is highlighted (and kept visible in the row). It belongs in

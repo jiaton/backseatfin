@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { startAtLastSource } from '@/extensions/last-source'
+import { showMessage } from '@/player/page'
+import { markReturn } from '@/player/returning'
 import { createWrapper } from '@/test/render'
 
 import { SourceSwitch } from './source-switch'
@@ -82,6 +84,24 @@ it('so does "/" reloaded, gone back to, or reached from a page of ours', () => {
   expect(open('/')).toBe('/')
   referrer = 'https://elsewhere.example.org/'
   expect(open('/')).toBe('/example')
+})
+
+it('so does "/" when the player says it goes back there, once, also without a referrer', () => {
+  localStorage.setItem('backseatfin:source', 'example')
+  const link = showMessage('noItem', 'YouTube', {}, '/').querySelector('a')!
+  link.addEventListener('click', (e) => e.preventDefault()) // jsdom doesn't navigate
+  link.click()
+  link.closest('main')!.remove()
+  expect(open('/')).toBe('/')
+  expect(open('/')).toBe('/example')
+  // A return to another page uses it up too.
+  markReturn()
+  expect(open('/v/aqz-KE-bpKQ')).toBe('/v/aqz-KE-bpKQ')
+  expect(open('/')).toBe('/example')
+})
+
+it('marks none on a page that is no source\'s home', () => {
+  expect(show('/example/more').current()).toEqual([])
 })
 
 it('a source this build does not have, or no storage at all, opens YouTube', () => {
