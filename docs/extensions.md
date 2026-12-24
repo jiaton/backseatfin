@@ -307,7 +307,10 @@ const several = useRemoveSeveral({
   for a message of your own.
 - **`RemoveOne`**: "Remove from <list>" on a video's page, asked once, with Undo for 5 seconds.
   When no answer comes (as above), it says the video may have been removed, or may be back, calls
-  your `reread`, and doesn't offer that Undo again.
+  your `reread`, and doesn't offer that Undo again. "Remove from <list>" is offered again, so
+  **a second `remove` of a video that is already gone must answer something whose `undo` still
+  puts it back in its old place**: the first removal's own record, not a new one that doesn't
+  know the place.
 - **`RemoveAfterPlaySwitch`**: the "Remove videos after watching" switch. What it does is up to your
   server half.
 

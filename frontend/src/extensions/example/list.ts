@@ -65,6 +65,9 @@ function refuse(reason: 'locked' | 'busy'): never {
   throw new ApiError(reason === 'busy' ? 503 : 409, reason, reason)
 }
 
+/** What a server would note: the list as each video removed by hand was in it. */
+const takenFrom = new Map<string, VideoList<ExampleVideo>>()
+
 /** Removing one: what `remove` answers is what `undo` needs. */
 export function useExampleRemoval(id: string) {
   const qc = useQueryClient()
@@ -72,7 +75,10 @@ export function useExampleRemoval(id: string) {
   return {
     remove: async () => {
       if (id === LOCKED) return answer(null).then(() => refuse('locked'))
-      const before = qc.getQueryData<VideoList<ExampleVideo>>(KEY) ?? LIST
+      const now = qc.getQueryData<VideoList<ExampleVideo>>(KEY) ?? LIST
+      // Gone already (the first answer was lost): Undo still needs the place it had.
+      const before = now.videos.some((v) => v.id === id) ? now : (takenFrom.get(id) ?? now)
+      takenFrom.set(id, before)
       await answer(null)
       set({ videos: before.videos.filter((v) => v.id !== id), finished: before.finished?.filter((x) => x !== id) })
       return before

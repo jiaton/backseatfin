@@ -281,6 +281,88 @@ def test_nobody_else_can_undo_a_batch(owner_client, remote):
     assert A not in remote.ids
 
 
+# --- asked again, because an answer was lost ------------------------------------------------
+
+
+def _next(client, kind, after):
+    tube_service._playlists.drop(MINE)
+    r = client.get("/api/tube/next", params={"list": f"{kind}:{MINE}", "after": after})
+    assert r.status_code == 200, r.text
+    return r.json() and r.json()["id"]
+
+
+def _on_youtube(remote):
+    tube_service._source.playlist_videos = [VideoCard(v, f"Video {v[0]}") for v in remote.ids]
+
+
+def _by_hand(client, video):
+    r = client.delete(f"/api/tube/playlists/{MINE}/items/{video}")
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+def _seen(session_factory):
+    with session_factory() as s:
+        return {i.video_id: i.seen_at for i in s.exec(select(PlaylistItem).where(PlaylistItem.playlist_id == MINE))}
+
+
+def test_removed_again_by_hand_is_the_same_removal(owner_client, remote, session_factory):
+    """The answer to the first one was lost. A second record would know no position, and
+    be the newer one: Undo put the video at the end, and /next didn't know it."""
+    seen = _seen(session_factory)
+    after = {kind: _next(owner_client, kind, B) for kind in ("shelf", "playlist")}
+    assert after["playlist"] == C and after["shelf"]
+    first = _by_hand(owner_client, B)
+    _on_youtube(remote)
+    assert _by_hand(owner_client, B) == first
+    assert {kind: _next(owner_client, kind, B) for kind in after} == after
+    with session_factory() as s:
+        assert [(x.id, x.state, x.position) for x in s.exec(select(PlaylistRemoval))] == [(first, "done", 1)]
+    assert owner_client.post(f"/api/tube/removals/{first}/undo").json()["state"] == "undone"
+    assert remote.ids == IDS and _seen(session_factory) == seen
+
+
+@pytest.mark.parametrize("arrived", [True, False])
+def test_removed_again_after_an_undo_whose_answer_was_lost(owner_client, remote, session_factory, arrived):
+    seen = _seen(session_factory)
+    after = {kind: _next(owner_client, kind, B) for kind in ("shelf", "playlist")}
+    first = _by_hand(owner_client, B)
+    if arrived:
+        owner_client.post(f"/api/tube/removals/{first}/undo")
+    again = _by_hand(owner_client, B)
+    assert (again == first) is not arrived  # back in the list: a new removal
+    _on_youtube(remote)
+    assert {kind: _next(owner_client, kind, B) for kind in after} == after
+    owner_client.post(f"/api/tube/removals/{again}/undo")
+    assert remote.ids == IDS and _seen(session_factory) == seen
+
+
+def test_only_this_playlists_and_this_profiles_removals_count(owner_client, remote, session_factory, owner):
+    _, friend = add_friend(owner_client)
+    with session_factory() as s:
+        for profile, playlist in ((friend, MINE), (owner, OTHERS)):
+            s.add(PlaylistRemoval(profile_id=profile, playlist_id=playlist, video_id=B, state="done", playlist_item_id="x", position=4))
+        s.commit()
+        others = {x.id for x in s.exec(select(PlaylistRemoval))}
+    remote.ids.remove(B)  # on the phone: nothing here knows where it was
+    assert _by_hand(owner_client, B) not in others
+
+
+def test_a_batch_asked_again_leaves_the_first_ones_records_alone(owner_client, remote, session_factory):
+    first = remove(owner_client, [B, C]).json()["batch_id"]
+    _on_youtube(remote)
+    after = {kind: _next(owner_client, kind, C) for kind in ("shelf", "playlist")}
+    assert after == {"shelf": A, "playlist": D}  # the shelf: newest first, and B is gone too
+    r = remove(owner_client, [B, C])
+    assert statuses(r) == [("B", "already_gone", None), ("C", "already_gone", None)]
+    assert {kind: _next(owner_client, kind, C) for kind in after} == after
+    with session_factory() as s:
+        assert {(x.batch_id, x.position) for x in s.exec(select(PlaylistRemoval))} == {(first, 1)}
+    _by_hand(owner_client, C)  # by hand too: still the batch's
+    undo(owner_client, first)
+    assert remote.ids == IDS
+
+
 # --- the playlist's page ----------------------------------------------------------------
 
 

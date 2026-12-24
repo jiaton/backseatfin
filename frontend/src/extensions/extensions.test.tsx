@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 import App from '@/App'
 import { sources } from '@/extensions/example'
+import { useExampleList, useExampleRemoval } from '@/extensions/example/list'
 import { inboxPlayHref } from '@/extensions/inbox'
 import { HttpError } from '@/player/api'
 import { CarVideoElement } from '@/player/car-video'
@@ -270,4 +271,15 @@ it("the example's video: removed from the list by hand, and back", async () => {
   await screen.findByText('Removed from My example list')
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(await screen.findByRole('button', { name: 'Remove from My example list' })).toBeTruthy()
+})
+
+it("the example's video removed twice (the first answer was lost): Undo puts it back in its place", async () => {
+  const { result } = renderHook(() => ({ list: useExampleList().data, one: useExampleRemoval('ex2') }), { wrapper: createWrapper() })
+  const ids = () => result.current.list?.videos.map((v) => v.id)
+  await waitFor(() => expect(ids()).toHaveLength(6))
+  await act(() => result.current.one.remove())
+  await waitFor(() => expect(ids()).not.toContain('ex2'))
+  const again = await act(() => result.current.one.remove())
+  await act(() => result.current.one.undo(again))
+  await waitFor(() => expect(ids()).toEqual(['ex1', 'ex2', 'ex3', 'ex4', 'ex5', 'ex6']))
 })

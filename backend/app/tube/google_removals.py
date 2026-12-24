@@ -237,7 +237,22 @@ class PlaylistRemovals:
     async def remove_now(self, session: Session, profile_id: int, playlist_id: str, video_id: str) -> PlaylistRemoval:
         """Remove at once. Any failure leaves everything as it was (and says why)."""
         await self.check_owned(session, profile_id, playlist_id)
-        return await self.take_out(session, profile_id, playlist_id, video_id)
+        removal = await self.take_out(session, profile_id, playlist_id, video_id)
+        if removal.playlist_item_id is not None:
+            return removal
+        # It wasn't there. Asked again because the first answer was lost? Then that removal is
+        # the one: only it knows the place, for Undo and `continue_at`. (A batch keeps no
+        # record of a video that wasn't there: google_batches.)
+        earlier = next((
+            r for r in self.recent(session, profile_id, video_id)
+            if r.playlist_id == playlist_id and r.state == "done" and r.playlist_item_id is not None
+        ), None)
+        if earlier is None:
+            return removal
+        session.delete(removal)
+        session.commit()
+        session.refresh(earlier)
+        return earlier
 
     async def check_owned(self, session: Session, profile_id: int, playlist_id: str) -> None:
         await self._google.access_token(session, profile_id)  # not connected / reconnect → its error
