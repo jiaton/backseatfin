@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 afterEach(() => {
+  window.dispatchEvent(new Event('pagehide')) // ends the players' timers
   sent = []
   document.body.replaceChildren()
   vi.unstubAllGlobals()
@@ -98,6 +99,30 @@ it('plays it, with the way back in this app only', async () => {
   await startExtension(extensionSource(new URLSearchParams(window.location.search))!)
   expect(document.querySelector('.cm-message p')?.textContent).toBe("Couldn't load: not a video of Example Videos")
   expect(document.querySelector('.cm-message a')?.getAttribute('href')).toBe('/')
+})
+
+it('a player that is left runs no timer on, and one that comes back does', async () => {
+  vi.useFakeTimers()
+  try {
+    window.history.replaceState(null, '', '/play?example=first&back=/example')
+    await startExtension(extensionSource(new URLSearchParams(window.location.search))!)
+    document.querySelector('car-video')!.dispatchEvent(new Event('ended')) // "Up next" counts down
+    await vi.advanceTimersByTimeAsync(0)
+    const upNext = () => document.querySelector('.cm-upnext-label')!.textContent
+    const before = upNext()
+    window.dispatchEvent(new Event('pagehide'))
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(upNext()).toBe(before)
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(upNext()).not.toBe(before)
+
+    window.dispatchEvent(new Event('pagehide'))
+    document.body.replaceChildren()
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 const now = () => new Date().toISOString()

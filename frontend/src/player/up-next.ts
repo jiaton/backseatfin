@@ -1,6 +1,7 @@
 import type { TubeRemoval } from './api'
 import type { Translate } from './i18n'
 import { type ListEnd, removeErrorKey } from './own-playlist'
+import { createTimers } from './timers'
 
 /** After a video ends: "Up next: <title>" with a countdown, Play now and Cancel. Big
  * buttons (the car's touchscreen); playing happens when the countdown runs out.
@@ -84,15 +85,15 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
     })
 }
 
-export function createUpNext() {
+export function createUpNext(timers = createTimers()) {
   const root = el('div', 'cm-upnext')
   root.setAttribute('role', 'dialog')
   root.hidden = true
-  let timer = 0
+  let stopCount = () => {}
   let shown = 0 // which show() the async parts belong to
 
   function cancel() {
-    window.clearInterval(timer)
+    stopCount()
     shown += 1
     root.hidden = true
     root.replaceChildren()
@@ -132,7 +133,7 @@ export function createUpNext() {
     root.hidden = false
     // Acting on the playlist stops the countdown (Play now still plays).
     const hold = () => {
-      window.clearInterval(timer)
+      stopCount()
       heading.textContent = t('upNextHeld')
     }
     if (end) {
@@ -141,13 +142,13 @@ export function createUpNext() {
         play()
       })
     }
-    timer = window.setInterval(() => {
+    stopCount = timers.every(1000, () => {
       left -= 1
       if (left <= 0) {
         cancel()
         play()
       } else render()
-    }, 1000)
+    })
   }
 
   /** The last video of a list: no Up next, only the removal part (when there's any). */

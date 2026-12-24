@@ -18,6 +18,7 @@ import { createCarButtons, loadCarButtons, loadCarMic, saveCarButtons, saveCarMi
 import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video'
 import { createCaptionLayer, type Cue, loadCaptionLang, saveCaptionLang } from './captions'
 import type { ListEnd } from './own-playlist'
+import { createTimers } from './timers'
 import { createUpNext, type EndInfo, offerNext } from './up-next'
 import { carMediaLine, diagnose } from './diagnose'
 import { loadingLines } from './loading'
@@ -236,8 +237,9 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   const loadingDetail = h('pre', { class: 'cm-loading-lines' })
   const loadingBox = h('div', { class: 'cm-loading', role: 'status', hidden: '' }, loadingStage, loadingDetail)
 
-  const captionLayer = createCaptionLayer(() => video.currentTime)
-  const upNext = createUpNext()
+  const timers = createTimers()
+  const captionLayer = createCaptionLayer(() => video.currentTime, timers)
+  const upNext = createUpNext(timers)
   const flash = createSeekFlash() // seeks from the car's own buttons
   document.body.replaceChildren(controller, captionLayer.el, flash.el, status, loadingBox, subChip, unlock, qualityHint, errorPanel, statsPanel, upNext.el, sheetBackdrop, sheet)
 
@@ -308,15 +310,19 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   }
   back.addEventListener('click', goBack)
   errorBack.addEventListener('click', goBack)
-  window.addEventListener('pagehide', () => reportStopped(true))
+  window.addEventListener('pagehide', () => {
+    reportStopped(true)
+    timers.hold()
+  })
+  window.addEventListener('pageshow', (e) => e.persisted && timers.go())
 
   // --- playback state → UI -----------------------------------------------------------
   let started = false
-  let progressTimer = 0
+  let stopProgress = () => {}
   // While waiting for a picture: a box saying what's happening (and the numbers behind
   // a slow start), refreshed until playback runs.
   let loadingSince: number | null = null
-  let loadingTimer = 0
+  let stopLoading = () => {}
   const renderLoading = () => {
     if (loadingSince == null) return
     const { stage, lines } = loadingLines(t, {
@@ -335,10 +341,10 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     const loading = !video.paused && (video.readyState < 4 || video.buffering) && !video.error
     if (loading && loadingSince == null) {
       loadingSince = performance.now()
-      loadingTimer = window.setInterval(renderLoading, STATS_EVERY_MS)
+      stopLoading = timers.every(STATS_EVERY_MS, renderLoading)
     } else if (!loading && loadingSince != null) {
       loadingSince = null
-      window.clearInterval(loadingTimer)
+      stopLoading()
     }
     loadingBox.hidden = !loading
     if (loading) renderLoading()
@@ -354,12 +360,12 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       started = true
       source.report('start', video.currentTime, choice())
     }
-    window.clearInterval(progressTimer)
-    progressTimer = window.setInterval(() => source.report('progress', video.currentTime, choice()), PROGRESS_EVERY_MS)
+    stopProgress()
+    stopProgress = timers.every(PROGRESS_EVERY_MS, () => source.report('progress', video.currentTime, choice()))
   })
   video.addEventListener('pause', () => {
     updateStatus()
-    window.clearInterval(progressTimer)
+    stopProgress()
     if (!video.ended && !video.error) source.report('progress', video.currentTime, choice(), { paused: true })
   })
   video.addEventListener('ended', () => {
@@ -418,9 +424,9 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   // the way back (no higher than where the viewer was). Not saved as their choice.
   const advisor = createQualityAdvisor(() => source.levels(video.engine, displayBox()))
   let advice: QualityAdvice | null = null
-  let hintTimer = 0
+  let stopHint = () => {}
   const hideHint = () => {
-    window.clearTimeout(hintTimer)
+    stopHint()
     advice = null
     qualityHint.hidden = true
   }
@@ -428,11 +434,11 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     advice = a
     qualityHint.textContent = t(a.direction === 'down' ? 'qualityAdviceDown' : 'qualityAdviceUp', { name: t(QUALITY_NAME[a.to]) })
     qualityHint.hidden = false
-    window.clearTimeout(hintTimer)
-    hintTimer = window.setTimeout(() => {
+    stopHint()
+    stopHint = timers.after(ADVICE_SHOWN_MS, () => {
       advisor.snooze(a, performance.now())
       hideHint()
-    }, ADVICE_SHOWN_MS)
+    })
   }
   qualityHint.addEventListener('click', () => {
     if (!advice) return
@@ -441,7 +447,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     hideHint()
     video.reload()
   })
-  if (!source.fixedQuality) window.setInterval(() => {
+  if (!source.fixedQuality) timers.every(ADVICE_EVERY_MS, () => {
     video.probe(advisor.probing(state.quality))
     const s = video.stats()
     if (advice?.direction === 'down' && !video.buffering && (s.bufferAheadS ?? 0) >= RECOVERED_AHEAD_S) {
@@ -454,7 +460,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       state.quality,
     )
     if (next) showHint(next)
-  }, ADVICE_EVERY_MS)
+  })
 
   // --- settings sheet (quality / audio / subtitles) ----------------------------------
   const choose = (patch: Partial<typeof state>) => {
@@ -589,7 +595,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
 
   // --- stats for nerds -----------------------------------------------------------------
   let statsOn = false
-  let statsTimer = 0
+  let stopStats = () => {}
   try {
     statsOn = localStorage.getItem(STATS_KEY) === '1'
   } catch {
@@ -606,10 +612,10 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     statsPanel.hidden = !on
     if (!sheet.hidden) renderSheet() // the audible-start choice shows with Stats
     statsButton.setAttribute('aria-pressed', String(on))
-    window.clearInterval(statsTimer)
+    stopStats()
     if (on) {
       renderStats()
-      statsTimer = window.setInterval(renderStats, STATS_EVERY_MS)
+      stopStats = timers.every(STATS_EVERY_MS, renderStats)
     }
   }
   const ms = (v: number | undefined) => (v == null ? '–' : `${Math.round(v)} ms`)
@@ -618,9 +624,9 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   // The graph's history is kept while the panel is closed too (one point a second), so
   // opening it shows the last two minutes; a new stream starts it over.
   const history = createHistory()
-  window.setInterval(() => {
+  timers.every(1000, () => {
     if (!video.paused) history.add(video.stats(), video.buffering)
-  }, 1000)
+  })
   video.addEventListener('loadstart', () => history.clear())
   function renderStats() {
     const s = video.stats()
@@ -678,10 +684,10 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   // Emby reads the whole file to extract an embedded subtitle (a minute on a big mkv),
   // so our server starts the stream without it; once it's ready we reconnect so it's
   // burned in. Sources that burn subtitles in by themselves have no prepareSubtitle.
-  let subPoll = 0
+  let stopSubPoll = () => {}
   let subGeneration = 0
   function watchSubtitle() {
-    window.clearTimeout(subPoll)
+    stopSubPoll()
     const generation = ++subGeneration
     subState = 'none'
     renderSubChip()
@@ -697,7 +703,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
           sawPending = true
           subState = 'pending'
           renderSubChip()
-          subPoll = window.setTimeout(check, SUBTITLE_POLL_MS)
+          stopSubPoll = timers.after(SUBTITLE_POLL_MS, check)
         } else if (result === 'ready') {
           subState = 'none'
           renderSubChip()
@@ -707,7 +713,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
           renderSubChip()
         }
       } catch {
-        if (generation === subGeneration) subPoll = window.setTimeout(check, SUBTITLE_POLL_MS)
+        if (generation === subGeneration) stopSubPoll = timers.after(SUBTITLE_POLL_MS, check)
       }
     }
     void check()

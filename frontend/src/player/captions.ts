@@ -2,6 +2,8 @@
  * the stream itself has none burned in). The page asks the source for a track's cues and this keeps the right lines on
  * screen as the clock moves. */
 
+import { createTimers } from './timers'
+
 export interface Cue {
   start: number
   end: number
@@ -51,20 +53,20 @@ export function parseSubtitles(text: string): Cue[] {
   return cues.sort((a, b) => a.start - b.start)
 }
 
-export function createCaptionLayer(now: () => number) {
+export function createCaptionLayer(now: () => number, timers = createTimers()) {
   const el = document.createElement('p')
   el.className = 'cm-captions'
   el.hidden = true
   let cues: Cue[] = []
-  let timer = 0
+  let stop = () => {}
   const render = () => {
     const text = activeText(cues, now())
     if (el.textContent !== text) el.textContent = text
     el.hidden = !text
   }
   const start = () => {
-    window.clearInterval(timer)
-    timer = window.setInterval(render, TICK_MS)
+    stop()
+    stop = timers.every(TICK_MS, render)
     render()
   }
   return {
@@ -85,7 +87,7 @@ export function createCaptionLayer(now: () => number) {
     },
     clear() {
       cues = []
-      window.clearInterval(timer)
+      stop()
       el.hidden = true
       el.textContent = ''
     },
