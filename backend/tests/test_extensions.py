@@ -3,6 +3,7 @@ one is skipped whole. Entry points are faked; the extension is tests/example_ext
 
 import asyncio
 import logging
+import re
 from dataclasses import replace
 from importlib.metadata import EntryPoint
 
@@ -135,6 +136,30 @@ def test_its_source_plays(host, install):
     assert (spec.input_url, spec.start_seconds) == ("https://media.example.com/a1.mp4", 5)
     with pytest.raises(UnknownSourceError):
         _play(host.streams, "other:a1")
+
+
+def test_a_streams_start_is_timed_in_the_log_without_its_id_or_address(host, install, caplog):
+    install(example=EXAMPLE)
+    load_extensions(FastAPI(), host)
+    caplog.clear()
+
+    class Slow:
+        chunks = [b"1", b"2", b"3"]
+
+        async def stream(self, spec):
+            await asyncio.sleep(0.05)
+            for chunk in self.chunks:
+                yield chunk
+
+    host.streams._transcoder = Slow()
+    with caplog.at_level(logging.INFO):
+        assert _play(host.streams, "example:a1secret") == [b"1", b"2", b"3"]
+        Slow.chunks = []  # nothing came out: nothing to time
+        assert _play(host.streams, "example:a1secret") == []
+    [line] = [r.getMessage() for r in caplog.records if r.name == "app.stream.service"]  # once a stream, not per chunk
+    found = re.fullmatch(r"stream start: example first byte (\d+\.\d\d) s after resolve", line)
+    assert found and 0.04 <= float(found[1]) < 5
+    assert "a1secret" not in caplog.text and "http" not in caplog.text and "media.example.com" not in caplog.text
 
 
 def test_a_source_learns_the_signed_in_profile_never_one_from_the_request(host, owner_client, owner, monkeypatch):

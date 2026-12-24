@@ -1,4 +1,5 @@
 import logging
+import time
 from collections.abc import AsyncIterator, Mapping
 
 from app.stream.ports import (
@@ -59,8 +60,14 @@ class StreamService:
     ) -> AsyncIterator[bytes]:
         async with self._slots.slot(claimant):
             resolved = await self._resolve(request, viewer, output)
+            started: float | None = time.monotonic()
             try:
                 async for chunk in self._transcoder.stream(resolved.spec):
+                    if started is not None:
+                        # The kind only (a registered name): never the video's id or address.
+                        kind = request.source.partition(":")[0]
+                        log.info("stream start: %s first byte %.2f s after resolve", kind, time.monotonic() - started)
+                        started = None
                     yield chunk
             finally:
                 for path in resolved.cleanup:
