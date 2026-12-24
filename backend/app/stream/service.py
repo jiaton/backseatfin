@@ -58,15 +58,18 @@ class StreamService:
     async def open(
         self, request: StreamRequest, viewer: Viewer, output: OutputFormat, claimant: Claimant,
     ) -> AsyncIterator[bytes]:
+        asked = time.monotonic()
         async with self._slots.slot(claimant):
             resolved = await self._resolve(request, viewer, output)
             started: float | None = time.monotonic()
+            resolving = started - asked  # with the wait for a slot, and a retry after a bot check
             try:
                 async for chunk in self._transcoder.stream(resolved.spec):
                     if started is not None:
                         # The kind only (a registered name): never the video's id or address.
                         kind = request.source.partition(":")[0]
-                        log.info("stream start: %s first byte %.2f s after resolve", kind, time.monotonic() - started)
+                        log.info("stream start: %s first byte %.2f s after resolve, resolved in %.2f s",
+                                 kind, time.monotonic() - started, resolving)
                         started = None
                     yield chunk
             finally:

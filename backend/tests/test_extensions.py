@@ -151,14 +151,21 @@ def test_a_streams_start_is_timed_in_the_log_without_its_id_or_address(host, ins
             for chunk in self.chunks:
                 yield chunk
 
+    class SlowToResolve:
+        async def resolve(self, *args):
+            await asyncio.sleep(0.12)
+            return await quick.resolve(*args)
+
+    quick = host.streams._resolvers["example"]
+    host.streams._resolvers["example"] = SlowToResolve()
     host.streams._transcoder = Slow()
     with caplog.at_level(logging.INFO):
         assert _play(host.streams, "example:a1secret") == [b"1", b"2", b"3"]
         Slow.chunks = []  # nothing came out: nothing to time
         assert _play(host.streams, "example:a1secret") == []
     [line] = [r.getMessage() for r in caplog.records if r.name == "app.stream.service"]  # once a stream, not per chunk
-    found = re.fullmatch(r"stream start: example first byte (\d+\.\d\d) s after resolve", line)
-    assert found and 0.04 <= float(found[1]) < 5
+    found = re.fullmatch(r"stream start: example first byte (\d+\.\d\d) s after resolve, resolved in (\d+\.\d\d) s", line)
+    assert found and 0.04 <= float(found[1]) < 5 and 0.11 <= float(found[2]) < 5
     assert "a1secret" not in caplog.text and "http" not in caplog.text and "media.example.com" not in caplog.text
 
 

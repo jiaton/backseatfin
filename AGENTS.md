@@ -243,8 +243,9 @@ count are in memory by design.
   download has a timeout: an install killed halfway leaves a yt-dlp the app can't import.
   `pip check`'s result is logged after it. At startup `tube/ytdlp_version.py` logs both versions, as a
   WARNING when they don't match (`tests/test_ytdlp_version.py` checks the command too).
-- Each stream logs one INFO line, `stream start: <kind> first byte <s> s after resolve`
-  (`stream/service.py`; the source's kind only, no id or address).
+- Each stream logs one INFO line, `stream start: <kind> first byte <s> s after resolve, resolved in
+  <s> s` (`stream/service.py`; the source's kind only, no id or address). The second is from the
+  request on: the wait for a slot, and a retry after a bot check, are in it.
 - Streams: `-re` paced; the WS route closes the generator with `aclosing` so ffmpeg dies
   with the socket. Every URL input gets `-reconnect` (`_RECONNECT`): YouTube resets long
   connections, and without it a reset on the sound input left silent video playing on. Emby input = the original file via `/Videos/{id}/stream?static=true`
