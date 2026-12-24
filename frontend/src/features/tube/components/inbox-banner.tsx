@@ -36,10 +36,13 @@ export function InboxBanner({ item, onClose }: { item: InboxItem; onClose: () =>
           <p className="flex items-center gap-1.5 text-sm font-medium text-brand">
             <Smartphone aria-hidden className="size-4" />
             {t('sentFromPhone')}
-            <SourceBadge video={v} />
           </p>
           <h2 className="line-clamp-2 text-lg leading-snug font-semibold">{v.title}</h2>
-          {v.channel_name && <p className="truncate text-sm text-muted-foreground">{v.channel_name}</p>}
+          {/* The badge whole ("Part 7 / 12"): it's the channel that gives way. */}
+          <div className="flex min-w-0 items-center gap-2 [&>span]:shrink-0">
+            <SourceBadge video={v} />
+            {v.channel_name && <p className="truncate text-sm text-muted-foreground">{v.channel_name}</p>}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button asChild size="car" variant="brand">
