@@ -265,6 +265,31 @@ it('a proxy that gave up: says the server may still be at it, and reads the page
   expect(progressReads).toBe(asked)
 })
 
+it.each([
+  ['the connection drops', () => HttpResponse.error()],
+  ['a bare 500', () => new HttpResponse('Internal Server Error', { status: 500 })],
+])('%s: some may have been removed, or put back; the page is read again, with no Undo', async (_, noAnswer) => {
+  const answer = onRemove
+  onRemove = noAnswer
+  await show()
+  tap(/Remove watched/)
+  confirm()
+  expect((await screen.findByRole('alert')).textContent).toContain('No answer came from the server: some of the videos may have been changed.')
+  await waitFor(() => expect(pageReads).toBeGreaterThan(1))
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+
+  onRemove = answer
+  tap(/Remove watched/)
+  confirm()
+  await screen.findByText('Removed 2 videos')
+  const reads = pageReads
+  onUndo = noAnswer
+  tap('Undo')
+  expect((await screen.findByRole('alert')).textContent).toContain('No answer came from the server')
+  await waitFor(() => expect(pageReads).toBeGreaterThan(reads))
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+})
+
 it('the Undo is gone with the page', async () => {
   const view = await show()
   tap(/Remove watched/)

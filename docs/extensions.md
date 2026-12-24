@@ -295,10 +295,11 @@ const several = useRemoveSeveral({
 - **Both must be safe to receive twice**: a browser can send a POST again when a connection drops.
   A video the first request removed is `already_gone`, one that is back is `restored`, and
   nothing is put back twice.
-- **`progress`** is asked once a second ("Removing 3/10…"), and after a 502 or 504 until it's `null`;
+- **`progress`** is asked once a second ("Removing 3/10…"), and after a proxy's timeout (408, 502, 504, 524) until it's `null`;
   then the list is read again. A source that removes them in one call leaves it out: the page
-  says "Removing 10…". When no answer comes (the connection dropped, or a 5xx without a
-  reason), it says that some may have changed, reads the list again at once, and offers no Undo.
+  says "Removing 10…".
+- **When no answer comes** (the connection dropped, or a 5xx without a reason; without `progress`,
+  a proxy's timeout too), it says that some may have changed, reads the list again at once, and offers no Undo.
   So give a refusal of yours a reason.
 - **`reasons`**: `{ [code]: { text, short, settings?, overForToday? } }` in the viewer's language.
   `text` is a sentence for when nothing changed, `short` goes in "3 couldn't be removed (…)",

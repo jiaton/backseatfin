@@ -59,10 +59,12 @@ export function useRemoveSeveral<V extends { id: string }, B extends Batch>(sour
   /** The list as it was before the last batch: where Undo puts the videos back. */
   const before = useRef<VideoList<V> | undefined>(undefined)
 
+  /** Only a proxy that gave up says that the server can still be at it: worth following. */
+  const lostHow = (error: unknown) => (askProgress && isGatewayError(error) ? 'followed' : isLost(error) ? 'reread' : undefined)
   const onError = (error: unknown) => {
     source.onError?.(error)
-    // It can have got halfway, and there's no asking whether it's over.
-    if (!askProgress && !errorReason(error)) reread()
+    // It can have got halfway. Followed: read again when it's over.
+    if (lostHow(error) !== 'followed' && !errorReason(error)) reread()
   }
   const remove = useMutation({
     mutationFn: (ids: string[]) => source.remove(ids),
@@ -113,10 +115,6 @@ export function useRemoveSeveral<V extends { id: string }, B extends Batch>(sour
 
   const restoring = undo.variables && (askProgress ? removedCount(undo.variables) : toPutBack(undo.variables))
   const total = progress?.total ?? (running === 'removing' ? remove.variables?.length : restoring) ?? 0
-  const lostHow = (error: unknown) => {
-    if (askProgress) return isGatewayError(error) ? 'followed' : undefined
-    return isLost(error) ? 'reread' : undefined
-  }
   const failed = (error: unknown, batch?: B) => setOutcome({ kind: 'error', error, undo: batch, lost: lostHow(error) })
 
   return {

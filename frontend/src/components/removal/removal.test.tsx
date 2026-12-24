@@ -160,13 +160,29 @@ it.each([
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
 })
 
-it('with progress, a dropped connection says what it did before', async () => {
-  progress = async () => null
+it('with progress too, a dropped connection is not followed: the list is read again at once', async () => {
+  const ask = vi.fn(async () => null)
+  progress = ask
   remove.mockRejectedValue(new TypeError('Failed to fetch'))
   show()
   removeWatched()
-  expect((await screen.findByRole('alert')).textContent).toContain('Failed to fetch')
+  expect((await screen.findByRole('alert')).textContent).toContain('No answer came from the server')
+  expect(reread).toHaveBeenCalledTimes(1)
+})
+
+it.each([408, 502, 504, 524])('a proxy that gave up with %i: followed when there is progress, else read again', async (status) => {
+  progress = async () => ({ done: 1, total: 2 })
+  remove.mockRejectedValue(new ApiError(status, 'x'))
+  const view = show()
+  removeWatched()
+  expect((await screen.findByRole('alert')).textContent).toContain('may still be working on it')
   expect(reread).not.toHaveBeenCalled()
+  view.unmount()
+  progress = undefined
+  show()
+  removeWatched()
+  expect((await screen.findByRole('alert')).textContent).toContain('No answer came from the server')
+  expect(reread).toHaveBeenCalledTimes(1)
 })
 
 it('a second Undo gets the first one’s answer, and says how many it is putting back', async () => {

@@ -496,7 +496,9 @@ hand, with Undo.
   puts them all back in place. `GET /playlists/{id}/batch` = progress (in memory), asked
   once a second. Quota: ~51 units a video, so 50 and their Undo are half of a day's 10,000.
   Both requests can outlast a proxy's 60 s: `nginx.conf` gives them 10 min. Cut off anyway
-  (502/504), the page says so and is read again once `/batch` says it's over (no Undo).
+  (502/504, other proxies' 408/524), the page says so and is read again once `/batch` says it's
+  over (no Undo). No answer at all, or a bare 5xx: it says some may have changed and is read again
+  at once (no Undo), as for removing one.
   - The page's `owned` shows "Select" and "Remove watched (N)" (`finished`: the listed
     videos watched to the end, most recently watched first, so the first 50 go). The page
     on screen changes by the results, it isn't read again (YouTube could still give the
