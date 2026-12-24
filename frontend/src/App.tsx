@@ -69,8 +69,9 @@ export default function App() {
         <AuthGate>
           <Suspense>
             <Screen />
-            <CarInboxOnCarScreens />
           </Suspense>
+          {/* Outside: it doesn't wait for a screen that's still loading. */}
+          <CarInboxOnCarScreens />
         </AuthGate>
       )}
       <Toaster />
