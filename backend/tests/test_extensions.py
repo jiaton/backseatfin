@@ -165,7 +165,20 @@ def test_a_link_to_its_video_can_be_sent_to_the_car(host, install):
     install(example=EXAMPLE)
     load_extensions(FastAPI(), host)
     card = asyncio.run(host.links.resolve("Look! https://videos.example.com/watch/a1?part=2"))
-    assert (card.source, card.id, card.part) == ("example", "example:a1", 2)
+    assert (card.source, card.id, card.part, card.part_count) == ("example", "example:a1", 2, 12)
+
+
+def test_its_resume_point_is_used_and_no_source_has_two(host, install, session_factory):
+    install(example=EXAMPLE)
+    load_extensions(FastAPI(), host)
+    with session_factory() as s:
+        s.add(ExampleWatched(profile_id=1, video_id="a1", position_seconds=90))
+        s.commit()
+        assert host.links.resume_position(s, 1, "example", "example:a1", None) == 90
+        assert host.links.resume_position(s, 1, "other", "example:a1", None) is None
+    for source in ("example", "youtube", "No Name"):
+        with pytest.raises(ValueError):
+            ExtensionContext("second", host).add_resume_point(source, lambda *_: None)
 
 
 def test_its_image_host_is_allowed(host, install):

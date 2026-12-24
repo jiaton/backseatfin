@@ -180,7 +180,9 @@ class SourceUnavailableError(Exception):
 
 class SourceBlockedError(SourceUnavailableError):
     """It can't be streamed right now but may be in a moment. The message is a
-    machine-readable reason (e.g. "youtube_blocked"), which the player words."""
+    machine-readable reason that ends in "_blocked" (e.g. "youtube_blocked"), at most 123
+    characters: the player words it and waits for the viewer's Retry. Any other message
+    here reads as "all streams are busy"."""
 
 
 class SourceResolverPort(Protocol):

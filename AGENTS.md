@@ -158,7 +158,7 @@ the purpose and the profile id as associated data).
 
 **Extensions** (`app/extensions.py`, `docs/extensions.md`): installed packages with an entry
 point in `backseatfin.extensions`, loaded at the end of `main.py` (services exist, tables not
-yet): `register(ctx)` adds a router under `/api`, a resolver, a link resolver, image hosts, a
+yet): `register(ctx)` adds a router under `/api`, a resolver, a link resolver, a resume point, image hosts, a
 refresh step, a profile-removal hook. Applied only when the whole `register` succeeded; a failing one is
 logged (type and place, never the message: `app/failure.py`) and skipped, and its tables and
 mapped classes are taken out of the shared metadata, or they'd stop `init_db` or every query;
@@ -286,7 +286,10 @@ count are in memory by design.
   Each check logs one INFO line, `bot check: video <id> attempt <n> clients <…>`.
   The API answers 503 `{reason: "youtube_blocked"}` (`views.py: http_error`), the stream
   closes with 1013 and that reason; the app words it with a Retry button and never retries
-  by itself (`lib/query-client.ts`; the player's splice waits a minute).
+  by itself (`lib/query-client.ts`; the player's splice waits a minute). The same goes for
+  any source's `*_blocked` reason (`lib/api/blocked.ts: isBlockedReason`); an extension's
+  player source words its own (`blocked`), else the sentence names it. A 1013 with any other
+  reason is the busy server.
   Channel and playlist lists (feed loop, recommendations) go through YouTube's browse
   pages, where no check has been seen; one there isn't retried until the next round.
 - **Format choice** (`tube/formats.py`; the size: `stream/choice.py`; order in `service.py: _playable`): **HLS first**,
@@ -309,14 +312,17 @@ count are in memory by design.
   link (`useFollowLink`: `/link`, then the follow call); a video link is refused.
 - **Send to car** (`app/inbox/`, for every source; docs/profiles.md): `POST /api/inbox/send
   {url}` (a video link, or shared text with links) → the profile's `ProfileInbox` (newest 10;
-  `source`, `part` and all the car draws are in the row); `/resolve` = the phone's preview;
+  `source`, `part`, `part_count` and all the car draws are in the row); `/resolve` = the phone's preview;
   `GET /api/inbox`; `/wait?after=<cursor>` long poll ≤ 25 s, woken per profile by an
   `asyncio.Event` made on the running loop, holding no DB connection while it waits;
   `/{id}/dismiss`. `inbox/links.py: Links` finds the video: YouTube's resolver
   (`tube/links.py`; its errors come through as they are) over all links, then each extension's
   (`add_link_resolver`, 8 s each, a failing one is skipped). The row's key has no source, so
   an extension's id that looks like YouTube's is refused there. 422 `{reason}`: `no_link`,
-  `not_video`, `failed`.
+  `not_video`, `failed`, or `refused` with an extension's own `source` and `code`
+  (`LinkRefusedError`), worded by its app half (`inbox.refusal`). `position_seconds` is read
+  anew each time: YouTube's from the history, an extension's from its `add_resume_point`;
+  Play starts there.
   **`/api/tube/send` and `/api/tube/inbox…` are aliases for one release** (`tube/inbox_routes.py`,
   not in the schema): open cars run old JavaScript. YouTube's videos only, with the cursor
   of all. Remove them in the release after the next one.
@@ -328,7 +334,7 @@ count are in memory by design.
     link): the video first (`/resolve`, 0.4 s after typing stops), with its
     source and part when it isn't YouTube's (`SourceBadge`), one big "Send to car", the link
     field, "Sent recently" (waiting / seen in the car). The 422 reasons
-    are worded by `sendErrorKey`. Signed out, the auth gate signs in at the same
+    are worded by `sendRefusal`. Signed out, the auth gate signs in at the same
     address, so the shared link survives. The install tip hides in `display-mode:
     standalone`.
   - Car: `CarInbox` (in `App.tsx`, on every car screen, not `/send`, `/settings`,
@@ -1050,6 +1056,8 @@ reverse proxy's log (`docs/reverse-proxy.md`) without the car banning itself. Ke
 all of this true.
 
 Logs: the backend never logs tokens. ffmpeg gets the Emby token only via `-headers`.
+A stream's address is signed, so ffmpeg's error text and a failed stream's traceback go through
+`app/failure.py: hide_urls` (https://host/…), before being cut short.
 The pairing id a car polls with (`GET /api/auth/pairings/<id>`) is a credential too:
 uvicorn's access log (`_HidePairingIds` in `main.py`) and the web image's nginx access
 log (`log_format redacted`) write it as `…`/`...`; the same two hide the whole query

@@ -25,7 +25,7 @@ from app.core.image_hosts import ImageHosts
 from app.core.secrets import parse_key
 from app.failure import place
 from app.inbox.links import Links
-from app.inbox.ports import LinkResolver
+from app.inbox.ports import LinkResolver, ResumePoint
 from app.stream.ports import SourceResolverPort
 from app.stream.service import StreamService
 from app.tube.worker import FeedRefreshLoop, RefreshStep
@@ -87,6 +87,7 @@ class ExtensionContext:
         self._router = APIRouter(prefix="/api")
         self._resolvers: dict[str, SourceResolverPort] = {}
         self._link_resolvers: list[LinkResolver] = []
+        self._resume_points: dict[str, ResumePoint] = {}
         self._image_hosts: list[str] = []
         self._refresh_steps: list[tuple[str, RefreshStep]] = []
         self._profile_removed: list[ProfileRemovedHook] = []
@@ -122,6 +123,17 @@ class ExtensionContext:
         after YouTube's, for every link in the text."""
         self._link_resolvers.append(resolver)
 
+    def add_resume_point(self, source: str, resume_point: ResumePoint) -> None:
+        """Where a profile stopped in a sent video of `source` (its cards' source), so Play in
+        the car goes on from there: `resume_point(session, profile_id, card_id, part)`, in
+        seconds or None. Asked for every video each time the inbox is read: a quick look at
+        the database, no network. One that raises is logged, and the video starts at 0."""
+        if not _KIND.fullmatch(source):
+            raise ValueError(f"not a source: {source!r}")
+        if source in self._resume_points or self._host.links.has_resume_point(source):
+            raise ValueError(f"the source {source!r} has a resume point already")
+        self._resume_points[source] = resume_point
+
     def add_image_hosts(self, *patterns: str) -> None:
         """Hosts the image proxy (/api/tube/image) may fetch: "img.example.com", or
         "*.example.com" for every host under it."""
@@ -148,6 +160,8 @@ class ExtensionContext:
             self._host.streams.add_resolver(kind, resolver)
         for link_resolver in self._link_resolvers:
             self._host.links.add(self.name, link_resolver)
+        for source, resume_point in self._resume_points.items():
+            self._host.links.add_resume_point(self.name, source, resume_point)
         self._host.image_hosts.register(*self._image_hosts)
         for name, step in self._refresh_steps:
             self._host.refresh_loop.add_step(name, step)

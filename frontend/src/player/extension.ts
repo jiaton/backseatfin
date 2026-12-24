@@ -3,9 +3,11 @@ import { playerSources } from 'virtual:bsf-extensions'
 
 import type { ExtensionPlayerSource } from '@/extensions/types'
 
+import { isBlockedReason } from '@/lib/api/blocked'
+
 import { HttpError } from './api'
 import { pickEngine } from './engines/detect'
-import { mountPlayer, showMessage } from './page'
+import { blockedMessage, mountPlayer, showMessage } from './page'
 import { readAppParams } from './params'
 
 /** The play URL's parameters with a meaning of their own: no extension can take one. */
@@ -21,9 +23,11 @@ export async function startExtension(source: ExtensionPlayerSource) {
   const at = readAppParams(params, params.get(source.param)!)
   try {
     const [{ default: create }, engine] = await Promise.all([source.load(), pickEngine()])
-    mountPlayer(await create(at.item, engine, params), at)
+    mountPlayer(await create(at.item, engine, params), at, { blocked: source.blocked })
   } catch (e) {
     if (e instanceof HttpError && e.status === 401) showMessage('signedOut', source.server, {}, at.back)
+    else if (e instanceof HttpError && isBlockedReason(e.reason))
+      showMessage({ text: blockedMessage(e.reason!, source.server, source.blocked) }, source.server, {}, at.back, () => window.location.reload())
     else showMessage('loadFailed', source.server, { detail: e instanceof Error ? e.message : String(e) }, at.back)
   }
 }

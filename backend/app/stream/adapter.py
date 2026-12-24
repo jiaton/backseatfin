@@ -95,6 +95,10 @@ def _video_graph(spec: StreamSpec, video_in: str, tone_map: ToneMapping | None =
 # connections now and then. Without these, a reset ends that input quietly: the sound
 # stopped after ~30 min while the picture played on. ffmpeg picks up where it was with
 # a range request instead.
+# Not with `-seekable 0`, though it saves an MP4 input 2 of its 3 connections at a start from 0
+# (measured with 0.4 s per connection: 2.5 → 0.9 s). Without range requests a reset reads
+# the file from its first byte again (sound gone, or the whole stream), a start further in can
+# lose the picture, and an MP4 with its index at the end doesn't open. HLS isn't affected by it.
 _RECONNECT = ["-reconnect", "1", "-reconnect_on_network_error", "1", "-reconnect_delay_max", "10"]
 
 

@@ -160,11 +160,13 @@ row are described in AGENTS.md ("Send to car"); this section is the backend.
 - `POST /api/inbox/send {url}` (a signed-in device): every link in the text is tried
   (YouTube's Share sends "<title> <link>"), by YouTube's resolver first, then the extensions'.
   Without a video in it → 422 `{reason, message}`: `no_link`, `not_video` (a channel or
-  playlist) or `failed` (an extension's lookup failed; again may work). YouTube's card comes
+  playlist), `failed` (an extension's lookup failed; again may work) or `refused` (an
+  extension's own reason, with its `source` and `code`). YouTube's card comes
   from the cached video details. Kept per profile in `ProfileInbox` with all that the car
   draws (newest 10; sending a video again puts it back on top, banner included).
 - `POST /api/inbox/resolve {url}`: the same lookup without sending, for the phone's preview.
-- `GET /api/inbox` → `{items, cursor}`, newest first (the home row).
+- `GET /api/inbox` → `{items, cursor}`, newest first (the home row). Each video's
+  `position_seconds` is where the profile stopped, as of now.
 - `GET /api/inbox/wait?after=<cursor>`: long poll, up to 25 s (nginx's
   `proxy_read_timeout` is 60 s). Returns at once with what's newer than `after` for
   this profile, else as soon as something is sent, else empty `items` and the same

@@ -49,8 +49,8 @@ async function reconnectsWithin(ms: number, reason: string) {
   return FakeSocket.all.length - 1
 }
 
-it('while YouTube blocks the server, a dropped stream is asked for once a minute, not every 2 s', async () => {
-  expect(await reconnectsWithin(20_000, 'youtube_blocked')).toBe(1)
+it.each(['youtube_blocked', 'example_blocked'])('while the source blocks the server (%s), a dropped stream is asked for once a minute, not every 2 s', async (reason) => {
+  expect(await reconnectsWithin(20_000, reason)).toBe(1)
 })
 
 it('any other failure is retried every 2 s', async () => {

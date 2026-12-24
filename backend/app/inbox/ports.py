@@ -1,10 +1,19 @@
 """What turns a link into a video for "Send to car": YouTube's resolver (tube/links.py) and
 the extensions' (ExtensionContext.add_link_resolver)."""
 
+import re
+from collections.abc import Callable
 from datetime import datetime
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlmodel import Session
+
+
+# An extension's source: the `id` of its entry in `sources` (the app half).
+SOURCE_PATTERN = r"^[a-z][a-z0-9_-]*$"
+# (session, profile id, card id, part) → where this profile stopped, in seconds, or None.
+ResumePoint = Callable[[Session, int, str, int | None], float | None]
 
 
 class LinkCard(BaseModel):
@@ -13,12 +22,14 @@ class LinkCard(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     # The source it plays through; an extension's is the `id` of its entry in `sources`.
-    source: str = Field(pattern=r"^[a-z][a-z0-9_-]*$")
+    source: str = Field(pattern=SOURCE_PATTERN)
     # It's in URLs and, with the profile, the inbox's key.
     id: str = Field(pattern=r"^[A-Za-z0-9_-][A-Za-z0-9._~:-]{0,99}$")
     title: str
     # A part or episode number within the video, for sources that have them.
     part: int | None = Field(None, ge=0)
+    # How many parts there are: "Part 7 / 12".
+    part_count: int | None = Field(None, ge=1)
     channel: str | None = None
     channel_id: str | None = None
     duration_seconds: int | None = Field(None, ge=0)
@@ -33,7 +44,8 @@ class LinkCard(BaseModel):
 class LinkResolver(Protocol):
     async def resolve(self, url: str) -> LinkCard | None:
         """The video a link points at, None when it isn't this source's. May make requests
-        (a short link's redirect). NotAVideoError: this source's, but not a video."""
+        (a short link's redirect). NotAVideoError: this source's, but not a video.
+        LinkRefusedError: a video that can't be sent, for a reason of the source's own."""
         ...
 
 
@@ -55,6 +67,20 @@ class NotAVideoError(LinkError):
 
     def __init__(self, kind: str | None = None) -> None:
         super().__init__("only a video can be sent to the car" + (f", not a {kind}" if kind else ""))
+
+
+class LinkRefusedError(LinkError):
+    """A source's own reason: its app half words `code` (`inbox.refusal`). The message, in
+    English, is for whoever reads the API."""
+
+    reason = "refused"
+
+    def __init__(self, source: str, code: str, message: str = "this can't be sent to the car") -> None:
+        if not re.fullmatch(SOURCE_PATTERN, source) or not re.fullmatch(r"[a-z][a-z0-9_]*", code):
+            raise ValueError("a refusal needs its source's id and a code like members_only")
+        super().__init__(message)
+        self.source = source
+        self.code = code
 
 
 class LookupFailedError(LinkError):

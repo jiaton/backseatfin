@@ -18,6 +18,8 @@ class ProfileInbox(SQLModel, table=True):
     source: str = Field(default="youtube", sa_column_kwargs={"server_default": "youtube"})
     # A part or episode number within the video, for sources that have them.
     part: int | None = None
+    # How many parts it has, when the source says.
+    part_count: int | None = None
     title: str
     channel_id: str | None = None
     channel_name: str | None = None

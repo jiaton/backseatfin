@@ -45,6 +45,7 @@ def init_db() -> None:
     _ensure_column("profileinbox", "source", "VARCHAR NOT NULL DEFAULT 'youtube'")
     _ensure_column("profileinbox", "part", "INTEGER")
     _ensure_column("profileinbox", "thumbnail_url", "VARCHAR")
+    _ensure_column("profileinbox", "part_count", "INTEGER")
     migrations.run(engine)  # the owner's profile, and any one-off data copies not done yet
     _drop_removed_tables()
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
-import { sendErrorKey, useInbox, useSendPreview, useSendToCar } from '@/features/tube/api/use-inbox'
+import { sendRefusal, useInbox, useSendPreview, useSendToCar } from '@/features/tube/api/use-inbox'
 import { InstallHint, LinkField, RecentSends, SendPreview, SentCard } from '@/features/tube/components/send-parts'
 import { firstLink } from '@/features/tube/lib/share'
 import { useTubeT } from '@/features/tube/lib/strings'
@@ -26,7 +26,7 @@ function useSettled(text: string): string {
  * first, then one big button. Signed out, the auth gate signs in first and this page
  * comes back with the same address, so the shared link is still there. */
 export function TubeSendScreen({ shared }: { shared: string }) {
-  const { t } = useTubeT()
+  const { t, lang } = useTubeT()
   const [text, setText] = useState(shared)
   const link = firstLink(text)
   const settled = useSettled(text)
@@ -45,7 +45,7 @@ export function TubeSendScreen({ shared }: { shared: string }) {
 
   // Before sending the preview's error says why not, after it the send's own.
   const error = send.error ?? preview.error
-  const refusal = sendErrorKey(error) ?? (text.trim() && !link ? 'sendNoLink' : null)
+  const refusal = sendRefusal(error, t, lang) ?? (text.trim() && !link ? t('sendNoLink') : null)
   // The lookup failed, for the preview or at sending: worded here, not in the server's English.
   const lookup = !send.error || errorReason(send.error) === 'failed'
   const failed =
@@ -79,7 +79,7 @@ export function TubeSendScreen({ shared }: { shared: string }) {
           )}
           {refusal && (
             <p role="alert" className="text-base text-destructive">
-              {t(refusal)}
+              {refusal}
             </p>
           )}
           {failed && (

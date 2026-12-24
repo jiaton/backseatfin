@@ -38,10 +38,14 @@ export type InboxVideo = components['schemas']['InboxVideoOut']
 
 /** Where the car's banner and "From your phone" row lead. */
 export interface InboxHooks {
-  /** Its player URL: /play?<param>=<item>. The app adds the way back. */
+  /** Its player URL: /play?<param>=<item>. The app adds the way back, and where to start
+   * (`t`, from the video's `position_seconds`) unless the URL says it. */
   play: (video: InboxVideo) => string
   /** Its page in the app: a path one of the routes matches. */
   open: (video: InboxVideo) => string
+  /** Its link resolver's own refusals (`LinkRefusedError`), by their code, for the phone:
+   * one or two sentences. undefined: "This can't be sent to the car." */
+  refusal?: (code: string, lang: Lang) => string | undefined
 }
 
 export interface ScreenProps {
@@ -67,6 +71,10 @@ export interface ExtensionPlayerSource {
   param: string
   /** The source's name in the player's messages. */
   server: string
+  /** Its words for its own `*_blocked` reasons (the stream's, or an `HttpError`'s while it
+   * loads): shown with Retry, never retried by itself. undefined: "<server> blocked the server
+   * for a moment. Try again in a minute." */
+  blocked?: (reason: string, lang: Lang) => string | undefined
   load: () => Promise<{ default: CreateSource }>
 }
 

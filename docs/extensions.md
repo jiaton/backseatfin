@@ -47,13 +47,14 @@ Don't list BackseatFin as a dependency: it isn't on PyPI, and the image has it.
 from app.extensions import ExtensionContext
 
 from .routes import router            # APIRouter(prefix="/example")
-from .source import ExampleLinks, ExampleResolver, forget, refresh
+from .source import ExampleLinks, ExampleResolver, forget, refresh, resume_point
 
 
 def register(ctx: ExtensionContext) -> None:
     ctx.include_router(router)
     ctx.add_resolver("example", ExampleResolver())
     ctx.add_link_resolver(ExampleLinks())
+    ctx.add_resume_point("example", resume_point)
     ctx.add_image_hosts("img.example.com")
     ctx.add_refresh_step("new videos", refresh)
     ctx.on_profile_removed(forget)
@@ -64,6 +65,7 @@ def register(ctx: ExtensionContext) -> None:
 | `include_router(router)` | Mounts it under `/api`: `/api/example/…`. The app's own routes win over the same path and method. |
 | `add_resolver(kind, resolver)` | Plays the stream source `<kind>:<id>`. `resolver.resolve(…)` answers a `ResolvedInput` (`app.stream.ports.SourceResolverPort`). A kind that exists already is refused. |
 | `add_link_resolver(resolver)` | Lets links of the source be sent to the car: see "Send to car" below. |
+| `add_resume_point(source, resume_point)` | Where a profile stopped in a sent video, so Play goes on from there: see "Send to car" below. |
 | `add_image_hosts(*patterns)` | Lets `/api/tube/image?u=…` fetch from `img.example.com`, or `*.example.com` for every host under it. |
 | `add_refresh_step(name, step)` | Runs `async step(session)` after each round of the refresh loop (`FEED_REFRESH_INTERVAL_SECONDS`), for at most 10 minutes. |
 | `on_profile_removed(hook)` | Runs `async hook(session, profile_id)` just before a profile goes, its devices signed out already: delete everything kept for it, within 20 seconds (all hooks together: 40). It must be safe to run twice. Code that blocks isn't interrupted by the limit: `asyncio.to_thread`. |
@@ -79,6 +81,12 @@ Keep it quick, with no network: the server isn't up yet.
   data, `Depends(require_owner)` for the owner only. Answer 401 or 403 only for a wrong
   credential of BackseatFin itself; the reverse proxy may ban on them
   ([why](reverse-proxy.md)). What another service refused is a 409 or 503.
+- **Blocked for now**: when the source refuses the server for a while, a stream resolver raises
+  `SourceBlockedError("example_blocked")`, and a route answers 503 with
+  `{"detail": {"reason": "example_blocked", "message": "…"}}`. Any reason that ends in `_blocked`
+  (small letters, digits, `_`; at most 123 characters) is never retried by itself: the player
+  says it with a Retry button (`blocked` in the app half), and the app's queries wait too.
+  Any other message in a `SourceBlockedError` reads as "All streams are busy".
 - **Per-profile accounts**: a resolver finds the profile that's watching in
   `viewer.profile_id`. Never trust a profile id from the request. It's `None` for someone
   signed in to Emby only (the Emby car host): refuse with `SourceUnavailableError` if the
@@ -108,18 +116,20 @@ links are looked at first, then every extension's link resolver gets the links o
 other, and the first card wins:
 
 ```python
-from app.inbox.ports import LinkCard
+from app.inbox.ports import LinkCard, LinkRefusedError
 
 
 class ExampleLinks:
     async def resolve(self, url: str) -> LinkCard | None:
+        if url.startswith("https://videos.example.com/members/"):
+            raise LinkRefusedError("example", "members_only", "for members of example.com only")
         found = re.fullmatch(r"https://videos\.example\.com/watch/([a-z0-9]+)(?:\?part=(\d+))?", url)
         if found is None:
             return None  # not ours
         video, part = found.groups()
         return LinkCard(
-            source="example", id=f"example:{video}", part=int(part) if part else None, title=f"Example {video}",
-            channel="Example Channel", duration_seconds=600, thumbnail_url=f"https://img.example.com/{video}.jpg",
+            source="example", id=f"example:{video}", part=int(part) if part else None,
+            part_count=12 if part else None, title=f"Example {video}", channel="Example Channel", duration_seconds=600, thumbnail_url=f"https://img.example.com/{video}.jpg",
         )
 ```
 
@@ -129,7 +139,8 @@ class ExampleLinks:
   extension's name. The inbox keeps one entry per id, so the prefix also keeps two extensions
   apart. Such a card, or one with the source `youtube`, counts as a failure.
 - `part` is an episode or part number, for sources that have them. Sending another part of
-  the same `id` replaces the first.
+  the same `id` replaces the first. `part_count` is how many there are, when you know:
+  "Part 7 / 12".
 - The card is stored and drawn as it is, without asking again. The picture's host has to be
   one of your `add_image_hosts`.
 - It may make requests, for a short link's redirect for example. **The link comes from a
@@ -139,8 +150,24 @@ class ExampleLinks:
 - All links of a text together have 8 seconds. A resolver that raises or takes longer is
   logged (type and place only) and skipped. **It must not block**: the limit can't interrupt
   blocking code, which stops the whole server meanwhile. Synchronous code goes in
-  `asyncio.to_thread`. Raise `NotAVideoError` for a page of yours that
-  isn't a video.
+  `asyncio.to_thread`.
+- **Refusing**: raise `NotAVideoError` for a page of yours that isn't a video (a channel, a
+  list), and `LinkRefusedError(source, code, message)` for a video that can't be sent for a
+  reason of your own. The phone shows your app half's words for the code (`inbox.refusal`); the
+  message is for whoever reads the API. Both are final: the Send button is off. A video found
+  through another link of the text, or by another extension, still wins.
+- **Resuming**: the app asks for the resume point each time it reads the inbox, so the car
+  goes on from where the profile stopped last, wherever that was:
+
+  ```python
+  def resume_point(session: Session, profile_id: int, card_id: str, part: int | None) -> float | None:
+      row = session.get(ExampleWatched, (profile_id, card_id.removeprefix("example:")))
+      return row.position_seconds if row else None
+  ```
+
+  In seconds; `None` (also for a video watched to the end) starts at the beginning. It's called for
+  every video of yours in the inbox, on the event loop: a quick look at the database, no
+  network. One that raises is logged (type and place only), and the video starts at the beginning.
 
 ## The app and player half
 
@@ -149,31 +176,46 @@ A TypeScript module that exports four lists (`src/extensions/types.ts` has the t
 ```ts
 // index.ts
 import type { ExtensionModule, InboxVideo } from '@/extensions/types'
+import type { Lang } from '@/player/i18n'
 
 // The link resolver's ids are "example:<item>".
 const itemOf = (v: InboxVideo) => v.id.replace(/^example:/, '')
 
+// Words for what the server half refuses.
+type Words = Record<string, { en: string } & Partial<Record<Lang, string>>>
+const REFUSALS: Words = { members_only: { en: 'That video is for members of Example Videos.', zh: '这个视频仅限 Example Videos 会员观看。' } }
+const BLOCKED: Words = { example_blocked: { en: 'Example Videos is resting. Try again in a minute.', zh: 'Example Videos 正在休息，请一分钟后再试。' } }
+const words = (table: Words, code: string, lang: Lang) => table[code]?.[lang] ?? table[code]?.en
+
 export const sources: ExtensionModule['sources'] = [
-  { id: 'example', label: 'Example Videos', homePath: '/example', inbox: { play: (v) => `/play?example=${itemOf(v)}`, open: () => '/example' } },
+  {
+    id: 'example', label: 'Example Videos', homePath: '/example',
+    inbox: { play: (v) => `/play?example=${itemOf(v)}`, open: () => '/example', refusal: (code, lang) => words(REFUSALS, code, lang) },
+  },
 ]
 export const routes: ExtensionModule['routes'] = [{ match: (path) => path === '/example', load: () => import('./home-screen') }]
 export const settingsCards: ExtensionModule['settingsCards'] = [{ id: 'example', load: () => import('./settings-card') }]
 export const playerSources: ExtensionModule['playerSources'] = [
-  { param: 'example', server: 'Example Videos', load: () => import('./player-source') },
+  { param: 'example', server: 'Example Videos', blocked: (reason, lang) => words(BLOCKED, reason, lang), load: () => import('./player-source') },
 ]
 ```
 
 - **`sources`**: the source switch on the home screen, YouTube first. It only shows once
   there is a second source. Put `<SourceSwitch />` on your own home screen too.
   `inbox` is for its videos sent from a phone: `play` gives the player's address (the app adds
-  the way back), `open` a page of the app. Without `inbox` the car doesn't show them.
+  the way back, and `t` = the resume point unless the address has one), `open` a page of the app.
+  `refusal` words your own refusals by their code; without words the phone says "This can't be
+  sent to the car." Without `inbox` the car doesn't show its videos. The phone's install tip
+  names every source that has one.
 - **`routes`**: a path of the app and its screen, a component as the default export, given
   `path` and `params`. The app's own paths win, and `/` stays YouTube's.
 - **`settingsCards`**: cards after the app's own in Settings. Each appears once it has loaded; the
   rest of the screen doesn't wait for it.
 - **`playerSources`**: `/play?example=<id>&t=<seconds>&back=/example` plays with the
   `PlaybackSource` that your module's default export makes. Check the id: it comes from the
-  address. The link to `/play` is a plain `<a>`, because the player is a page of its own.
+  address. `blocked` words your own `*_blocked` reasons, from the stream or from an
+  `HttpError(503, message, reason)` while the source loads; without words it's "Example Videos
+  blocked the server for a moment. Try again in a minute." The link to `/play` is a plain `<a>`, because the player is a page of its own.
 
 Both the app and the player load `index.ts`. Keep it to these lists, with everything else
 behind `load`. **The player must not get React**: `player-source.ts` imports nothing from

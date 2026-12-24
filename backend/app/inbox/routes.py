@@ -8,7 +8,7 @@ from app.container import inbox, links, tube_history
 from app.core.db import get_session
 from app.inbox.links import YOUTUBE
 from app.inbox.models import ProfileInbox
-from app.inbox.ports import LinkCard, LinkError
+from app.inbox.ports import LinkCard, LinkError, LinkRefusedError
 from app.inbox.schemas import InboxItemOut, InboxOut, InboxVideoOut, LinkRefusedDetail, LinkRefusedOut, SendIn
 from app.inbox.service import cursor_of
 from app.tube.ports import TubeUnavailableError
@@ -22,16 +22,18 @@ WAIT_S = 25.0
 REFUSED = {status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": LinkRefusedOut}, **BLOCKED}
 
 
-def _position(session: Session, profile: int, source: str, video_id: str) -> float | None:
-    return tube_history.resume_position(session, profile, video_id) if source == YOUTUBE else None
+def _position(session: Session, profile: int, source: str, video_id: str, part: int | None) -> float | None:
+    if source == YOUTUBE:
+        return tube_history.resume_position(session, profile, video_id)
+    return links.resume_position(session, profile, source, video_id, part)
 
 
 def _item(session: Session, profile: int, row: ProfileInbox) -> InboxItemOut:
     thumbnail = row.thumbnail_url or (video_thumbnail(row.video_id) if row.source == YOUTUBE else None)
     video = InboxVideoOut(
-        source=row.source, id=row.video_id, part=row.part, title=row.title, channel_id=row.channel_id,
+        source=row.source, id=row.video_id, part=row.part, part_count=row.part_count, title=row.title, channel_id=row.channel_id,
         channel_name=row.channel_name, duration_seconds=row.duration_seconds, thumbnail_url=thumbnail,
-        position_seconds=_position(session, profile, row.source, row.video_id),
+        position_seconds=_position(session, profile, row.source, row.video_id, row.part),
     )
     return InboxItemOut(video=video, sent_at=row.sent_at, dismissed=row.dismissed_at is not None)
 
@@ -44,8 +46,9 @@ async def _card(text: str) -> LinkCard:
     try:
         return await links.resolve(text)
     except LinkError as e:
-        detail = LinkRefusedDetail(reason=e.reason, message=str(e))
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail.model_dump()) from e
+        own = {"source": e.source, "code": e.code} if isinstance(e, LinkRefusedError) else {}
+        detail = LinkRefusedDetail(reason=e.reason, message=str(e), **own)
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail.model_dump(exclude_none=True)) from e
     except TubeUnavailableError as e:
         raise http_error(e) from e
 
@@ -56,10 +59,10 @@ async def resolve(body: SendIn, session: Session = Depends(get_session), profile
     is none. (A POST: shared text stays out of access logs.)"""
     c = await _card(body.url)
     return InboxVideoOut(
-        source=c.source, id=c.id, part=c.part, title=c.title, channel_id=c.channel_id, channel_name=c.channel,
-        duration_seconds=c.duration_seconds, thumbnail_url=c.thumbnail_url,
+        source=c.source, id=c.id, part=c.part, part_count=c.part_count, title=c.title, channel_id=c.channel_id,
+        channel_name=c.channel, duration_seconds=c.duration_seconds, thumbnail_url=c.thumbnail_url,
         view_count=c.view_count, published_at=c.published_at, is_live=c.is_live,
-        position_seconds=_position(session, profile, c.source, c.id),
+        position_seconds=_position(session, profile, c.source, c.id, c.part),
     )
 
 

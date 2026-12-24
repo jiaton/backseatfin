@@ -1192,8 +1192,13 @@ export interface components {
              */
             part?: number | null;
             /**
+             * Part Count
+             * @description How many parts it has, when known
+             */
+            part_count?: number | null;
+            /**
              * Position Seconds
-             * @description Where it was stopped (YouTube only)
+             * @description Where it was stopped, when its source keeps that
              */
             position_seconds?: number | null;
             /** Published At */
@@ -1261,13 +1266,23 @@ export interface components {
         };
         /** LinkRefusedDetail */
         LinkRefusedDetail: {
+            /**
+             * Code
+             * @description With "refused": that source's own reason, which its app half words
+             */
+            code?: string | null;
             /** Message */
             message: string;
             /**
              * Reason
              * @enum {string}
              */
-            reason: "no_link" | "not_video" | "failed";
+            reason: "no_link" | "not_video" | "failed" | "refused";
+            /**
+             * Source
+             * @description With "refused": the source that did, an extension's
+             */
+            source?: string | null;
         };
         /** LinkRefusedOut */
         LinkRefusedOut: {

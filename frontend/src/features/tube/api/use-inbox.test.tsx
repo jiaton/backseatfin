@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
 import { createWrapper } from '@/test/render'
 
 import { tubeTranslator } from '../lib/strings'
-import { sendErrorKey, useDismissInbox, useInbox, useSendToCar } from './use-inbox'
+import { sendRefusal, useDismissInbox, useInbox, useSendToCar } from './use-inbox'
 
 const card = (id: string) => ({ source: 'youtube', id, title: `Made-up ${id}`, channel_name: 'Example Channel', duration_seconds: 300, is_live: false })
 let items: { video: ReturnType<typeof card>; sent_at: string; dismissed: boolean }[] = []
@@ -47,11 +47,10 @@ it("words the server's two refusals in the viewer's language", async () => {
   const zh = tubeTranslator('zh')
   await act(() => result.current.mutateAsync('https://www.youtube.com/playlist?list=PLexample').catch(() => {}))
   await waitFor(() => expect(result.current.isError).toBe(true))
-  expect(sendErrorKey(result.current.error)).toBe('sendOnlyVideo')
-  expect(zh(sendErrorKey(result.current.error)!)).toBe('只能发送视频，不能发送频道或播放列表。')
+  expect(sendRefusal(result.current.error, zh, 'zh')).toBe('只能发送视频，不能发送频道或播放列表。')
   await act(() => result.current.mutateAsync('nothing to see').catch(() => {}))
-  await waitFor(() => expect(sendErrorKey(result.current.error)).toBe('sendNoLink'))
-  expect(sendErrorKey(new Error('offline'))).toBeNull()
+  await waitFor(() => expect(sendRefusal(result.current.error, zh, 'zh')).toBe('这里面没有视频链接。'))
+  expect(sendRefusal(new Error('offline'), zh, 'zh')).toBeNull()
 })
 
 it('dismissing marks the video seen but keeps it in the row', async () => {

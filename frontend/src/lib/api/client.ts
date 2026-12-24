@@ -1,6 +1,6 @@
 import createClient from 'openapi-fetch'
 
-import { YOUTUBE_BLOCKED } from '@/lib/api/blocked'
+import { isBlockedReason, YOUTUBE_BLOCKED } from '@/lib/api/blocked'
 import type { paths } from '@/lib/api/schema'
 import { API_PREFIX } from '@/player/net'
 
@@ -12,11 +12,14 @@ export class ApiError extends Error {
   /** A machine-readable reason, when the API gave one (`{detail: {reason, message}}`,
    * e.g. Google's refusals: not_owned, reconnect, quota…). */
   reason?: string
+  /** Everything the API said with that reason. */
+  detail?: Readonly<Record<string, unknown>>
 
-  constructor(status: number, message: string, reason?: string) {
+  constructor(status: number, message: string, reason?: string, detail?: Record<string, unknown>) {
     super(message)
     this.status = status
     this.reason = reason
+    this.detail = detail
   }
 }
 
@@ -40,7 +43,7 @@ export async function unwrap<T>(
     const detail = (error as { detail?: unknown } | undefined)?.detail
     if (detail && typeof detail === 'object' && 'reason' in detail) {
       const { reason, message } = detail as { reason: unknown; message?: unknown }
-      throw new ApiError(response.status, typeof message === 'string' ? message : response.statusText, String(reason))
+      throw new ApiError(response.status, typeof message === 'string' ? message : response.statusText, String(reason), { ...detail })
     }
     throw new ApiError(response.status, typeof detail === 'string' ? detail : response.statusText)
   }
@@ -52,6 +55,9 @@ export const errorReason = (e: unknown) => (e instanceof ApiError ? e.reason : u
 
 /** YouTube's bot check stopped the server (see YOUTUBE_BLOCKED). */
 export const isYoutubeBlocked = (e: unknown) => errorReason(e) === YOUTUBE_BLOCKED
+
+/** A source, YouTube or an extension's, is blocking the server for now (503). */
+export const isSourceBlocked = (e: unknown) => e instanceof ApiError && e.status === 503 && isBlockedReason(e.reason)
 
 /** A proxy gave up on the server, which may still be working on it. */
 export const isGatewayError = (e: unknown) => e instanceof ApiError && !e.reason && (e.status === 502 || e.status === 504)

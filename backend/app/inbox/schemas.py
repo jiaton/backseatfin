@@ -16,6 +16,7 @@ class InboxVideoOut(BaseModel):
     source: str = Field(description='"youtube", or an extension\'s source')
     id: str
     part: int | None = Field(None, description="A part or episode number within the video")
+    part_count: int | None = Field(None, description="How many parts it has, when known")
     title: str
     channel_id: str | None = None
     channel_name: str | None = None
@@ -24,7 +25,7 @@ class InboxVideoOut(BaseModel):
     view_count: int | None = Field(None, description="From /resolve only, like published_at and is_live")
     published_at: UtcDatetime | None = None
     is_live: bool = False
-    position_seconds: float | None = Field(None, description="Where it was stopped (YouTube only)")
+    position_seconds: float | None = Field(None, description="Where it was stopped, when its source keeps that")
 
 
 class InboxItemOut(BaseModel):
@@ -39,8 +40,10 @@ class InboxOut(BaseModel):
 
 
 class LinkRefusedDetail(BaseModel):
-    reason: Literal["no_link", "not_video", "failed"]
+    reason: Literal["no_link", "not_video", "failed", "refused"]
     message: str
+    source: str | None = Field(None, description='With "refused": the source that did, an extension\'s')
+    code: str | None = Field(None, description='With "refused": that source\'s own reason, which its app half words')
 
 
 class LinkRefusedOut(BaseModel):

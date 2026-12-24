@@ -13,11 +13,11 @@ import app.inbox.routes as inbox_routes
 from app.core import db
 from app.inbox.links import Links, find_urls
 from app.inbox.models import ProfileInbox
-from app.inbox.ports import LinkCard, LookupFailedError, NoLinkError, NotAVideoError
+from app.inbox.ports import LinkCard, LinkRefusedError, LookupFailedError, NoLinkError, NotAVideoError
 from app.inbox.service import INBOX_SIZE, Inbox, cursor_of
 from app.tube.links import YouTubeLinks
 from app.tube.ports import TubeBlockedError, VideoCard
-from tests.example_extension import ExampleLinks
+from tests.example_extension import ExampleLinks, ExampleWatched, resume_point
 from tests.profile_helpers import add_friend
 from tests.test_tube_service import VID
 
@@ -33,8 +33,9 @@ def _card(i: int) -> LinkCard:
 
 @pytest.fixture
 def example_links(monkeypatch):
-    """The app with the example extension's link resolver."""
+    """The app with the example extension's link resolver and resume points."""
     monkeypatch.setattr(inbox_routes.links, "_others", [("example", ExampleLinks())])
+    monkeypatch.setattr(inbox_routes.links, "_resume_points", {"example": ("example", resume_point)})
 
 
 def test_links_are_found_in_shared_text():
@@ -118,7 +119,19 @@ def test_why_there_is_no_video():
         _resolve("https://youtu.be/blocked", _Fake(THEIRS))
 
 
-@pytest.mark.parametrize("wrong", [{"id": "a/b"}, {"id": ".."}, {"id": "a b"}, {"id": ""}, {"source": "No Name"}, {"part": -1}])
+def test_a_sources_own_refusal_counts_like_not_a_video():
+    members = LinkRefusedError("example", "members_only")
+    assert _resolve(EXAMPLE, _Fake(members), _Fake(THEIRS)) == THEIRS  # another source has the video
+    with pytest.raises(LinkRefusedError, match="can't be sent"):
+        _resolve(EXAMPLE, _Fake(members), _Fake(NotAVideoError()))  # the first reason
+    with pytest.raises(NotAVideoError):
+        _resolve(f"https://youtube.com/playlist?list=x {EXAMPLE}", _Fake(members))
+    for source, code in (("example", "Members only!"), ("No Name", "members_only")):
+        with pytest.raises(ValueError):
+            LinkRefusedError(source, code)
+
+
+@pytest.mark.parametrize("wrong", [{"id": "a/b"}, {"id": ".."}, {"id": "a b"}, {"id": ""}, {"source": "No Name"}, {"part": -1}, {"part_count": 0}])
 def test_a_card_that_cant_be_an_address_is_refused(wrong):
     with pytest.raises(ValidationError):
         LinkCard(**{"source": "example", "id": "example:a1", "title": "x", **wrong})
@@ -209,7 +222,7 @@ def test_send_to_car_needs_a_signed_in_device(owner_client):
 def test_a_video_of_an_extension_is_previewed_sent_and_kept_as_it_was(owner_client, example_links):
     preview = owner_client.post("/api/inbox/resolve", json={"url": f"Look: {EXAMPLE}?part=3"}).json()
     assert preview == {
-        "source": "example", "id": "example:a1", "part": 3, "title": "Example a1", "channel_id": None,
+        "source": "example", "id": "example:a1", "part": 3, "part_count": 12, "title": "Example a1", "channel_id": None,
         "channel_name": "Example Channel", "duration_seconds": 600, "thumbnail_url": "https://img.example.com/a1.jpg",
         "view_count": None, "published_at": None, "is_live": False, "position_seconds": None,
     }
@@ -222,6 +235,39 @@ def test_a_video_of_an_extension_is_previewed_sent_and_kept_as_it_was(owner_clie
     assert [i["video"]["part"] for i in owner_client.get("/api/inbox").json()["items"]] == [4]
     assert owner_client.post("/api/inbox/example:a1/dismiss").status_code == 204
     assert owner_client.get("/api/inbox").json()["items"][0]["dismissed"] is True
+
+
+def test_a_refusal_of_an_extension_names_its_source_and_code(owner_client, example_links):
+    for path in ("resolve", "send"):
+        r = owner_client.post(f"/api/inbox/{path}", json={"url": "https://videos.example.com/members/a1"})
+        assert r.status_code == 422 and r.json()["detail"] == {
+            "reason": "refused", "message": "for members of example.com only", "source": "example", "code": "members_only",
+        }
+
+
+def test_a_sent_video_of_an_extension_has_its_own_resume_point(owner_client, example_links, session_factory, owner, monkeypatch, caplog):
+    owner_client.post("/api/inbox/send", json={"url": SHARED})
+    assert owner_client.post("/api/inbox/send", json={"url": EXAMPLE}).json()["video"]["position_seconds"] is None
+    with session_factory() as s:
+        s.add_all([ExampleWatched(profile_id=owner, video_id="a1", position_seconds=125.5),
+                   ExampleWatched(profile_id=owner + 1, video_id="a1", position_seconds=7)])
+        s.commit()
+
+    def position():
+        items = owner_client.get("/api/inbox").json()["items"]
+        assert [i["video"]["id"] for i in items] == ["example:a1", VID]
+        return items[0]["video"]["position_seconds"]
+
+    assert position() == 125.5  # as it is now, not when it was sent
+    assert owner_client.post("/api/inbox/resolve", json={"url": EXAMPLE}).json()["position_seconds"] == 125.5
+
+    def breaks(session, *_):
+        session.exec(text("SELECT SECRET FROM nowhere"))
+
+    for wrong in (breaks, lambda *_: float("nan"), lambda *_: -3, lambda *_: 0, lambda *_: "soon"):
+        monkeypatch.setattr(inbox_routes.links, "_resume_points", {"example": ("example", wrong)})
+        assert position() is None  # and the inbox is still there
+    assert "resume point of the extension example skipped: OperationalError at " in caplog.text and "SECRET" not in caplog.text
 
 
 def test_a_youtube_preview_has_its_views_age_and_live_badge(owner_client, monkeypatch):
@@ -271,7 +317,7 @@ def test_rows_from_before_other_sources_read_as_youtubes(tmp_path, monkeypatch):
     assert "profileinbox" in inspect(engine).get_table_names()
     with Session(engine) as s:
         row = s.exec(select(ProfileInbox)).one()
-        assert (row.video_id, row.source, row.part, row.title) == (VID, "youtube", None, "Old")
+        assert (row.video_id, row.source, row.part, row.part_count, row.title) == (VID, "youtube", None, None, "Old")
         assert inbox_routes._item(s, 1, row).video.thumbnail_url == f"https://i.ytimg.com/vi/{VID}/hqdefault.jpg"
 
 

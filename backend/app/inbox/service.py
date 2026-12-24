@@ -47,6 +47,7 @@ class Inbox:
         row.title = card.title
         row.source = card.source
         row.part = card.part
+        row.part_count = card.part_count
         row.channel_id = card.channel_id
         row.channel_name = card.channel
         row.thumbnail_url = card.thumbnail_url

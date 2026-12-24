@@ -2,8 +2,9 @@ import { Check, ClipboardPaste, Download, Share2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { YOUTUBE } from '@/extensions/inbox'
+import { sendableSources, YOUTUBE } from '@/extensions/inbox'
 import { cn } from '@/lib/utils'
+import { HTML_LANG } from '@/player/i18n'
 
 import { useTubeT } from '../lib/strings'
 import type { InboxItem } from '../types'
@@ -13,10 +14,11 @@ import { VideoMeta } from './video-meta'
 
 const STANDALONE = '(display-mode: standalone)'
 
-/** One line on installing the page, so YouTube's Share menu offers it. Hidden when it
+/** One line on installing the page, so the Share menu of YouTube, and of every extension's source,
+ * offers it. Hidden when it
  * already runs installed. */
 export function InstallHint() {
-  const { t } = useTubeT()
+  const { t, lang } = useTubeT()
   const [installed, setInstalled] = useState(() => window.matchMedia?.(STANDALONE).matches ?? false)
   useEffect(() => {
     const m = window.matchMedia?.(STANDALONE)
@@ -29,7 +31,7 @@ export function InstallHint() {
   return (
     <p className="flex items-start gap-3 rounded-2xl bg-brand/15 px-4 py-3 text-sm leading-relaxed">
       <Download aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
-      {t('installHint')}
+      {t('installHint', { apps: new Intl.ListFormat(HTML_LANG[lang], { type: 'disjunction' }).format(sendableSources(lang)) })}
     </p>
   )
 }

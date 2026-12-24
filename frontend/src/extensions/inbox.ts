@@ -28,9 +28,17 @@ export function inboxPlayHref(v: InboxVideo, back: string): string {
   const inbox = sourceOf(v)?.inbox
   if (v.source === YOUTUBE || !inbox) return playerHref(v.id, v.position_seconds ?? 0, back)
   const url = new URL(inbox.play(v), window.location.origin)
+  if (v.position_seconds && !url.searchParams.has('t')) url.searchParams.set('t', String(Math.floor(v.position_seconds)))
   url.searchParams.set('back', back)
   return url.pathname + url.search
 }
+
+/** The sources whose videos can be sent from a phone, by name. */
+export const sendableSources = (lang: Lang) => ['YouTube', ...sources.filter((s) => s.inbox).map((s) => sourceLabel(s, lang))]
+
+/** An extension's words for its own refusal of a link, if this build has any. */
+export const refusalText = (source: unknown, code: unknown, lang: Lang) =>
+  sources.find((s) => s.id === source)?.inbox?.refusal?.(String(code), lang)
 
 /** The page of a video that `canOpen`. */
 export const inboxOpenPath = (v: InboxVideo) => sourceOf(v)?.inbox?.open(v) ?? videoPath(v.id)

@@ -12,7 +12,7 @@ import 'media-chrome/dist/lang/es.js'
 import 'media-chrome/dist/lang/zh-CN.js'
 import { setLanguage } from 'media-chrome/dist/utils/i18n.js'
 
-import { YOUTUBE_BLOCKED } from '@/lib/api/blocked'
+import { isBlockedReason } from '@/lib/api/blocked'
 
 import { createCarButtons, loadCarButtons, loadCarMic, saveCarButtons, saveCarMic } from './car-buttons'
 import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video'
@@ -60,8 +60,14 @@ defineCarVideo()
 
 const QUALITY_NAME = { low: 'qualityLow', medium: 'qualityMedium', high: 'qualityHigh', max: 'qualityMax' } as const
 
+/** A source's own words for one of its `*_blocked` reasons, in this language; undefined: the
+ * usual sentence, with the source's name. */
+export type BlockedText = (reason: string, lang: Lang) => string | undefined
+
+export const blockedMessage = (reason: string, server: string, words?: BlockedText) => words?.(reason, lang) || t('errBlocked', { server })
+
 /** Words for why playback stopped (car-video reports a reason, not a sentence). */
-function errorText(error: CarVideoError | null): string {
+function errorText(error: CarVideoError | null, server: string, blocked?: BlockedText): string {
   if (!error) return t('errPlayback')
   switch (error.reason) {
     case 'decode':
@@ -71,7 +77,7 @@ function errorText(error: CarVideoError | null): string {
     case 'outage':
       return t('errOutage')
     case 'refused':
-      if (error.message === YOUTUBE_BLOCKED) return t('errBlocked')
+      if (isBlockedReason(error.message)) return blockedMessage(error.message, server, blocked)
       if (error.closeCode === 1013) return t('errBusy')
       if (error.closeCode === 1011) return t('errServer')
       return t('errUnavailable', { detail: error.message })
@@ -108,11 +114,12 @@ function icon(name: keyof typeof ICONS): SVGSVGElement {
   return t.content.firstElementChild as SVGSVGElement
 }
 
-/** A page with just a message and the way back (nothing to play, not signed in…).
+/** A page with just a message and the way back (nothing to play, not signed in…). `key`: one of
+ * our sentences, or a finished `text`.
  * `home`: where "back" goes (the media server's web app, or our own home). `retry`: for
  * what may work in a moment, a Retry button that calls it. `onBack`: what "back" does
  * instead of going to `home` (closing the layer over Immich's page). */
-export function showMessage(key: StringKey, server: string, vars: Record<string, string> = {}, home = '/web/', retry?: () => void, onBack?: () => void) {
+export function showMessage(key: StringKey | { text: string }, server: string, vars: Record<string, string> = {}, home = '/web/', retry?: () => void, onBack?: () => void) {
   const back = h('a', { href: home }, t('backTo', { server }))
   if (onBack) back.addEventListener('click', (event) => {
     event.preventDefault()
@@ -121,7 +128,7 @@ export function showMessage(key: StringKey, server: string, vars: Record<string,
   const main = h(
     'main',
     { class: 'cm-message' },
-    h('p', {}, t(key, { server, ...vars })),
+    h('p', {}, typeof key === 'string' ? t(key, { server, ...vars }) : key.text),
     back,
   )
   if (retry) {
@@ -145,6 +152,8 @@ export interface MountOptions {
   /** Played from a list: what the end says about the profile's own playlists (removed
    * by the switch, with Undo, or "Remove from … & play next"). */
   listEnd?: ListEnd
+  /** The source's words for its own `*_blocked` reasons. */
+  blocked?: BlockedText
 }
 
 const TRANSCODER_NAME = { auto: 'transcoderAuto', server: 'transcoderServer', backseatfin: 'transcoderOurs' } as const
@@ -247,7 +256,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     unlockLabel.textContent = t('tapForSound')
     retry.textContent = t('retry')
     errorBack.textContent = t('back')
-    if (!errorPanel.hidden) errorMessage.textContent = errorText(video.error)
+    if (!errorPanel.hidden) errorMessage.textContent = errorText(video.error, server, opts.blocked)
     renderSubChip()
     updateStatus()
   }
@@ -363,7 +372,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   video.addEventListener('error', () => {
     status.hidden = true
     updateStatus()
-    errorMessage.textContent = errorText(video.error)
+    errorMessage.textContent = errorText(video.error, server, opts.blocked)
     errorPanel.hidden = false
     if (opts.upNext) offerNext(errorPanel, t, opts.upNext, () => video.stop())
   })

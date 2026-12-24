@@ -86,6 +86,11 @@ it('a server refusal is worded too', async () => {
   expect(await screen.findByText("There's no link to a video in that.")).toBeTruthy()
 })
 
+it('the install tip names YouTube only when there is nothing else', async () => {
+  show('')
+  expect(screen.getByText(/^Send straight from YouTube: /).textContent).toMatch(/pick BackseatFin in the Share menu there\.$/)
+})
+
 it('names the source and the part of a video that is not from YouTube', async () => {
   show('https://videos.example.com/watch/a1?part=3')
   expect(await screen.findByRole('heading', { name: 'An Example' })).toBeTruthy()

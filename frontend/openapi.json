@@ -389,6 +389,18 @@
             "description": "A part or episode number within the video",
             "title": "Part"
           },
+          "part_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many parts it has, when known",
+            "title": "Part Count"
+          },
           "position_seconds": {
             "anyOf": [
               {
@@ -398,7 +410,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where it was stopped (YouTube only)",
+            "description": "Where it was stopped, when its source keeps that",
             "title": "Position Seconds"
           },
           "published_at": {
@@ -529,6 +541,18 @@
       },
       "LinkRefusedDetail": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With \"refused\": that source's own reason, which its app half words",
+            "title": "Code"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -537,10 +561,23 @@
             "enum": [
               "no_link",
               "not_video",
-              "failed"
+              "failed",
+              "refused"
             ],
             "title": "Reason",
             "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With \"refused\": the source that did, an extension's",
+            "title": "Source"
           }
         },
         "required": [

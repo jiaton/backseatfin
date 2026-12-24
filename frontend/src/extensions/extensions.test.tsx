@@ -4,6 +4,11 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 import App from '@/App'
+import { sources } from '@/extensions/example'
+import { inboxPlayHref } from '@/extensions/inbox'
+import { HttpError } from '@/player/api'
+import { CarVideoElement } from '@/player/car-video'
+import type { EngineCallbacks, StreamEngine } from '@/player/engines/types'
 import { extensionSource, RESERVED_PARAMS, startExtension } from '@/player/extension'
 import { createWrapper } from '@/test/render'
 
@@ -87,10 +92,10 @@ it('plays it, with the way back in this app only', async () => {
 })
 
 const now = () => new Date().toISOString()
-const card = (source: string, id: string, title: string, part?: number) => ({ video: { source, id, title, part, is_live: false }, sent_at: now(), dismissed: false })
+const card = (source: string, id: string, title: string, more: object = {}) => ({ video: { source, id, title, is_live: false, ...more }, sent_at: now(), dismissed: false })
 
 it("a sent video of the extension plays and opens through it, YouTube's as before", async () => {
-  sent = [card('example', 'example:a1', 'An Example', 3), card('youtube', 'vid00000001', 'A YouTube One')]
+  sent = [card('example', 'example:a1', 'An Example', { part: 3 }), card('youtube', 'vid00000001', 'A YouTube One')]
   open('/')
   const banner = await screen.findByRole('status', { name: 'Sent from your phone' })
   expect(within(banner).getByText('Example Videos · Part 3')).toBeTruthy()
@@ -99,6 +104,78 @@ it("a sent video of the extension plays and opens through it, YouTube's as befor
   const inRow = (name: RegExp) => screen.getAllByRole('link', { name }).find((l) => l.querySelector('h3'))!
   await waitFor(() => expect(inRow(/An Example/).getAttribute('href')).toBe('/example'))
   expect(inRow(/A YouTube One/).getAttribute('href')).toBe('/v/vid00000001')
+})
+
+it("Play goes on where the source's own resume point is, YouTube's as before", async () => {
+  sent = [card('example', 'example:a1', 'An Example', { part: 7, part_count: 12, position_seconds: 125.7 })]
+  open('/')
+  const banner = await screen.findByRole('status', { name: 'Sent from your phone' })
+  expect(within(banner).getByText('Example Videos · Part 7 / 12')).toBeTruthy()
+  expect(within(banner).getByRole('link', { name: 'Play' }).getAttribute('href')).toBe('/play?example=a1&t=125&back=%2F')
+  const youtube = { source: 'youtube', id: 'vid00000001', title: 'x', is_live: false, position_seconds: 9.9 }
+  expect(inboxPlayHref(youtube, '/')).toBe('/play?yt=vid00000001&t=9&back=%2F')
+})
+
+it("a play address that says where to start keeps it", () => {
+  const inbox = sources[0].inbox!
+  const play = vi.spyOn(inbox, 'play').mockReturnValue('/play?example=a1&t=5')
+  expect(inboxPlayHref({ source: 'example', id: 'example:a1', title: 'x', is_live: false, position_seconds: 80 }, '/')).toBe('/play?example=a1&t=5&back=%2F')
+  play.mockRestore()
+})
+
+const refusedBy = (detail: object) =>
+  http.post('*/api/inbox/resolve', () => HttpResponse.json({ detail: { reason: 'refused', message: 'in English', ...detail } }, { status: 422 }))
+
+it("the phone says why an extension can't send a video, in the extension's words", async () => {
+  server.use(refusedBy({ source: 'example', code: 'members_only' }))
+  open('/send?text=https%3A%2F%2Fvideos.example.com%2Fmembers%2Fa1')
+  expect((await screen.findByRole('alert')).textContent).toBe('That video is for members of Example Videos.')
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send to car' }).disabled).toBe(true)
+  expect(screen.getByText(/^Send straight from YouTube or Example Videos: /)).toBeTruthy()
+})
+
+it.each([{ source: 'example', code: 'another' }, { source: 'unknown', code: 'members_only' }, {}])('a refusal this build has no words for: %j', async (detail) => {
+  server.use(refusedBy(detail))
+  open('/send?text=https%3A%2F%2Fvideos.example.com%2Fmembers%2Fa1')
+  expect((await screen.findByRole('alert')).textContent).toBe("This can't be sent to the car.")
+})
+
+/** The player on the example's video, its stream closed by the server with this reason. */
+async function closedWith(reason: string) {
+  const callbacks: EngineCallbacks[] = []
+  const connect = vi.spyOn(CarVideoElement, 'engineFactory').mockImplementation(async (_kind, _canvas, _url, cb) => {
+    callbacks.push(cb)
+    return { elapsed: () => 0, lastFrameAt: () => 0, unlockAudio() {}, setVolume() {}, stats: () => ({}), destroy() {} } as unknown as StreamEngine
+  })
+  window.history.replaceState(null, '', '/play?example=first&back=/example')
+  await startExtension(extensionSource(new URLSearchParams(window.location.search))!)
+  await vi.waitFor(() => expect(callbacks).toHaveLength(1))
+  callbacks[0].onError(reason, 'connection', 1013)
+  const panel = document.querySelector<HTMLElement>('.cm-error')!
+  expect(panel.hidden).toBe(false)
+  return { text: panel.querySelector('p')!.textContent, retry: panel.querySelector('button')!, connect }
+}
+
+it.each([
+  ['example_blocked', 'Example Videos is resting. Try again in a minute.'],
+  ['other_blocked', 'Example Videos blocked the server for a moment. Try again in a minute.'],
+  ['the server is busy, try again in a minute', 'All streams are busy. Try again in a moment.'],
+])('the player words the close reason %s, with Retry', async (reason, text) => {
+  const said = await closedWith(reason)
+  expect(said.text).toBe(text)
+  expect(said.connect).toHaveBeenCalledTimes(1)
+  said.retry.click()
+  await vi.waitFor(() => expect(said.connect).toHaveBeenCalledTimes(2))
+  said.connect.mockRestore()
+})
+
+it('a source that is blocked while its video loads says so too, with Retry', async () => {
+  const load = async () => ({ default: async () => { throw new HttpError(503, 'in English', 'example_blocked') } })
+  window.history.replaceState(null, '', '/play?example=first&back=/example')
+  await startExtension({ ...extensionSource(new URLSearchParams('example=first'))!, load })
+  expect(document.querySelector('.cm-message p')?.textContent).toBe('Example Videos is resting. Try again in a minute.')
+  expect(document.querySelector('.cm-message button')?.textContent).toBe('Retry')
+  expect(document.querySelector('.cm-message a')?.getAttribute('href')).toBe('/example')
 })
 
 it('a source this build does not know is left out of the car', async () => {

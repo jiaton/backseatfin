@@ -1,9 +1,11 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { api, errorReason, unwrap } from '@/lib/api/client'
+import { refusalText } from '@/extensions/inbox'
+import { api, ApiError, errorReason, unwrap } from '@/lib/api/client'
+import type { Lang } from '@/player/i18n'
 
 import { sendable } from '../lib/share'
-import type { TubeKey } from '../lib/strings'
+import type { TubeTranslate } from '../lib/strings'
 import type { Inbox, InboxItem } from '../types'
 import { tubeKeys } from './keys'
 
@@ -35,11 +37,22 @@ export function useSendToCar() {
   })
 }
 
-/** Why there is nothing to send, in the viewer's words. null: something else went wrong
+/** Why there is nothing to send, in the viewer's words (an extension's own, for its own
+ * refusals). null: something else went wrong
  * (the link couldn't be looked up, the network…), and trying again may work. */
-export function sendErrorKey(error: unknown): TubeKey | null {
-  const reason = errorReason(error)
-  return reason === 'not_video' ? 'sendOnlyVideo' : reason === 'no_link' ? 'sendNoLink' : null
+export function sendRefusal(error: unknown, t: TubeTranslate, lang: Lang): string | null {
+  switch (errorReason(error)) {
+    case 'not_video':
+      return t('sendOnlyVideo')
+    case 'no_link':
+      return t('sendNoLink')
+    case 'refused': {
+      const { source, code } = (error as ApiError).detail ?? {}
+      return refusalText(source, code, lang) || t('sendRefused')
+    }
+    default:
+      return null
+  }
 }
 
 /** The car closed a sent video's banner (×, Play or Open). The row keeps the video.
