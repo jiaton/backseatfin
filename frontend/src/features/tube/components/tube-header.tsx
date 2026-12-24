@@ -2,6 +2,7 @@ import { ArrowLeft, Search, X } from 'lucide-react'
 import { type FormEvent, type ReactNode, useState } from 'react'
 
 import { SettingsButton } from '@/components/settings-button'
+import { SourceSwitch } from '@/components/source-switch'
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
 import { goBack, navigate } from '@/lib/router'
@@ -51,9 +52,12 @@ export function TubeHeader({ query = '', showBack = true, compact = false, nav, 
             <ArrowLeft aria-hidden />
           </Button>
         ) : (
-          <Link href="/" className="shrink-0 px-2 text-xl font-bold whitespace-nowrap">
-            Backseat<span className="text-brand">Fin</span>
-          </Link>
+          <>
+            <Link href="/" className="shrink-0 px-2 text-xl font-bold whitespace-nowrap">
+              Backseat<span className="text-brand">Fin</span>
+            </Link>
+            <SourceSwitch />
+          </>
         )}
         {compact ? (
           <>

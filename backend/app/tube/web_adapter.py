@@ -50,7 +50,7 @@ class HttpTubeWeb:
         try:
             resp = await self._client.get(url)
             resp.raise_for_status()
-        except httpx.HTTPError as e:
+        except (httpx.HTTPError, httpx.InvalidURL) as e:
             raise TubeUnavailableError(f"image: {e}") from e
         content_type = resp.headers.get("content-type", "image/jpeg").split(";")[0]
         if not content_type.startswith("image/"):

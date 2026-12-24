@@ -57,6 +57,17 @@ class Settings(BaseSettings):
         return self.token_key.strip() or self.google_token_key
 
     @property
+    def secrets_key_name(self) -> str:
+        """The setting secrets_key comes from, for messages."""
+        return "GOOGLE_TOKEN_KEY" if self.google_token_key and not self.token_key.strip() else "TOKEN_KEY"
+
+    @property
+    def token_keys_differ(self) -> bool:
+        """Both names are set, to different keys: TOKEN_KEY is used."""
+        new, old = self.token_key.strip(), self.google_token_key.strip()
+        return bool(new and old and new != old)
+
+    @property
     def google_configured(self) -> bool:
         return all((self.google_client_id, self.google_client_secret, self.google_redirect_uri, self.secrets_key))
 

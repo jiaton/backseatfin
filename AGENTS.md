@@ -58,7 +58,8 @@ Backend (`backend/`):
 Frontend (`frontend/`):
 - Install: `npm install`; dev: `npm run dev` (proxies `/api`, WebSocket included, to :8000)
 - Regenerate API types after `openapi.json` changes: `npm run gen:api`
-- Tests: `npm run test` (Vitest + RTL + MSW) · Lint: `npm run lint` · Build: `npm run build`
+- Tests: `npm run test` (Vitest + RTL + MSW), `npm run check:extensions` (a build with the
+  example extension) · Lint: `npm run lint` · Build: `npm run build`
 
 Jellyfin plugin (`jellyfin-plugin/`, .NET 10 SDK; Docker `mcr.microsoft.com/dotnet/sdk:10.0`
 works): `cd frontend && npm run build:jellyfin` first (the DLL embeds `dist-jellyfin/`),
@@ -152,9 +153,27 @@ registered in the container, `img.example.com` or `*.example.com`; anything else
 and `core/secrets.py` (secrets at rest: AES-GCM under `TOKEN_KEY`, a random nonce per write,
 the purpose and the profile id as associated data).
 
+**Extensions** (`app/extensions.py`, `docs/extensions.md`): installed packages with an entry
+point in `backseatfin.extensions`, loaded at the end of `main.py` (services exist, tables not
+yet): `register(ctx)` adds a router under `/api`, a resolver, image hosts, a refresh step, a
+profile-removal hook. Applied only when the whole `register` succeeded; a failing one is
+logged (type and place, never the message) and skipped. `container.extension_host` is what
+they plug into. Removal hooks run before the profile goes and a failing one keeps it: SQLite
+uses profile ids again, so left-over rows would be the next friend's. **Stable for
+extensions**, a change needs a line in the release notes: `app.extensions`, `app.auth.deps`,
+`app.core.db`, `app.core.secrets`, `app.core.types`, `app.core.image_hosts`,
+`app.stream.ports`, `app.stream.choice`, and the frontend list in the doc. In the
+frontend they're built in: `virtual:bsf-extensions` (an alias in `vite.config.ts`, a path in
+`tsconfig.app.json`) is `src/extensions/none.ts` unless `BSF_EXTENSIONS` names a module. The
+app (`src/extensions/slots.tsx`, `components/source-switch.tsx`) and the player
+(`player/extension.ts`) both load it, so it holds only lists with a `load`, and the player
+never gets React (`npm run check:extensions` builds the example and checks). The example is
+"Example Videos" (`tests/example_extension.py`, `src/extensions/example/`): made up, like
+every example here.
+
 `app/container.py` is the composition root: the one place concrete adapters are chosen
 and cross-domain wiring happens. `app/core/` = config, DB, shared API types, secrets at rest and
-the image-host registry only. Split files past ~250
+the image-host registry only (a closed list: anything else needs a home of its own). Split files past ~250
 lines.
 
 ## FE/BE type contract
@@ -377,7 +396,8 @@ hand, with Undo.
 - On only with all four of `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
   `GOOGLE_REDIRECT_URI` (`https://<admin host>/api/google/callback`) and
   `TOKEN_KEY` (32 bytes urlsafe base64, `backseatfin-keygen`; its old name `GOOGLE_TOKEN_KEY` is
-  still read when `TOKEN_KEY` is empty, `Settings.secrets_key`); else
+  still read when `TOKEN_KEY` is empty, `Settings.secrets_key`; both set and different: a
+  warning at startup); else
   `container.google_service` is None, `/api/google/status` says `available: false` and
   the other routes 404 (a video's `removals` answer `[]`).
 - Code: `google_ports.py` (`YouTubeAccountPort`), `google_adapter.py`,
@@ -1036,7 +1056,8 @@ fails via `scripts/check-inject.mjs`. Shared constants are copied, with a test
 asserting the copies match (`CLOSE_MESSAGE`). Hook files are `use-kebab-case.ts`.
 Routing: `lib/router.ts` (pushState + `useLocation`, no router dependency) and a path
 switch in `App.tsx`: `/` home, `/search`, `/v/<id>`, `/c/<id>`, `/p/<id>`, `/settings`,
-`/settings/members/<id>`, `/switch`, `/pair`, and `/join` (outside the auth gate). In-app links are `components/ui/link.tsx` (a real `<a>`). The player is
+`/settings/members/<id>`, `/switch`, `/pair`, and `/join` (outside the auth gate), then the
+extensions' paths. In-app links are `components/ui/link.tsx` (a real `<a>`). The player is
 its own page (`play.html`, `/play?yt=<id>&t=&back=`), so its back returns by history
 when it came from `back` (page restored from the back/forward cache, which `main.tsx`
 refetches) and by `location.replace` otherwise. `index.html` has `<base href="/">`:

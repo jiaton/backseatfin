@@ -14,6 +14,7 @@ const en = {
   play: 'Play',
 
   // admin header
+  source: 'Video source',
   signOut: 'Sign out',
 
   // sign-in and pairing
@@ -154,6 +155,7 @@ const zh: Record<Key, string> = {
   error: '出错了：{message}',
   play: '开始播放',
 
+  source: '视频来源',
   signOut: '退出登录',
 
   signInWithCode: '用配对码登录',
@@ -287,6 +289,7 @@ const es: Record<Key, string> = {
   error: 'Algo salió mal: {message}',
   play: 'Reproducir',
 
+  source: 'Fuente de vídeo',
   signOut: 'Cerrar sesión',
 
   signInWithCode: 'Iniciar sesión con un código de emparejamiento',
@@ -422,6 +425,7 @@ const ja: Record<Key, string> = {
   error: 'エラーが発生しました: {message}',
   play: '再生',
 
+  source: '動画ソース',
   signOut: 'ログアウト',
 
   signInWithCode: 'ペアリングコードでログイン',
@@ -557,6 +561,7 @@ const ko: Record<Key, string> = {
   error: '문제가 발생했어요: {message}',
   play: '재생',
 
+  source: '동영상 소스',
   signOut: '로그아웃',
 
   signInWithCode: '페어링 코드로 로그인',
@@ -692,6 +697,7 @@ const de: Record<Key, string> = {
   error: 'Etwas ist schiefgelaufen: {message}',
   play: 'Abspielen',
 
+  source: 'Videoquelle',
   signOut: 'Abmelden',
 
   signInWithCode: 'Mit einem Kopplungscode anmelden',

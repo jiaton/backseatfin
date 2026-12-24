@@ -15,14 +15,15 @@ class TokenKeyError(ValueError):
     pass
 
 
-def parse_key(value: str) -> bytes:
-    """TOKEN_KEY: 32 bytes, urlsafe base64 (`backseatfin-keygen` prints one)."""
+def parse_key(value: str, name: str = "TOKEN_KEY") -> bytes:
+    """TOKEN_KEY: 32 bytes, urlsafe base64 (`backseatfin-keygen` prints one). `name`: the
+    setting it was read from, for the error."""
     try:
         key = base64.urlsafe_b64decode(value.strip() + "=" * (-len(value.strip()) % 4))
     except (ValueError, TypeError):
-        raise TokenKeyError("TOKEN_KEY is not urlsafe base64") from None
+        raise TokenKeyError(f"{name} is not urlsafe base64") from None
     if len(key) != 32:
-        raise TokenKeyError(f"TOKEN_KEY must be 32 bytes, it is {len(key)}")
+        raise TokenKeyError(f"{name} must be 32 bytes, it is {len(key)}")
     return key
 
 

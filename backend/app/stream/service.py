@@ -30,6 +30,15 @@ class StreamService:
         self._slots = SlotPolicy(max_concurrent)
         self._resolvers = dict(resolvers)
 
+    def has_source(self, kind: str) -> bool:
+        return kind == "test" or kind in self._resolvers
+
+    def add_resolver(self, kind: str, resolver: SourceResolverPort) -> None:
+        """An extension's source (app/extensions.py). Never replaces one."""
+        if self.has_source(kind):
+            raise ValueError(f"the source kind {kind!r} exists already")
+        self._resolvers[kind] = resolver
+
     async def _resolve(self, request: StreamRequest, viewer: Viewer, output: OutputFormat) -> ResolvedInput:
         if request.source == "test":
             width, height, kbps = output_size(output, request)

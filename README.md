@@ -89,7 +89,8 @@ YouTube:   car browser ──► BackseatFin app (search, channels, history)
 
 Pressing Play opens the player over the server's page. It decodes the H.264 stream with
 the car's hardware decoder (WebCodecs) and draws it on a canvas. Details for contributors
-are in [AGENTS.md](AGENTS.md) and [docs/player.md](docs/player.md).
+are in [AGENTS.md](AGENTS.md) and [docs/player.md](docs/player.md). To add another video
+source without a fork, see [docs/extensions.md](docs/extensions.md).
 
 ## Roadmap
 

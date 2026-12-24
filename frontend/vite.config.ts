@@ -1,7 +1,22 @@
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { type Plugin, searchForWorkspaceRoot } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+// `virtual:bsf-extensions`: the extensions built in (docs/extensions.md). None, unless
+// BSF_EXTENSIONS names their module (an absolute path).
+const chosen = process.env.BSF_EXTENSIONS
+if (chosen && !(path.isAbsolute(chosen) && existsSync(chosen))) throw new Error(`BSF_EXTENSIONS must be the absolute path of a module: ${chosen}`)
+const extensions = chosen || path.resolve(import.meta.dirname, 'src/extensions/none.ts')
+
+/** Tailwind looks for classes in this folder only: add the extension's. */
+const extensionStyles: Plugin = {
+  name: 'bsf-extension-styles',
+  enforce: 'pre',
+  transform: (code, id) => (id.split('?')[0] === path.resolve(import.meta.dirname, 'src/index.css') ? `${code}\n@source ${JSON.stringify(path.dirname(extensions))};\n` : null),
+}
 
 // One build, served from three places:
 //   admin site /           → index.html (admin, /test, /pair), and privacy.html and terms.html
@@ -13,11 +28,14 @@ import { defineConfig } from 'vitest/config'
 // base './' keeps every asset URL relative, so the same files work under all of them.
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss()],
+  plugins: [...(chosen ? [extensionStyles] : []), react(), tailwindcss()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+      'virtual:bsf-extensions': extensions,
     },
+    // An extension outside this folder uses the app's own copies.
+    dedupe: chosen ? ['react', 'react-dom', '@tanstack/react-query', 'lucide-react'] : [],
   },
   build: {
     rollupOptions: {
@@ -36,6 +54,7 @@ export default defineConfig({
     },
   },
   server: {
+    fs: { allow: [searchForWorkspaceRoot(import.meta.dirname), path.dirname(extensions)] },
     proxy: {
       '/api': { target: 'http://localhost:8000', ws: true },
     },

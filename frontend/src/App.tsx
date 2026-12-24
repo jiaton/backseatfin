@@ -4,6 +4,7 @@ import { I18nProvider } from '@/components/i18n'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthGate } from '@/features/auth/components/auth-gate'
 import type { SearchKind } from '@/features/tube/types'
+import { extensionScreen } from '@/extensions/slots'
 import { useLocation } from '@/lib/router'
 import { TubeChannelScreen } from '@/screens/tube-channel-screen'
 import { CarInbox } from '@/features/tube/components/car-inbox'
@@ -39,6 +40,9 @@ function Screen() {
   if (first === 'v' && second) return <TubeVideoScreen key={second} id={second} list={params.get('list') ?? undefined} />
   if (first === 'c' && second) return <TubeChannelScreen key={second} id={second} />
   if (first === 'p' && second) return <TubePlaylistScreen key={second} id={second} />
+  // After the app's own paths; home is always YouTube's.
+  const Extension = path === '/' ? undefined : extensionScreen(path)
+  if (Extension) return <Extension key={path} path={path} params={params} />
   return <TubeHomeScreen />
 }
 

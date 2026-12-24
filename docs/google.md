@@ -102,7 +102,8 @@ python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).de
 
 Keep the key: without it the stored tokens can't be read, and every profile has to
 connect again. It used to be called `GOOGLE_TOKEN_KEY`, and that name still works; to rename it,
-keep the same value (`TOKEN_KEY` wins when both are set). Then `docker compose up -d`. With all four set, Settings shows **Google
+keep the same value: under another key the stored tokens can't be read. When both are set,
+`TOKEN_KEY` is used, and the log warns if they differ. Then `docker compose up -d`. With all four set, Settings shows **Google
 account**; with any missing (or a key that isn't 32 bytes, which the log says), none of
 this shows.
 

@@ -588,8 +588,8 @@ export interface paths {
         };
         /**
          * Image
-         * @description A YouTube thumbnail or avatar, fetched by the server so the car never contacts
-         *     Google for it.
+         * @description A thumbnail or avatar, fetched by the server so the car never contacts the source's
+         *     image host for it. Only hosts a source registered are fetched.
          */
         get: operations["image_api_tube_image_get"];
         put?: never;

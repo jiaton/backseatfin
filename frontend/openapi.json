@@ -3127,7 +3127,7 @@
     },
     "/api/tube/image": {
       "get": {
-        "description": "A YouTube thumbnail or avatar, fetched by the server so the car never contacts\nGoogle for it.",
+        "description": "A thumbnail or avatar, fetched by the server so the car never contacts the source's\nimage host for it. Only hosts a source registered are fetched.",
         "operationId": "image_api_tube_image_get",
         "parameters": [
           {

@@ -132,8 +132,8 @@ async def playlist(playlist_id: str, session: Session = Depends(get_session), pr
 
 @router.get("/image", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
 async def image(u: str = Query(max_length=1000)):
-    """A YouTube thumbnail or avatar, fetched by the server so the car never contacts
-    Google for it."""
+    """A thumbnail or avatar, fetched by the server so the car never contacts the source's
+    image host for it. Only hosts a source registered are fetched."""
     try:
         data, content_type = await tube_service.image(u)
     except (InvalidIdError, TubeUnavailableError) as e:

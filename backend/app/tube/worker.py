@@ -1,10 +1,11 @@
 """Background loop: re-read followed channels and playlists, retry playlist removals
-(Google), drop old Google data, keep Google channel names current, prune the image cache."""
+(Google), drop old Google data, keep Google channel names current, prune the image cache,
+then run the extensions' steps."""
 
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from sqlmodel import Session
 
@@ -17,6 +18,10 @@ from app.tube.playlists import PlaylistLibrary
 from app.tube.service import TubeService
 
 log = logging.getLogger(__name__)
+
+RefreshStep = Callable[[Session], Awaitable[None]]
+# A step that hangs must not stop the rounds (they also delete old Google data in time).
+STEP_TIMEOUT_S = 600
 
 
 class FeedRefreshLoop:
@@ -33,6 +38,11 @@ class FeedRefreshLoop:
         self._session_factory = session_factory
         self._interval = interval_seconds
         self._task: asyncio.Task | None = None
+        self._steps: list[tuple[str, RefreshStep]] = []
+
+    def add_step(self, name: str, step: RefreshStep) -> None:
+        """Run every round, after the app's own work (extensions)."""
+        self._steps.append((name, step))
 
     def start(self) -> None:
         self._task = asyncio.create_task(self._run(), name="tube-feed-refresh")
@@ -57,4 +67,14 @@ class FeedRefreshLoop:
                 self._tube.prune_images()
             except Exception:
                 log.exception("feed refresh iteration failed")
+            for name, step in self._steps:
+                await self._run_step(name, step)
             await asyncio.sleep(self._interval)
+
+    async def _run_step(self, name: str, step: RefreshStep) -> None:
+        try:
+            with self._session_factory() as session:
+                async with asyncio.timeout(STEP_TIMEOUT_S):
+                    await step(session)
+        except Exception:
+            log.exception("refresh step failed (%s)", name)

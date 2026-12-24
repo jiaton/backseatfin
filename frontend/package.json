@@ -9,6 +9,7 @@
     "build:jellyfin": "tsc -b && vite build -c vite.jellyfin.config.ts && node scripts/check-inject.mjs dist-jellyfin/inject.js",
     "lint": "oxlint && stylelint \"src/**/*.css\" && node scripts/check-tokens.mjs",
     "test": "vitest run",
+    "check:extensions": "node scripts/check-extensions.mjs",
     "gen:api": "openapi-typescript openapi.json -o src/lib/api/schema.d.ts",
     "check:api": "openapi-typescript openapi.json -o node_modules/.tmp/schema.check.d.ts && diff -q src/lib/api/schema.d.ts node_modules/.tmp/schema.check.d.ts",
     "preview": "vite preview"

@@ -22,6 +22,11 @@ from app.core.image_hosts import ImageHosts
         ("https://192.168.1.1/x.jpg", False),
         ("https://img.example.com/x.jpg", False),  # nobody registered it
         ("", False),
+        # Regression: urlparse drops these, so the host passed and the fetch then raised (a 500).
+        ("https://i.ytimg.com/a\tb.jpg", False),
+        ("https://i.yti\nmg.com/x.jpg", False),
+        ("https://i.ytimg.com/x.jpg\x00", False),
+        ("https://i.ytimg.com/x\x7f.jpg", False),
     ],
 )
 def test_the_app_fetches_images_only_from_youtubes_hosts(url, ok):

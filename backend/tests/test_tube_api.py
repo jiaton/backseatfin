@@ -93,3 +93,17 @@ def test_a_video_says_which_h264_sizes_a_stream_picks_from(client):
     # The player words each quality level with the size it will really get: HLS first.
     sizes = client.get(f"/api/tube/videos/{VID}", headers=KEY).json()["stream_sizes"]
     assert sizes == [{"width": 1280, "height": 720, "kbps": None}]
+
+
+def test_an_image_url_with_a_control_character_is_refused_not_an_error(client):
+    r = client.get("/api/tube/image", params={"u": "https://i.ytimg.com/vi/a\tb.jpg"}, headers=KEY)
+    assert r.status_code == client.get("/api/tube/image", params={"u": "https://192.168.1.1/x.jpg"}, headers=KEY).status_code
+    assert 400 <= r.status_code < 500 and r.status_code not in (401, 403)
+
+
+async def test_a_url_httpx_refuses_is_a_failed_image():
+    from app.tube.ports import TubeUnavailableError
+    from app.tube.web_adapter import HttpTubeWeb
+
+    with pytest.raises(TubeUnavailableError):
+        await HttpTubeWeb().fetch_image("https://i.ytimg.com/a\tb.jpg")

@@ -60,17 +60,23 @@ function serverOrigin(raw: string | null): string | undefined {
   }
 }
 
+/** What every video played from our own app has: where it starts, and the way back, a path
+ * in this app (not "//other.host"). */
+export function readAppParams(q: URLSearchParams, item: string): PlayerParams {
+  const back = q.get('back') ?? ''
+  const appPath = back.startsWith('/') && !back.startsWith('//') && !back.startsWith('/\\')
+  return { item, t: optInt(q.get('t')) ?? 0, back: appPath ? back : '/', embed: false }
+}
+
 /** Reads play?yt=<video id>&t=…&back=… (a YouTube video from our own app). `back` must
  * be a path in this app (not "//other.host"). */
 export function readTubeParams(search: string): PlayerParams | null {
   const q = new URLSearchParams(search)
   const id = q.get('yt')
   if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null
-  const back = q.get('back') ?? ''
-  const appPath = back.startsWith('/') && !back.startsWith('//') && !back.startsWith('/\\')
   const list = q.get('list') ?? ''
   return {
-    item: id, t: optInt(q.get('t')) ?? 0, back: appPath ? back : '/', embed: false,
+    ...readAppParams(q, id),
     list: /^(?:playlist|shelf):[A-Za-z0-9_-]{10,64}$/.test(list) ? list : undefined,
   }
 }

@@ -10,6 +10,7 @@ import { DevicesCard } from '@/features/auth/components/devices-card'
 import { LogoutButton } from '@/features/auth/components/logout-button'
 import { MembersCard } from '@/features/auth/components/members-card'
 import { ProfileSummaryCard } from '@/features/auth/components/profile-summary-card'
+import { ExtensionCards } from '@/extensions/slots'
 import { useGoogleStatus } from '@/features/google/api/use-google'
 import { GoogleCard, GoogleReturnBanner } from '@/features/google/components/google-card'
 import { GoogleMemberLine } from '@/features/google/components/google-member'
@@ -42,6 +43,7 @@ export function AdminScreen() {
         footer={!owner && <p className="text-sm text-muted-foreground">{t('addCarHint', { host: window.location.host })}</p>}
       />
       <FollowingCard google={google} />
+      <ExtensionCards />
       <LegalLinks />
     </main>
   )

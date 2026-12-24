@@ -23,7 +23,8 @@
     "noFallthroughCasesInSwitch": true,
 
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "virtual:bsf-extensions": ["./src/extensions/none.ts"]
     }
   },
   "include": ["src"]

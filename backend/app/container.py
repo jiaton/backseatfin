@@ -16,6 +16,7 @@ from app.core.secrets import TokenKeyError, parse_key
 from app.emby.adapter import EmbyHttpApi
 from app.emby.service import EmbyPlaybackService
 from app.emby.subtitles import SubtitleCache
+from app.extensions import ExtensionHost
 from app.stream.adapter import FfmpegTranscoder
 from app.stream.service import StreamService
 from app.tube.adapter import YtDlpTube
@@ -71,7 +72,7 @@ def _google() -> GoogleService | None:
     if not settings.google_configured:
         return None
     try:
-        key = parse_key(settings.secrets_key)
+        key = parse_key(settings.secrets_key, settings.secrets_key_name)
     except TokenKeyError as e:
         log.error("Google accounts are off: %s (docs/google.md)", e)
         return None
@@ -113,12 +114,26 @@ async def disconnect_google(session: Session, profile_id: int) -> None:
 
 
 async def remove_profile(session: Session, profile_id: int) -> None:
-    """A friend's profile goes: its Google account is revoked first (auth → tube)."""
+    """A friend's profile goes: its Google account is revoked first (auth → tube), then the
+    extensions delete what they keep for it. One that fails stops the removal: ids are used
+    again, so its rows would become the next friend's."""
     profile_service.check_removable(session, profile_id)
     await disconnect_google(session, profile_id)
+    for name, hook in extension_host.profile_removed:
+        try:
+            await hook(session, profile_id)
+            session.commit()
+        except Exception:
+            session.rollback()
+            log.error("profile %d stays: the extension %s couldn't delete its data", profile_id, name)
+            raise
     profile_service.remove(session, profile_id)
+
 
 stream_service = StreamService(
     _transcoder(), max_concurrent=settings.max_concurrent_streams,
     resolvers={"emby": emby_playback, "youtube": tube_service},
 )
+
+# Where installed extensions plug in; main.py loads them (app/extensions.py).
+extension_host = ExtensionHost(settings, stream_service, image_hosts, feed_refresh_loop)

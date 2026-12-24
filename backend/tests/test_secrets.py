@@ -4,6 +4,7 @@ import base64
 
 import pytest
 
+import app.main as main
 from app.core import secrets
 from app.core.config import Settings
 from app.tube.google_service import SECRET_PURPOSE
@@ -63,3 +64,23 @@ def test_google_is_on_only_with_all_four_settings(settings_with, name):
     assert settings_with(**env).google_configured
     for missing in env:
         assert not settings_with(**{k: v for k, v in env.items() if k != missing}).google_configured
+
+
+@pytest.mark.parametrize("name", ["TOKEN_KEY", "GOOGLE_TOKEN_KEY"])
+def test_a_bad_keys_error_names_the_setting_it_came_from(settings_with, name):
+    settings = settings_with(**{name: "dG9vIHNob3J0"})
+    with pytest.raises(secrets.TokenKeyError, match=f"^{name} must be 32 bytes"):
+        secrets.parse_key(settings.secrets_key, settings.secrets_key_name)
+
+
+@pytest.mark.parametrize(("env", "warned"), [
+    ({"TOKEN_KEY": KEY, "GOOGLE_TOKEN_KEY": OLD_KEY}, True),
+    ({"TOKEN_KEY": KEY, "GOOGLE_TOKEN_KEY": KEY}, False),
+    ({"TOKEN_KEY": KEY}, False),
+    ({"TOKEN_KEY": "", "GOOGLE_TOKEN_KEY": OLD_KEY}, False),
+])
+def test_two_different_keys_are_warned_about_by_name_only(settings_with, monkeypatch, caplog, env, warned):
+    monkeypatch.setattr(main, "settings", settings_with(**env))
+    main._warn_two_token_keys()
+    assert ("TOKEN_KEY and GOOGLE_TOKEN_KEY are both set" in caplog.text) is warned
+    assert KEY not in caplog.text and OLD_KEY not in caplog.text

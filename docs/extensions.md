@@ -1,0 +1,189 @@
+# Extensions
+
+An extension adds to BackseatFin without a fork: another video source with its API, its
+screens, its Settings card and its videos in the player. It has two halves, and either can
+be used alone:
+
+- **Server**: a Python package installed next to the server. It's found at startup through
+  its entry point.
+- **App and player**: a TypeScript module built into the web files. There is no loading of
+  extensions in the browser: you build your own web image.
+
+With no extension installed, nothing changes.
+
+An extension is code you run with the server's full rights: it can read the database and
+every key. Install only what you trust.
+
+The example here is made up: "Example Videos", from `example.com`. It's in the repository,
+and the tests run it: `backend/tests/example_extension.py` and
+`frontend/src/extensions/example/`.
+
+## The server half
+
+A package with a `register` function, named in the entry point group
+`backseatfin.extensions`:
+
+```toml
+# pyproject.toml
+[project]
+name = "backseatfin-example"
+version = "0.1.0"
+
+[project.entry-points."backseatfin.extensions"]
+example = "backseatfin_example:register"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["backseatfin_example"]
+```
+
+Don't list BackseatFin as a dependency: it isn't on PyPI, and the image has it.
+
+```python
+# backseatfin_example/__init__.py
+from app.extensions import ExtensionContext
+
+from .routes import router            # APIRouter(prefix="/example")
+from .source import ExampleResolver, forget, refresh
+
+
+def register(ctx: ExtensionContext) -> None:
+    ctx.include_router(router)
+    ctx.add_resolver("example", ExampleResolver())
+    ctx.add_image_hosts("img.example.com")
+    ctx.add_refresh_step("new videos", refresh)
+    ctx.on_profile_removed(forget)
+```
+
+| `ctx.` | What it does |
+|---|---|
+| `include_router(router)` | Mounts it under `/api`: `/api/example/…`. The app's own routes win over the same path. |
+| `add_resolver(kind, resolver)` | Plays the stream source `<kind>:<id>`. `resolver.resolve(…)` answers a `ResolvedInput` (`app.stream.ports.SourceResolverPort`). A kind that exists already is refused. |
+| `add_image_hosts(*patterns)` | Lets `/api/tube/image?u=…` fetch from `img.example.com`, or `*.example.com` for every host under it. |
+| `add_refresh_step(name, step)` | Runs `async step(session)` after each round of the refresh loop (`FEED_REFRESH_INTERVAL_SECONDS`), for at most 10 minutes. |
+| `on_profile_removed(hook)` | Runs `async hook(session, profile_id)` just before a profile goes: delete everything kept for it. |
+| `settings`, `secrets_key` | The server's settings and the key for `app.core.secrets` (`None` when there is none), to read. |
+
+`register` runs once, after the app's own services exist and before the tables are created.
+Keep it quick, with no network: the server isn't up yet.
+
+- **Sign-in**: use the app's dependencies, `Depends(current_profile)` for a profile's own
+  data, `Depends(require_owner)` for the owner only. Answer 401 or 403 only for a wrong
+  credential of BackseatFin itself; the reverse proxy may ban on them
+  ([why](reverse-proxy.md)). What another service refused is a 409 or 503.
+- **Tables**: SQLModel classes imported by the package are created at startup. Start their
+  names with your extension's name, and add a `profile_id` to what belongs to a profile.
+  There's no migration tool: a new column on a table that exists is yours to add.
+- **Database**: never leave a write uncommitted across an `await`. SQLite's write lock would be
+  held meanwhile.
+- **Settings**: your own `pydantic_settings.BaseSettings` class. All of `.env` is in the
+  server's environment.
+- **Secrets**: `secrets.encrypt(ctx.secrets_key, "example", profile_id, token)` with your
+  extension's name as the purpose. Never put a credential in a URL or a log line.
+- **Blocking calls** go in `asyncio.to_thread`.
+- **WebSockets**: the web image passes them on for the stream only (`/api/stream/ws`), not
+  for an extension's routes.
+
+## The app and player half
+
+A TypeScript module that exports four lists (`src/extensions/types.ts` has the types):
+
+```ts
+// index.ts
+import type { ExtensionModule } from '@/extensions/types'
+
+export const sources: ExtensionModule['sources'] = [{ id: 'example', label: 'Example Videos', homePath: '/example' }]
+export const routes: ExtensionModule['routes'] = [{ match: (path) => path === '/example', load: () => import('./home-screen') }]
+export const settingsCards: ExtensionModule['settingsCards'] = [{ id: 'example', load: () => import('./settings-card') }]
+export const playerSources: ExtensionModule['playerSources'] = [
+  { param: 'example', server: 'Example Videos', load: () => import('./player-source') },
+]
+```
+
+- **`sources`**: the source switch on the home screen, YouTube first. It only shows once
+  there is a second source. Put `<SourceSwitch />` on your own home screen too.
+- **`routes`**: a path of the app and its screen, a component as the default export, given
+  `path` and `params`. The app's own paths win, and `/` stays YouTube's.
+- **`settingsCards`**: cards after the app's own in Settings.
+- **`playerSources`**: `/play?example=<id>&t=<seconds>&back=/example` plays with the
+  `PlaybackSource` that your module's default export makes. Check the id: it comes from the
+  address. The link to `/play` is a plain `<a>`, because the player is a page of its own.
+
+Both the app and the player load `index.ts`. Keep it to these lists, with everything else
+behind `load`. **The player must not get React**: `player-source.ts` imports nothing from
+React or the screens.
+
+- **Several extensions**: one module that joins their lists.
+- **Text**: bring your own table. In screens, `useT().lang` is the app's language; in the
+  player, `detectLang()`. The app's own tables aren't for extensions.
+- **API types**: with your package installed, `python -m app.scripts.export_openapi` prints
+  the whole API with your routes in it; `openapi-typescript` makes the types.
+- **Colors** come from the app's theme tokens, and touch targets are at least 48 px: it's
+  used in a car.
+
+`BSF_EXTENSIONS` names the module, as an absolute path, for `npm run dev`, `npm run build`
+and the tests. The folder can be anywhere; `@/…`, React, TanStack Query and Lucide come from
+the app. The app's build doesn't type-check it.
+
+## Images
+
+The server image, with the package installed:
+
+```dockerfile
+FROM ghcr.io/jiaton/backseatfin-server:<version>
+COPY server /opt/backseatfin-example
+RUN pip install --no-cache-dir /opt/backseatfin-example
+```
+
+The published web image holds only built files, so build them from the same version's source
+and put them in place of its own:
+
+```dockerfile
+FROM node:22-alpine AS build
+ADD https://github.com/jiaton/backseatfin.git#v<version>:frontend /app
+WORKDIR /app
+RUN npm ci
+COPY web /extension
+RUN BSF_EXTENSIONS=/extension/index.ts npm run build
+
+FROM ghcr.io/jiaton/backseatfin-web:<version>
+RUN rm -rf /usr/share/nginx/html/*
+COPY --from=build /app/dist /usr/share/nginx/html
+# The privacy and terms pages are filled in from here at each start.
+RUN mv /usr/share/nginx/html/privacy.html /usr/share/nginx/html/terms.html /usr/share/nginx/legal-src/
+```
+
+Use the same version for both images, and build both again for each BackseatFin release.
+The log says `extension example 0.1.0 loaded` at startup.
+
+## What stays stable
+
+Import only these. A change to them is in the release notes.
+
+- **Server**: `app.extensions`, `app.auth.deps`, `app.core.db`, `app.core.secrets`,
+  `app.core.types`, `app.core.image_hosts`, `app.stream.ports`, `app.stream.choice`.
+- **App**: `@/extensions/types`, `@/components/source-switch`,
+  `@/components/settings-button`, `@/components/ui/*`, `@/lib/i18n` (`useT`),
+  `@/lib/router`.
+- **Player**: `@/player/source`, `@/player/engines/types`, `@/player/net`,
+  `@/player/quality`, `@/player/i18n` (`detectLang`, `Lang`), `@/player/api` (`HttpError`).
+
+Everything else can change in any release.
+
+## What BackseatFin guarantees
+
+- An extension whose `register` fails is skipped whole, and the server starts without it.
+  The log names it with the kind of error and where it happened, never the error's text.
+  Its tables may exist, empty.
+- Extensions can't replace the app's routes, sources or screens.
+- A failing refresh step is logged; the app's own work and the other steps go on.
+- A profile is removed only when every `on_profile_removed` hook succeeded. Until then the
+  profile stays and removing it can be tried again, because profile ids are used again and
+  rows left behind would be the next friend's.
+- Streams of an extension's source go through the same limit as all others
+  (`MAX_CONCURRENT_STREAMS`).
+- In the browser there is no such safety net: a screen or card that throws takes the page
+  with it.

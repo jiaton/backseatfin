@@ -9,9 +9,11 @@ from app.auth.routes import router as auth_router
 from sqlmodel import Session
 
 from app.auth import setup_codes
-from app.container import feed_refresh_loop, subtitle_cache
+from app.container import extension_host, feed_refresh_loop, subtitle_cache
+from app.core.config import settings
 from app.core.db import engine, init_db
 from app.emby.routes import router as emby_router
+from app.extensions import load_extensions
 from app.stream.routes import router as stream_router
 from app.tube.google_routes import router as google_router
 from app.tube.inbox_routes import router as tube_inbox_router
@@ -60,9 +62,16 @@ def _first_start_code() -> None:
              "backseatfin-code", code)
 
 
+def _warn_two_token_keys() -> None:
+    if settings.token_keys_differ:
+        log.warning("TOKEN_KEY and GOOGLE_TOKEN_KEY are both set, to different keys: TOKEN_KEY is used, and what "
+                    "was stored under GOOGLE_TOKEN_KEY can't be read (docs/google.md)")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log_versions()
+    _warn_two_token_keys()
     init_db()
     _first_start_code()
     subtitle_cache.prune()
@@ -85,3 +94,7 @@ app.include_router(google_router)
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+# Last: the app's own routes win. Before init_db, which creates the extensions' tables too.
+load_extensions(app, extension_host)

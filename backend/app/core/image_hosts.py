@@ -29,7 +29,10 @@ class ImageHosts:
                 self._exact.add(pattern)
 
     def allows(self, url: str) -> bool:
-        """https on the default port, no user name, a registered host."""
+        """https on the default port, no user name, no control characters (urlparse drops
+        some, so it would check another address than the one fetched), a registered host."""
+        if any(ord(c) < 0x20 or 0x7F <= ord(c) < 0xA0 for c in url):
+            return False
         try:
             u = urlparse(url)
             host, port = u.hostname or "", u.port
