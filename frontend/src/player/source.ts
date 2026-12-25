@@ -1,6 +1,7 @@
 import type { EngineKind } from './engines/types'
 import type { EngineFactory } from './car-video'
 import type { Cue } from './captions'
+import type { ListEnd } from './list-end'
 import type { Level, Quality } from './quality'
 
 /** Everything the player page needs from a media server, whichever one it is: Emby or
@@ -82,6 +83,9 @@ export interface PlaybackSource {
    * fails): its title and its player address in this app, /play?…, `back` included. null:
    * nothing. An address elsewhere counts as nothing. */
   upNext?(): Promise<{ title: string; href: string } | null>
+  /** Played from a list of the viewer's (an extension's source): what the end offers to do
+   * with that list. */
+  readonly listEnd?: ListEnd
   /** Text subtitles the server has to prepare before it can burn them in (Emby). */
   prepareSubtitle?(index: number): Promise<SubtitleState>
 }

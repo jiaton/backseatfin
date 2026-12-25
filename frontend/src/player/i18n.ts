@@ -102,6 +102,8 @@ const en = {
   rmQuota: "Google's daily limit is used up. Try again tomorrow.",
   rmNotFound: "It's no longer in the playlist.",
   rmFailed: "Couldn't change the playlist. Try again later.",
+  removeLost: 'No answer came from the server: the video may have been removed.',
+  undoLost: 'No answer came from the server: the video may be back in the playlist.',
   upNextHeld: 'Up next',
 }
 export type StringKey = keyof typeof en
@@ -202,6 +204,8 @@ const zh: Record<StringKey, string> = {
   rmQuota: 'Google 今天的额度已用完，请明天再试。',
   rmNotFound: '它已经不在播放列表里了。',
   rmFailed: '无法修改播放列表，请稍后再试。',
+  removeLost: '没有收到服务器的回应，视频可能已经移除。',
+  undoLost: '没有收到服务器的回应，视频可能已经放回播放列表。',
   upNextHeld: '下一个',
 }
 
@@ -299,6 +303,8 @@ const es: Record<StringKey, string> = {
   rmQuota: 'Se agotó el límite diario de Google. Inténtalo mañana.',
   rmNotFound: 'Ya no está en la lista.',
   rmFailed: 'No se pudo cambiar la lista. Inténtalo más tarde.',
+  removeLost: 'No llegó respuesta del servidor: puede que el vídeo se haya quitado.',
+  undoLost: 'No llegó respuesta del servidor: puede que el vídeo esté de nuevo en la lista.',
   upNextHeld: 'A continuación',
 }
 
@@ -396,6 +402,8 @@ const ja: Record<StringKey, string> = {
   rmQuota: 'Google の 1 日の上限に達しました。明日もう一度お試しください。',
   rmNotFound: '再生リストにはもうありません。',
   rmFailed: '再生リストを変更できませんでした。後でもう一度お試しください。',
+  removeLost: 'サーバーから応答がありませんでした。動画は削除された可能性があります。',
+  undoLost: 'サーバーから応答がありませんでした。動画は再生リストに戻っている可能性があります。',
   upNextHeld: '次の動画',
 }
 
@@ -493,6 +501,8 @@ const ko: Record<StringKey, string> = {
   rmQuota: 'Google의 하루 한도를 다 썼습니다. 내일 다시 시도하세요.',
   rmNotFound: '이미 재생목록에 없습니다.',
   rmFailed: '재생목록을 변경하지 못했습니다. 나중에 다시 시도하세요.',
+  removeLost: '서버에서 응답이 오지 않았습니다. 동영상이 삭제되었을 수 있습니다.',
+  undoLost: '서버에서 응답이 오지 않았습니다. 동영상이 재생목록에 다시 들어갔을 수 있습니다.',
   upNextHeld: '다음 동영상',
 }
 
@@ -590,6 +600,8 @@ const de: Record<StringKey, string> = {
   rmQuota: 'Googles Tageslimit ist aufgebraucht. Versuch es morgen wieder.',
   rmNotFound: 'Es ist nicht mehr in der Playlist.',
   rmFailed: 'Die Playlist konnte nicht geändert werden. Versuch es später noch einmal.',
+  removeLost: 'Vom Server kam keine Antwort: Das Video wurde möglicherweise entfernt.',
+  undoLost: 'Vom Server kam keine Antwort: Das Video ist möglicherweise wieder in der Playlist.',
   upNextHeld: 'Als Nächstes',
 }
 

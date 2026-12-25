@@ -241,6 +241,33 @@ export const playerSources: ExtensionModule['playerSources'] = [
   Give the address its way back, and `t` to resume. It has to be in this app: any other is
   ignored, as if there were no next video.
 
+- **The list it was played from**: a `PlaybackSource` with `listEnd` offers, at the end, what
+  YouTube's player does for the viewer's own playlists: "Remove from Example list & play next",
+  or "✓ Removed from Example list (watched)" with Undo when it went by itself. With a next video it's
+  part of "Up next"; after the last one it shows alone.
+
+  ```ts
+  // Your links to the player say it's from the list: /play?example=first&from=list
+  listEnd: fromList
+    ? {
+        videoTitle: 'The First Example',
+        offerRemove: true, // the viewer may remove from it, and it doesn't go by itself
+        title: () => 'Example list', // undefined while it isn't known: "the playlist"
+        remove: () => removeFromList(item), // { id, auto: false }
+        removed: () => removedJustNow(item), // { id, auto: true }, or null
+        undo: (id) => putBack(id),
+        refusal: (reason) => words(REFUSALS, reason, detectLang()),
+      }
+    : undefined,
+  ```
+
+  `removed` is asked once your `report('stopped')` has settled, so return a promise there if
+  watching to the end is what removes it. Throw the player's `HttpError` with a reason when nothing
+  changed: `refusal` words it, and without words it's "Couldn't change the playlist. Try again
+  later." When no answer comes (any other error, a 408, or a 5xx without a reason), the page says
+  that the video may have been removed, or may be back; there's no Undo then, and removing can be
+  tried again. So `remove` must be safe to ask twice, with an answer that `undo` can use.
+
 Both the app and the player load `index.ts`. Keep it to these lists, with everything else
 behind `load`. **The player must not get React**: `player-source.ts` imports nothing from
 React or the screens.

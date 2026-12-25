@@ -1,0 +1,99 @@
+import { expect, it, vi } from 'vitest'
+
+import { HttpError } from './api'
+import { listEndOf } from './extension'
+import { translator } from './i18n'
+import type { ListEnd } from './list-end'
+import type { PlaybackSource } from './source'
+import { createUpNext } from './up-next'
+
+const t = translator('en')
+const fake = (over: Partial<ListEnd> = {}): ListEnd => ({
+  videoTitle: 'Coastal Drive',
+  offerRemove: true,
+  title: () => 'My shelf',
+  removed: async () => null,
+  remove: vi.fn(async () => ({ id: 'slot-3', auto: false })),
+  undo: vi.fn(async () => {}),
+  ...over,
+})
+/** The panel at the end of a video of a source with this list. */
+function atEnd(list: ListEnd) {
+  const up = createUpNext()
+  const play = vi.fn()
+  up.show(t, 'Volcano', play, { list: listEndOf({ listEnd: list } as PlaybackSource)!, reported: Promise.resolve() })
+  const button = (text: string) => Array.from(up.el.querySelectorAll('button')).find((b) => b.textContent === text)
+  return {
+    play,
+    tap: async (text: string) => {
+      await vi.waitFor(() => expect(button(text)).toBeTruthy())
+      button(text)!.click()
+    },
+    button,
+    alert: () => up.el.querySelector<HTMLElement>('[role=alert]:not([hidden])')?.textContent,
+    text: () => up.el.textContent,
+    up,
+  }
+}
+const REMOVE = 'Remove from My shelf & play next'
+const lostWays: [string, () => Error][] = [
+  ['the connection drops', () => new TypeError('Failed to fetch')],
+  ...[408, 500, 502, 504, 524].map((status) => [`a bare ${status}`, () => new HttpError(status, 'x')] as [string, () => Error]),
+]
+
+it.each(lostWays)('%s while removing: not known, nothing plays, and removing again does', async (_, error) => {
+  const remove = vi.fn<ListEnd['remove']>(async () => ({ id: 1, auto: false })).mockRejectedValueOnce(error())
+  const end = atEnd(fake({ remove }))
+  await end.tap(REMOVE)
+  await vi.waitFor(() => expect(end.alert()).toBe('No answer came from the server: the video may have been removed.'))
+  expect(end.button('Undo')).toBeUndefined()
+  expect(end.play).not.toHaveBeenCalled()
+  await end.tap(REMOVE)
+  await vi.waitFor(() => expect(end.play).toHaveBeenCalledOnce())
+})
+
+it.each(lostWays)('%s while putting back: it may be back, and there is no second Undo', async (_, error) => {
+  const undo = vi.fn(() => Promise.reject(error()))
+  for (const offerRemove of [false, true]) {
+    const end = atEnd(fake({ offerRemove, undo, removed: async () => ({ id: 'slot-3', auto: true }) }))
+    await end.tap('Undo')
+    await vi.waitFor(() => expect(end.alert()).toBe('No answer came from the server: the video may be back in the playlist.'))
+    expect(undo).toHaveBeenLastCalledWith('slot-3')
+    expect(end.button('Undo')).toBeUndefined()
+    expect(end.text()).not.toContain('✓')
+    expect(Boolean(end.button(REMOVE))).toBe(offerRemove)
+    end.up.cancel()
+  }
+})
+
+it('a refusal is worded by the source, never as YouTube’s, and Undo can be tried again', async () => {
+  const words = { refusal: (reason: string) => (reason === 'locked' ? 'That shelf is locked.' : undefined) }
+  const refused = async (reason: string, over: Partial<ListEnd>) => {
+    const end = atEnd(fake({ remove: () => Promise.reject(new HttpError(409, 'x', reason)), ...over }))
+    await end.tap(REMOVE)
+    await vi.waitFor(() => expect(end.alert()).toBeTruthy())
+    const said = end.alert()
+    end.up.cancel()
+    return said
+  }
+  expect(await refused('locked', words)).toBe('That shelf is locked.')
+  expect(await refused('quota', words)).toBe("Couldn't change the playlist. Try again later.")
+  expect(await refused('reconnect', {})).toBe("Couldn't change the playlist. Try again later.")
+
+  const undo = vi.fn(async () => {}).mockRejectedValueOnce(new HttpError(409, 'x', 'locked'))
+  const end = atEnd(fake({ ...words, undo, removed: async () => ({ id: 1, auto: true }) }))
+  await end.tap('Undo')
+  await vi.waitFor(() => expect(end.alert()).toBe('That shelf is locked.'))
+  await end.tap('Undo')
+  await vi.waitFor(() => expect(end.text()).toContain('Put back in My shelf'))
+  expect(end.alert()).toBeUndefined()
+})
+
+it('asking what was removed fails: removing by hand is still offered', async () => {
+  const end = atEnd(fake({ removed: () => Promise.reject(new Error('offline')) }))
+  await vi.waitFor(() => expect(end.button(REMOVE)).toBeTruthy())
+})
+
+it('a source without a list has no such part', () => {
+  expect(listEndOf({} as PlaybackSource)).toBeUndefined()
+})

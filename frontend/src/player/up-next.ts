@@ -1,11 +1,12 @@
-import type { TubeRemoval } from './api'
+import { HttpError } from './api'
 import type { Translate } from './i18n'
-import { type ListEnd, removeErrorKey } from './own-playlist'
+import { isLost, type ListEnd, type ListRemoval } from './list-end'
+import { removeErrorKey } from './own-playlist'
 import { createTimers } from './timers'
 
 /** After a video ends: "Up next: <title>" with a countdown, Play now and Cancel. Big
  * buttons (the car's touchscreen); playing happens when the countdown runs out.
- * From one of the profile's own playlists (`end`), under a divider: what its switch did
+ * From a list the viewer can change (`end`), under a divider: what went by itself
  * ("✓ Removed from … (watched)", Undo), or "Remove from … & play next". The last video
  * of a list has no Up next: then the same part shows alone (showEnd), when there's
  * anything to say. */
@@ -26,22 +27,26 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
  * `stop`: the viewer acted, so stop counting down. Resolves to whether it shows anything. */
 function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElement, stop: () => void, next?: () => void): Promise<boolean> {
   const name = () => list.title() ?? t(list.title() === null ? 'privatePlaylist' : 'thePlaylist')
-  // Only followed playlists have the switch: one it names null is a private one.
-  const removedFrom = (r: TubeRemoval) => r.playlist_title ?? (r.auto ? t('privatePlaylist') : name())
+  // YouTube: only followed playlists have the switch, so one it names null is a private one.
+  const removedFrom = (r: ListRemoval) => r.playlist_title ?? (r.auto && r.playlist_title === null ? t('privatePlaylist') : name())
   const message = el('p', 'cm-upnext-error')
   message.setAttribute('role', 'alert')
   message.hidden = true
-  const fail = (e: unknown) => {
-    message.textContent = t(removeErrorKey(e))
+  const say = (text: string) => {
+    message.textContent = text
     message.hidden = false
   }
+  /** A source without words of its own is YouTube: Google's reasons. */
+  const why = (e: unknown) =>
+    list.refusal ? (e instanceof HttpError && e.reason && list.refusal(e.reason)) || t('rmFailed') : t(removeErrorKey(e))
 
-  const showRemoved = (id: number, playlist: string, auto: boolean) => {
+  const showRemoved = (id: ListRemoval['id'], playlist: string, auto: boolean) => {
     const note = el('p', 'cm-upnext-note')
     const text = el('span', '', t(auto ? 'removedWatched' : 'removedFrom', { playlist }))
     const undo = el('button', 'cm-button', t('undo'))
     undo.addEventListener('click', () => {
       stop()
+      message.hidden = true
       undo.disabled = true
       list.undo(id).then(
         () => {
@@ -50,7 +55,11 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
         },
         (e) => {
           undo.disabled = false
-          fail(e)
+          if (!isLost(e)) return say(why(e))
+          // It may be back already: no second Undo, but it can be removed (again).
+          if (list.offerRemove) offer()
+          else into.replaceChildren(message)
+          say(t('undoLost'))
         },
       )
     })
@@ -58,29 +67,35 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
     into.replaceChildren(note, message)
   }
 
+  const offer = () => {
+    const done = el('p', 'cm-upnext-done', t('doneWith', { title: list.videoTitle }))
+    const button = el('button', 'cm-button cm-wide', t(next ? 'removeAndNext' : 'removeFromList', { playlist: name() }))
+    button.addEventListener('click', () => {
+      stop()
+      message.hidden = true
+      button.disabled = true
+      list.remove().then(
+        (r) => (next ? next() : showRemoved(r.id, removedFrom(r), false)),
+        (e) => {
+          button.disabled = false
+          say(isLost(e) ? t('removeLost') : why(e))
+        },
+      )
+    })
+    into.replaceChildren(done, button, message)
+  }
+
   return reported
     .catch(() => {})
     .then(() => list.removed())
+    .catch(() => null)
     .then((removal) => {
       if (removal) {
         showRemoved(removal.id, removedFrom(removal), removal.auto)
         return true
       }
       if (!list.offerRemove) return false
-      const done = el('p', 'cm-upnext-done', t('doneWith', { title: list.videoTitle }))
-      const button = el('button', 'cm-button cm-wide', t(next ? 'removeAndNext' : 'removeFromList', { playlist: name() }))
-      button.addEventListener('click', () => {
-        stop()
-        button.disabled = true
-        list.remove().then(
-          (r) => (next ? next() : showRemoved(r.id, removedFrom(r), false)),
-          (e) => {
-            button.disabled = false
-            fail(e)
-          },
-        )
-      })
-      into.replaceChildren(done, button, message)
+      offer()
       return true
     })
 }

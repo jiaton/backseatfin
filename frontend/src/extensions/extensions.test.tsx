@@ -204,8 +204,8 @@ it.each([
 })
 
 /** The example's player at the end of this video. */
-async function ended(item: string) {
-  window.history.replaceState(null, '', `/play?example=${item}&back=/example`)
+async function ended(item: string, more = '') {
+  window.history.replaceState(null, '', `/play?example=${item}&back=/example${more}`)
   await startExtension(extensionSource(new URLSearchParams(window.location.search))!)
   document.querySelector('car-video')!.dispatchEvent(new Event('ended'))
   await new Promise((r) => setTimeout(r))
@@ -218,6 +218,26 @@ it('at the end the player offers the next video of the source, when there is one
   expect(next.textContent).toContain('The Second Example')
   document.body.replaceChildren()
   expect((await ended('second')).hidden).toBe(true)
+})
+
+it('from its list, the end offers what the source can do with it', async () => {
+  const part = async (item: string) => {
+    document.body.replaceChildren()
+    const panel = await ended(item, '&from=list')
+    await vi.waitFor(() => expect(panel.querySelector('.cm-upnext-part')?.childElementCount).toBeTruthy())
+    return panel
+  }
+  const tap = (panel: HTMLElement, text: string) => Array.from(panel.querySelectorAll('button')).find((b) => b.textContent === text)!.click()
+  expect((await part('first')).textContent).toContain('Remove from Example list & play next')
+
+  const second = await part('second') // the last one, gone by itself
+  expect(second.textContent).toContain('✓ Removed from Example list (watched)')
+  tap(second, 'Undo')
+  await vi.waitFor(() => expect(second.textContent).toContain('Put back in Example list'))
+
+  const locked = await part('locked')
+  tap(locked, 'Remove from Example list')
+  await vi.waitFor(() => expect(locked.querySelector('[role=alert]')?.textContent).toBe('That video is locked.'))
 })
 
 it('the next video is played in this app only', async () => {

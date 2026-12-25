@@ -152,8 +152,8 @@ export interface MountOptions {
   }
   /** What plays when this video ends (YouTube from a list), or null at the list's end. */
   upNext?: () => Promise<{ title: string; play(): void } | null>
-  /** Played from a list: what the end says about the profile's own playlists (removed
-   * by the switch, with Undo, or "Remove from … & play next"). */
+  /** Played from a list: what the end says about it (removed by itself, with Undo, or
+   * "Remove from … & play next"). */
   listEnd?: ListEnd
   /** The source's words for its own `*_blocked` reasons. */
   blocked?: BlockedText

@@ -8,6 +8,7 @@ import { HttpError } from './api'
 import { pickEngine } from './engines/detect'
 import { blockedMessage, mountPlayer, showMessage } from './page'
 import { readAppParams } from './params'
+import type { ListEnd } from './list-end'
 import type { PlaybackSource } from './source'
 
 /** The play URL's parameters with a meaning of their own: no extension can take one. */
@@ -40,13 +41,27 @@ export function upNextOf(source: PlaybackSource, go: (href: string) => void = (h
   }
 }
 
+/** The source's list, for the player page. Its reasons are its own: without words for one,
+ * it's never YouTube's that are said. */
+export function listEndOf({ listEnd: list }: PlaybackSource): ListEnd | undefined {
+  return list && {
+    videoTitle: list.videoTitle,
+    offerRemove: list.offerRemove,
+    title: () => list.title(),
+    remove: () => list.remove(),
+    removed: () => list.removed(),
+    undo: (id) => list.undo(id),
+    refusal: (reason) => list.refusal?.(reason),
+  }
+}
+
 export async function startExtension(source: ExtensionPlayerSource) {
   const params = new URLSearchParams(window.location.search)
   const at = readAppParams(params, params.get(source.param)!)
   try {
     const [{ default: create }, engine] = await Promise.all([source.load(), pickEngine()])
     const playing = await create(at.item, engine, params)
-    mountPlayer(playing, at, { blocked: source.blocked, upNext: upNextOf(playing) })
+    mountPlayer(playing, at, { blocked: source.blocked, upNext: upNextOf(playing), listEnd: listEndOf(playing) })
   } catch (e) {
     if (e instanceof HttpError && e.status === 401) showMessage('signedOut', source.server, {}, at.back)
     else if (e instanceof HttpError && isBlockedReason(e.reason))
