@@ -770,6 +770,11 @@ car-video {
   font-size: 17px;
 }
 
+/* The name wraps, not the button's word. */
+.cm-upnext-note .cm-button {
+  flex: none;
+}
+
 .cm-upnext-error {
   margin: 0;
   color: var(--cm-bad);
