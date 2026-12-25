@@ -62,8 +62,12 @@ class TelegramLoop:
                 log.info("telegram: working again")
                 failures = 0
             if updates:
-                # Before they're handled: one that breaks something isn't asked for for ever.
+                try:
+                    await self._bot.handle(updates)  # skips a message that fails by itself
+                except Exception as e:
+                    log.error("telegram: messages skipped: %s", place(e))
+                # Only now, which tells Telegram at the next poll that they're done with: when the
+                # server stops before, they come again.
                 offset = max(u.id for u in updates) + 1
-                await self._bot.handle(updates)
             elif self._clock() - asked_at < 1:  # not a long poll's answer: don't spin
                 await self._sleep(1)

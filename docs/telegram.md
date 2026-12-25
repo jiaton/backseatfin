@@ -46,7 +46,8 @@ bot answers "Sent to the car: …", or why not. It answers 10 messages a minute 
 language of your Telegram app when BackseatFin has it, else in English.
 
 A message sent while the server is off arrives when it's back, if that's within a day (Telegram
-keeps messages for 24 hours).
+keeps messages for 24 hours). One that was being handled when the server stopped is handled
+again, so its answer may come twice.
 
 ## What is kept
 

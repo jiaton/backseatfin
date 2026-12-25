@@ -353,8 +353,8 @@ count are in memory by design.
     Groups and channels are ignored; 10 messages a minute per chat (`limits.py`). The link is
     read again after the lookup, so nothing is written for a profile removed meanwhile. A
     lookup is given up after 30 s without stopping it (someone else may wait for the same load).
-    No webhook. The offset moves on before a message is handled: one that breaks something isn't
-    asked for again. Its words are in `texts.py` (the reasons as on the Send page; an extension's
+    No webhook. Each message is handled on its own: one that fails is logged by type and skipped.
+    The offset moves on only after that, so a stop halfway has Telegram deliver them again. Its words are in `texts.py` (the reasons as on the Send page; an extension's
     refusal is its English message). Replies are plain text, with no link preview.
   - Phone: `/send` (`tube-send-screen.tsx`, opened by the share target or with a pasted
     link): the video first (`/resolve`, 0.4 s after typing stops), with its

@@ -384,6 +384,101 @@ def test_the_loop_asks_from_after_the_last_one():
     assert asked == [None, None, 9, 9, 13] and handled == [7, 8, 12] and slept == []
 
 
+class QueueTelegram(FakeTelegram):
+    """Keeps updates like Telegram: until it's asked for later ones."""
+
+    def __init__(self, *texts):
+        super().__init__()
+        self.queue = [Update(i, Message(CHAT, CHAT, t)) for i, t in enumerate(texts, 1)]
+
+    async def updates(self, offset):
+        self.queue = [u for u in self.queue if offset is None or u.id >= offset]
+        while not self.queue:
+            await asyncio.sleep(0.01)
+        return list(self.queue)
+
+
+async def _until(true):
+    async with asyncio.timeout(5):
+        while not true():
+            await asyncio.sleep(0.01)
+
+
+def test_a_stop_while_handling_has_it_delivered_again(linked):
+    port = linked.bot._port = QueueTelegram(VIDEO, "https://youtu.be/bbbbbbbbbbb")
+    working, looking = linked.bot._links, []
+
+    class Hangs:
+        async def resolve(self, text):
+            looking.append(text)
+            await asyncio.Event().wait()
+
+    async def main():
+        linked.bot._links = Hangs()
+        loop = TelegramLoop(port, linked.bot)
+        loop.start()
+        await _until(lambda: looking)
+        await asyncio.wait_for(loop.stop(), 5)
+        assert loop._task.cancelled() and port.sent == [] and len(port.queue) == 2
+        linked.bot._links = working  # the server is back
+        loop = TelegramLoop(port, linked.bot)
+        loop.start()
+        await _until(lambda: not port.queue)
+        await loop.stop()
+
+    asyncio.run(main())
+    assert [t for _, t in port.sent] == ["Sent to the car: Video aaaaaaaaaaa", "Sent to the car: Video bbbbbbbbbbb"]
+    assert _inbox(linked.client) == ["bbbbbbbbbbb", "aaaaaaaaaaa"]
+
+
+def test_a_bad_message_is_logged_by_type_and_skipped(linked, monkeypatch, caplog):
+    port = linked.bot._port = QueueTelegram("https://youtu.be/bad", VIDEO)
+    send = linked.bot._send
+
+    async def breaks(m, profile_id):
+        if "bad" in m.text:
+            raise RuntimeError("secret words of the message")
+        return await send(m, profile_id)
+
+    monkeypatch.setattr(linked.bot, "_send", breaks)
+
+    async def main():
+        loop = TelegramLoop(port, linked.bot)
+        loop.start()
+        await _until(lambda: not port.queue)  # neither is asked for again
+        await loop.stop()
+
+    asyncio.run(main())
+    assert [t for _, t in port.sent] == ["Sent to the car: Video aaaaaaaaaaa"]
+    assert "a message wasn't handled: RuntimeError at " in caplog.text and "secret words" not in caplog.text
+
+
+def test_messages_that_fail_together_dont_end_the_loop(caplog):
+    class Breaks(FakeTelegram):
+        async def handle(self, updates):
+            raise RuntimeError("secret words")
+
+    port = QueueTelegram("hi")
+
+    async def main():
+        loop = TelegramLoop(port, Breaks())
+        loop.start()
+        await _until(lambda: not port.queue)
+        await loop.stop()
+
+    asyncio.run(main())
+    assert "messages skipped: RuntimeError at " in caplog.text and "secret words" not in caplog.text
+
+
+def test_a_stopped_lookup_is_an_answer_not_the_end_of_the_loop(linked):
+    class Stopped:
+        async def resolve(self, text):
+            raise asyncio.CancelledError  # what a shared load says when its first waiter was stopped
+
+    linked.bot._links = Stopped()
+    assert linked.say(VIDEO) == say("en", "look_up_failed")
+
+
 def test_the_loop_doesnt_spin_on_empty_answers():
     assert _run_loop([], [], took=0.01)[1] == [1, 1]
 
@@ -424,7 +519,7 @@ def _raw(update_id=1, chat="private", **message):
     }}
 
 
-def test_messages_are_read_from_private_chats_only():
+def test_messages_are_read_from_private_chats_only(caplog):
     hidden = [{"type": "bold", "offset": 0, "length": 4}, {"type": "text_link", "offset": 0, "length": 4, "url": VIDEO}]
     telegram, asked = _telegram([
         _raw(1, text="hi"), _raw(2, caption="look", caption_entities=hidden, photo=[]), _raw(3, sticker={}),
@@ -436,6 +531,7 @@ def test_messages_are_read_from_private_chats_only():
     assert [u.message.text for u in updates[:3]] == ["hi", f"look\n{VIDEO}", ""]
     assert updates[0].message == Message(CHAT, 42, "hi", "de")
     assert all(u.message is None for u in updates[3:])
+    assert [r.getMessage() for r in caplog.records] == [f"telegram: an update was skipped: {e}" for e in ("KeyError", "TypeError")]
     asyncio.run(telegram.updates(10))
     assert [p for _, p in asked] == [
         {"timeout": 50, "allowed_updates": ["message"]}, {"timeout": 50, "allowed_updates": ["message"], "offset": 10},

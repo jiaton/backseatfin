@@ -3,11 +3,14 @@ bot's token in the path of every address, so no address may get into a log line 
 httpx's own errors are replaced here (their messages and requests hold it), and httpx logs at
 WARNING only (main.py)."""
 
+import logging
 import re
 
 import httpx
 
 from app.telegram.ports import Message, TelegramError, Update
+
+log = logging.getLogger(__name__)
 
 API = "https://api.telegram.org"
 # What BotFather hands out: the bot's number, a colon and the secret.
@@ -59,7 +62,8 @@ def _update(raw: dict) -> Update:
     for ever."""
     try:
         return Update(raw["update_id"], _message(raw.get("message")))
-    except (KeyError, TypeError, AttributeError):
+    except (KeyError, TypeError, AttributeError) as e:
+        log.warning("telegram: an update was skipped: %s", type(e).__name__)
         return Update(raw["update_id"])
 
 

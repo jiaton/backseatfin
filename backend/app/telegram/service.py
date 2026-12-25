@@ -14,7 +14,7 @@ from sqlmodel import Session, col, delete, or_, select
 
 from app.failure import place
 from app.inbox.links import Links, find_urls
-from app.inbox.ports import LinkCard, LinkError, LinkRefusedError, NoLinkError, NotAVideoError
+from app.inbox.ports import LinkCard, LinkError, LinkRefusedError, LookupFailedError, NoLinkError, NotAVideoError
 from app.inbox.service import Inbox
 from app.telegram.codes import LinkCodes
 from app.telegram.limits import ChatLimit
@@ -70,7 +70,9 @@ class TelegramBot:
         unlink(session, profile_id)
 
     async def handle(self, updates: Sequence[Update]) -> None:
-        """Each chat's messages in turn, the chats side by side. Raises nothing."""
+        """Each chat's messages in turn, the chats side by side. One that fails is logged and
+        skipped. After a stop halfway all of them come again: sending a video twice only puts it
+        back on top."""
         messages = sorted((u.message for u in updates if u.message), key=lambda m: m.chat_id)  # stable: a chat's stay in order
         await asyncio.gather(*(self._chat(list(own)) for _, own in groupby(messages, key=lambda m: m.chat_id)))
 
@@ -155,4 +157,9 @@ class TelegramBot:
         load (tube/cache.py), and stopping it would fail theirs too."""
         load = asyncio.create_task(self._links.resolve(text))
         load.add_done_callback(lambda t: t.cancelled() or t.exception())  # seen, even when nobody waits any more
-        return await asyncio.wait_for(asyncio.shield(load), LOOK_UP_S)
+        try:
+            return await asyncio.wait_for(asyncio.shield(load), LOOK_UP_S)
+        except asyncio.CancelledError:
+            if load.cancelled():  # the load was stopped, not us: this must not end the loop
+                raise LookupFailedError() from None
+            raise
