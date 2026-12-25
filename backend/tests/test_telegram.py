@@ -290,12 +290,22 @@ def test_the_car_gets_the_same_ten_newest(linked):
     ("https://youtu.be/blocked", say("en", "blocked")),
     ("https://youtu.be/private", say("en", "failed", message="Private video")),
     ("https://youtu.be/broken", say("en", "look_up_failed")),
-    ("https://videos.example.com/members/1", "This can't be sent to the car: for members of example.com only"),  # an extension's own
+    ("https://videos.example.com/members/1", "This can't be sent to the car: That video is for members of example.com."),  # an extension's own
 ])
 def test_why_a_link_wasnt_sent(linked, caplog, text, answer):
     assert linked.say(text) == answer
     assert _inbox(linked.client) == []
     assert "no such thing" not in caplog.text
+
+
+@pytest.mark.parametrize(("language", "answer"), [
+    ("zh-hans", "无法发送到车上：这个视频仅限 example.com 会员观看。"),
+    ("de", say("de", "refused", message="That video is for members of example.com.")),  # no German words
+])
+def test_an_extensions_refusal_in_the_senders_language(linked, language, answer):
+    update = Update(1, Message(CHAT, CHAT, "https://videos.example.com/members/1", language=language))
+    asyncio.run(linked.bot.handle([update]))
+    assert linked.port.sent[-1][1] == answer
 
 
 def test_a_link_that_hangs_ends_only_the_waiting(linked, monkeypatch):

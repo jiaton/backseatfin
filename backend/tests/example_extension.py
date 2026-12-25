@@ -42,7 +42,10 @@ class ExampleLinks:
 
     async def resolve(self, url: str) -> LinkCard | None:
         if url.startswith("https://videos.example.com/members/"):
-            raise LinkRefusedError("example", "members_only", "for members of example.com only")
+            raise LinkRefusedError(
+                "example", "members_only", "That video is for members of example.com.",
+                words={"zh": "这个视频仅限 example.com 会员观看。"},
+            )
         found = re.fullmatch(r"https://videos\.example\.com/watch/([a-z0-9]+)(?:\?part=(\d+))?", url)
         if found is None:
             return None

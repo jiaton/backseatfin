@@ -38,7 +38,7 @@ async def _card(text: str) -> LinkCard:
     try:
         return await links.resolve(text)
     except LinkError as e:
-        own = {"source": e.source, "code": e.code} if isinstance(e, LinkRefusedError) else {}
+        own = {"source": e.source, "code": e.code, "words": e.words or None} if isinstance(e, LinkRefusedError) else {}
         detail = LinkRefusedDetail(reason=e.reason, message=str(e), **own)
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail.model_dump(exclude_none=True)) from e
     except TubeUnavailableError as e:

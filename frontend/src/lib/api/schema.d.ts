@@ -1383,6 +1383,13 @@ export interface components {
              * @description With "refused": the source that did, an extension's
              */
             source?: string | null;
+            /**
+             * Words
+             * @description With "refused": the message in other languages (`zh`…), when the source has them
+             */
+            words?: {
+                [key: string]: string;
+            } | null;
         };
         /** LinkRefusedOut */
         LinkRefusedOut: {

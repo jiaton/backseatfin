@@ -2,7 +2,7 @@
 the extensions' (ExtensionContext.add_link_resolver)."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Protocol
 
@@ -80,17 +80,27 @@ class NotAVideoError(LinkError):
 
 
 class LinkRefusedError(LinkError):
-    """A source's own reason: its app half words `code` (`inbox.refusal`). The message, in
-    English, is for whoever reads the API and for the Telegram bot's answer."""
+    """A source's own reason, by its `code`. The message is in English; `words` says the same in
+    other languages ({"zh": "…"}), for the Telegram bot's answer and for the phone's Send page,
+    where the app half's words for the code come first (`inbox.refusal`)."""
 
     reason = "refused"
 
-    def __init__(self, source: str, code: str, message: str = "this can't be sent to the car") -> None:
+    def __init__(
+        self, source: str, code: str, message: str = "this can't be sent to the car", words: Mapping[str, str] | None = None,
+    ) -> None:
         if not re.fullmatch(SOURCE_PATTERN, source) or not re.fullmatch(r"[a-z][a-z0-9_]*", code):
             raise ValueError("a refusal needs its source's id and a code like members_only")
+        if any(not re.fullmatch(r"[a-z]{2,3}", lang) or not text for lang, text in (words or {}).items()):
+            raise ValueError("a refusal's words go by language, like zh")
         super().__init__(message)
         self.source = source
         self.code = code
+        self.words = dict(words or {})
+
+    def text(self, language: str | None) -> str:
+        """In this language ("zh-hans" → "zh"), else in English."""
+        return self.words.get((language or "").lower().split("-")[0], str(self))
 
 
 class LookupFailedError(LinkError):

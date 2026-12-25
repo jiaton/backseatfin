@@ -37,8 +37,17 @@ export function useSendToCar() {
   })
 }
 
-/** Why there is nothing to send, in the viewer's words (an extension's own, for its own
- * refusals). null: something else went wrong
+/** The server half's words for its refusal: in the viewer's language, else, when it has any at
+ * all, in English. */
+function serverWords(error: ApiError, lang: Lang): string | undefined {
+  const words = error.detail?.words
+  if (!words || typeof words !== 'object') return undefined
+  const own: unknown = Object.hasOwn(words, lang) && (words as Record<string, unknown>)[lang]
+  return typeof own === 'string' && own ? own : error.message
+}
+
+/** Why there is nothing to send, in the viewer's words (for an extension's own refusals: its
+ * app half's, else its server half's). null: something else went wrong
  * (the link couldn't be looked up, the network…), and trying again may work. */
 export function sendRefusal(error: unknown, t: TubeTranslate, lang: Lang): string | null {
   switch (errorReason(error)) {
@@ -48,7 +57,7 @@ export function sendRefusal(error: unknown, t: TubeTranslate, lang: Lang): strin
       return t('sendNoLink')
     case 'refused': {
       const { source, code } = (error as ApiError).detail ?? {}
-      return refusalText(source, code, lang) || t('sendRefused')
+      return refusalText(source, code, lang) || serverWords(error as ApiError, lang) || t('sendRefused')
     }
     default:
       return null

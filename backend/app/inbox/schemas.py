@@ -44,6 +44,9 @@ class LinkRefusedDetail(BaseModel):
     message: str
     source: str | None = Field(None, description='With "refused": the source that did, an extension\'s')
     code: str | None = Field(None, description='With "refused": that source\'s own reason, which its app half words')
+    words: dict[str, str] | None = Field(
+        None, description='With "refused": the message in other languages (`zh`…), when the source has them',
+    )
 
 
 class LinkRefusedOut(BaseModel):

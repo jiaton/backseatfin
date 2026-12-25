@@ -122,7 +122,10 @@ from app.inbox.ports import LinkCard, LinkRefusedError
 class ExampleLinks:
     async def resolve(self, url: str) -> LinkCard | None:
         if url.startswith("https://videos.example.com/members/"):
-            raise LinkRefusedError("example", "members_only", "for members of example.com only")
+            raise LinkRefusedError(
+                "example", "members_only", "That video is for members of example.com.",
+                words={"zh": "这个视频仅限 example.com 会员观看。"},
+            )
         found = re.fullmatch(r"https://videos\.example\.com/watch/([a-z0-9]+)(?:\?part=(\d+))?", url)
         if found is None:
             return None  # not ours
@@ -152,10 +155,12 @@ class ExampleLinks:
   blocking code, which stops the whole server meanwhile. Synchronous code goes in
   `asyncio.to_thread`.
 - **Refusing**: raise `NotAVideoError` for a page of yours that isn't a video (a channel, a
-  list), and `LinkRefusedError(source, code, message)` for a video that can't be sent for a
-  reason of your own. The phone shows your app half's words for the code (`inbox.refusal`); the
-  message, in English, is for whoever reads the API, and what the Telegram bot answers
-  ([telegram.md](telegram.md)). Both are final: the Send button is off. A video found
+  list), and `LinkRefusedError(source, code, message, words=…)` for a video that can't be sent for a
+  reason of your own. `message` is a sentence in English, `words` the same sentence in other
+  languages, by their two letters (`zh`, `es`, `ja`, `ko`, `de`): the Telegram bot answers with
+  the one in the sender's language ([telegram.md](telegram.md)), else with the message. The phone
+  shows your app half's words for the code (`inbox.refusal`); without any, the server half's.
+  Both are final: the Send button is off. A video found
   through another link of the text, or by another extension, still wins.
 - **Resuming**: the app asks for the resume point each time it reads the inbox, so the car
   goes on from where the profile stopped last, wherever that was:
@@ -207,8 +212,8 @@ export const playerSources: ExtensionModule['playerSources'] = [
   narrow bar it breaks into two lines.
   `inbox` is for its videos sent from a phone: `play` gives the player's address (the app adds
   the way back, and `t` = the resume point unless the address has one), `open` a page of the app.
-  `refusal` words your own refusals by their code; without words the phone says "This can't be
-  sent to the car." Without `inbox` the car doesn't show its videos. The phone's install tip
+  `refusal` words your own refusals by their code; without it the phone takes the server half's
+  `words`, and without those it says "This can't be sent to the car." Without `inbox` the car doesn't show its videos. The phone's install tip
   names every source that has one.
 - **Your home screen** goes in `<HomePage chips={…} actions={…}>`, as YouTube's does: the page's
   frame and its bar with the app's name, the source switch, your chips, your actions (a way

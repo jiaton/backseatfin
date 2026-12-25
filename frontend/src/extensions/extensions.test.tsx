@@ -7,6 +7,9 @@ import App from '@/App'
 import { sources } from '@/extensions/example'
 import { useExampleList, useExampleRemoval } from '@/extensions/example/list'
 import { inboxPlayHref } from '@/extensions/inbox'
+import { sendRefusal } from '@/features/tube/api/use-inbox'
+import { tubeTranslator } from '@/features/tube/lib/strings'
+import { ApiError } from '@/lib/api/client'
 import { HttpError } from '@/player/api'
 import { CarVideoElement } from '@/player/car-video'
 import type { EngineCallbacks, StreamEngine } from '@/player/engines/types'
@@ -173,6 +176,19 @@ it.each([{ source: 'example', code: 'another' }, { source: 'unknown', code: 'mem
   server.use(refusedBy(detail))
   open('/send?text=https%3A%2F%2Fvideos.example.com%2Fmembers%2Fa1')
   expect((await screen.findByRole('alert')).textContent).toBe("This can't be sent to the car.")
+})
+
+it.each([
+  ['en', { zh: '这个视频仅限会员。' }, 'in English'],
+  ['zh', { zh: '这个视频仅限会员。' }, '这个视频仅限会员。'],
+  ['de', { zh: '这个视频仅限会员。' }, 'in English'],
+  ['zh', null, '这个不能发送到车上。'],
+] as const)("without the app half's words, the server half's: %s %j", (lang, words, says) => {
+  const error = new ApiError(422, 'in English', 'refused', { source: 'example', code: 'another', ...(words && { words }) })
+  expect(sendRefusal(error, tubeTranslator(lang), lang)).toBe(says)
+  // The app half's come first.
+  const known = new ApiError(422, 'in English', 'refused', { source: 'example', code: 'members_only', words: { zh: 'x' } })
+  expect(sendRefusal(known, tubeTranslator('zh'), 'zh')).toBe('这个视频仅限 Example Videos 会员观看。')
 })
 
 /** The player on the example's video, its stream closed by the server with this reason. */

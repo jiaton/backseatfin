@@ -44,7 +44,8 @@ export interface InboxHooks {
   /** Its page in the app: a path one of the routes matches. */
   open: (video: InboxVideo) => string
   /** Its link resolver's own refusals (`LinkRefusedError`), by their code, for the phone:
-   * one or two sentences. undefined: "This can't be sent to the car." */
+   * one or two sentences. undefined: the server half's `words`, else "This can't be sent to the
+   * car." */
   refusal?: (code: string, lang: Lang) => string | undefined
 }
 

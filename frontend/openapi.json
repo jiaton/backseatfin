@@ -578,6 +578,21 @@
             ],
             "description": "With \"refused\": the source that did, an extension's",
             "title": "Source"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With \"refused\": the message in other languages (`zh`\u2026), when the source has them",
+            "title": "Words"
           }
         },
         "required": [

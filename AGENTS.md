@@ -334,7 +334,8 @@ count are in memory by design.
   (`add_link_resolver`, 8 s each, a failing one is skipped). The row's key has no source, so
   an extension's id that looks like YouTube's is refused there. 422 `{reason}`: `no_link`,
   `not_video`, `failed`, or `refused` with an extension's own `source` and `code`
-  (`LinkRefusedError`), worded by its app half (`inbox.refusal`). `position_seconds` is read
+  (`LinkRefusedError`), worded by its app half (`inbox.refusal`), else by the error's own
+  `words` per language (also the Telegram bot's), else in English. `position_seconds` is read
   anew each time: YouTube's from the history, an extension's from its `add_resume_point`;
   Play starts there.
   **`/api/tube/send` and `/api/tube/inbox…` are aliases for one release** (`tube/inbox_routes.py`,

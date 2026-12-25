@@ -130,6 +130,15 @@ def test_a_sources_own_refusal_counts_like_not_a_video():
     for source, code in (("example", "Members only!"), ("No Name", "members_only")):
         with pytest.raises(ValueError):
             LinkRefusedError(source, code)
+    for words in ({"zh-CN": "x"}, {"zh": ""}):
+        with pytest.raises(ValueError):
+            LinkRefusedError("example", "members_only", words=words)
+
+
+def test_a_refusals_words_by_language_else_english():
+    e = LinkRefusedError("example", "members_only", "For members.", words={"zh": "仅限会员。"})
+    assert [e.text(lang) for lang in ("zh", "zh-hans", "ZH", "de", "", None)] == ["仅限会员。"] * 3 + ["For members."] * 3
+    assert LinkRefusedError("example", "members_only").text("zh") == "this can't be sent to the car"
 
 
 @pytest.mark.parametrize("wrong", [{"id": "a/b"}, {"id": ".."}, {"id": "a b"}, {"id": ""}, {"source": "No Name"}, {"part": -1}, {"part_count": 0}])
@@ -242,7 +251,8 @@ def test_a_refusal_of_an_extension_names_its_source_and_code(owner_client, examp
     for path in ("resolve", "send"):
         r = owner_client.post(f"/api/inbox/{path}", json={"url": "https://videos.example.com/members/a1"})
         assert r.status_code == 422 and r.json()["detail"] == {
-            "reason": "refused", "message": "for members of example.com only", "source": "example", "code": "members_only",
+            "reason": "refused", "message": "That video is for members of example.com.", "source": "example", "code": "members_only",
+            "words": {"zh": "这个视频仅限 example.com 会员观看。"},
         }
 
 

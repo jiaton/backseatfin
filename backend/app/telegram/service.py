@@ -150,7 +150,7 @@ class TelegramBot:
         except NotAVideoError:
             return say(m.language, "not_video")
         except LinkRefusedError as e:
-            return say(m.language, "refused", message=str(e))
+            return say(m.language, "refused", message=e.text(m.language))
         except TubeBlockedError:
             return say(m.language, "blocked")
         except TubeUnavailableError as e:
