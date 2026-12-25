@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { showMessage } from './page'
+import { CarVideoElement } from './car-video'
+import { mountPlayer, showMessage } from './page'
+import { readAppParams } from './params'
+import { SERVER_LEVELS } from './quality'
+import type { PlaybackEvent, PlaybackSource } from './source'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -20,4 +24,34 @@ it('without them it is a plain link home', () => {
   const main = showMessage('noItem', 'Emby')
   expect(main.querySelector('button')).toBeNull()
   expect(main.querySelector('a')!.getAttribute('href')).toBe('/web/')
+})
+
+it('a video played again on the same page has its second end reported too, each end once', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  const engine = vi.spyOn(CarVideoElement, 'engineFactory').mockReturnValue(new Promise(() => {}))
+  const report = vi.fn<(event: PlaybackEvent) => void>()
+  const source = {
+    server: 'Example Videos',
+    item: { id: 'a', title: 'A', duration: 15, audioTracks: [], subtitleTracks: [] },
+    engines: ['webcodecs'],
+    levels: () => SERVER_LEVELS.webcodecs,
+    streamUrl: () => 'ws://x/',
+    report,
+  } as unknown as PlaybackSource
+  mountPlayer(source, readAppParams(new URLSearchParams(), 'a'))
+  const video = document.querySelector('car-video')!
+  const ends = () => report.mock.calls.filter(([event]) => event === 'stopped').length
+  try {
+    video.dispatchEvent(new Event('playing'))
+    video.dispatchEvent(new Event('ended'))
+    expect(ends()).toBe(1)
+    video.dispatchEvent(new Event('playing'))
+    video.dispatchEvent(new Event('ended'))
+    expect(ends()).toBe(2)
+  } finally {
+    window.dispatchEvent(new Event('pagehide')) // left after the end: nothing more to say
+    vi.unstubAllGlobals()
+    engine.mockRestore()
+  }
+  expect(ends()).toBe(2)
 })

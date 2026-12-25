@@ -356,6 +356,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   video.addEventListener('playing', () => {
     updateStatus()
     errorPanel.hidden = true
+    stopped = false // played again after its end: that end is reported too
     if (!started) {
       started = true
       source.report('start', video.currentTime, choice())
