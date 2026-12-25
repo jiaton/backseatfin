@@ -410,6 +410,12 @@ count are in memory by design.
   `parse_json3` → cues, cached an hour; `GET /videos/{id}/captions/{track}`. The player
   draws them (`player/captions.ts`, `PlaybackSource.captions`): choosing a track never
   reconnects the stream; the language is remembered (`backseatfin:captions`).
+- **A source's own overlay** (`player/overlay.ts`, `PlaybackSource.overlay`; YouTube has none):
+  the page places its box in the picture's free band (`bandOf`: under the top bar, above the
+  middle buttons, not in the black bars; the same with the controls shown or hidden), passes on
+  the video's clock, and draws its switch and options in the settings sheet. Off by default; off, or
+  without one, there are no listeners and no animation frames. Everything that leaves the page
+  goes through `page.ts: letGo`, which stops it. One that throws is removed.
 - **Play-through**: video and player URLs carry `list` (`playlist:<id>` in YouTube's
   order, `shelf:<id>` = a followed playlist's home row, newest first; an old `later` link has no next: `/next` answers null). At the
   end the player asks `GET /next?list&after` and shows "Up next" (`player/up-next.ts`,

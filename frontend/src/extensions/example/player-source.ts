@@ -6,6 +6,8 @@ import type { ListEnd, ListEndWords } from '@/player/list-end'
 import { wsUrl } from '@/player/net'
 import { SERVER_LEVELS } from '@/player/quality'
 
+import { overlay } from './overlay'
+
 /** Its list is a folder, not a playlist. */
 const FOLDER: Partial<Record<Lang, ListEndWords>> & { en: ListEndWords } = {
   en: { theList: 'the folder', privateList: 'Private folder', changeFailed: "Couldn't change the folder. Try again later.", undoLost: 'No answer came from the server: the video may be back in the folder.' },
@@ -53,6 +55,7 @@ const createSource: CreateSource = async (item, engine, params) => {
       return wsUrl(`/api/stream/ws?${q}`)
     },
     report: () => {},
+    overlay,
     upNext: () => upNext(item, params),
     listEnd: fromList ? listEnd(item, item) : undefined,
     // With "Play next at once", what the video before has to say is shown on this one's page.

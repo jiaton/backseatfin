@@ -526,6 +526,19 @@ car-video {
   margin-bottom: 8px;
 }
 
+/* A source's own overlay (overlay.ts), on the free part of the picture. Before the rest of the
+   page in the document, so all of that is drawn over it. */
+.cm-overlay {
+  position: fixed;
+  overflow: hidden;
+  contain: strict;
+}
+
+.cm-overlay,
+.cm-overlay * {
+  pointer-events: none !important;
+}
+
 .cm-captions {
   position: fixed;
   /* From edge to edge, or a line gets half the screen at most before it wraps. */

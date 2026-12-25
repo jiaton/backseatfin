@@ -269,6 +269,50 @@ export const playerSources: ExtensionModule['playerSources'] = [
   little before the end as at the end. Your `report('stopped')` gets `{ leaving: true }` when the
   next one starts straight away: send it in a way that outlives the page (`sendBeacon`).
 
+- **An overlay over the picture**: a `PlaybackSource` with `overlay` draws something of its own
+  there, comments going by for example. The page adds its switch to the settings sheet, off until
+  the viewer turns it on, and gives it a box, the clock and the viewer's choices. The example's
+  `overlay.ts` lets a few words drift across.
+
+  ```ts
+  import type { Overlay } from '@/player/overlay'
+
+  export const overlay: Overlay = {
+    key: 'example:words', // where the browser remembers it: start it with your extension's name
+    label: { en: 'Drifting words', zh: '飘动的文字' }, // or one text for all languages
+    options: [
+      { id: 'size', label: 'Word size', initial: 'medium', choices: [{ value: 'small', label: 'Small' }, …] },
+    ],
+    start(stage) {
+      // stage.el, .band(), .values(), .time(), .playing(), .controls(), .lang, .timers
+      return {
+        tick: (time) => draw(time), // before each frame, while the clock runs
+        seek: (time) => draw(time), // also while paused, when there is no tick
+        resize: ({ width, height }) => layOut(width, height),
+        changed: (values) => restyle(values.size),
+        stop: () => socket.close(),
+      }
+    },
+  }
+  ```
+
+  - **The box** (`stage.el`) is the free part of the picture: below the top bar, above the middle
+    buttons, never in the black bars, and cut off at its edges. It lets taps through. It has the
+    same place whether the controls show or not (`controls` tells you when they come and go). It
+    changes with the window, the picture's size, or when many rows of captions reach up into it
+    (then it stays that much smaller). `height` is 0 while there's no room.
+  - **The clock** is the video's: `play` and `pause` say when it runs and stands (paused, waiting for
+    data, the end), `seek` when it jumped, `ended` at the end. Work out what to draw from the time
+    you're given, not from a clock of your own, and it's right after every pause and jump. A CSS
+    animation runs on by itself: pause it in `pause`.
+  - **`start`** is called when the switch is on and the first picture is there, and again after the
+    switch was off or the browser brought the page back. **`stop`** ends it: the switch, the way
+    back, the next video, the page going away. Timers from `stage.timers` stop by themselves and
+    the box is emptied; close and remove everything else.
+  - **It's drawn in a car's browser, next to the video's decoding**: keep `tick` short, move things
+    with `transform` only, and don't measure the page in it. Ask your server ahead of time, not in
+    `tick`. If it throws, it's removed until the page is loaded again, and the video plays on.
+
 - **The list it was played from**: a `PlaybackSource` with `listEnd` offers, at the end, what
   YouTube's player does for the viewer's own playlists: "Remove from Example folder & play next",
   or "✓ Removed from Example folder (watched)" with Undo when it went by itself. With a next video it's
@@ -499,7 +543,9 @@ Import only these. A change to them is in the release notes.
   signed in.
 - **Player**: `@/player/source`, `@/player/engines/types`, `@/player/net`,
   `@/player/quality`, `@/player/i18n` (`detectLang`, `Lang`), `@/player/api` (`HttpError`),
-  `@/player/list-end` (the types `ListEnd`, `ListRemoval`, `ListEndWords` and `EndedVideo`).
+  `@/player/list-end` (the types `ListEnd`, `ListRemoval`, `ListEndWords` and `EndedVideo`),
+  `@/player/overlay` (the types `Overlay`, `OverlayStage`, `OverlayRun`, `OverlayOption`,
+  `OverlayValues`, `OverlayBand` and `OverlayText`).
 
 Everything else can change in any release.
 

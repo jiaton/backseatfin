@@ -2,6 +2,7 @@ import type { EngineKind } from './engines/types'
 import type { EngineFactory } from './car-video'
 import type { Cue } from './captions'
 import type { EndedVideo, ListEnd } from './list-end'
+import type { Overlay } from './overlay'
 import type { Level, Quality } from './quality'
 
 /** Everything the player page needs from a media server, whichever one it is: Emby or
@@ -74,6 +75,9 @@ export interface PlaybackSource {
    * YouTube's, a media server's text tracks (kind 'text'; image ones stay burned in).
    * Choosing one needs no new stream. */
   captions?(index: number): Promise<Cue[]>
+  /** Something of the source's own, drawn over the free part of the picture while its switch in
+   * the settings sheet is on (overlay.ts). */
+  readonly overlay?: Overlay
   /** Text subtitles come inside the stream (the engine hands their cues to the page,
    * which draws them): choosing one starts a new stream (Emby). */
   readonly subtitlesInStream?: boolean

@@ -19,6 +19,7 @@ import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video
 import { createCaptionLayer, type Cue, loadCaptionLang, saveCaptionLang } from './captions'
 import type { EndedVideo, ListEnd } from './list-end'
 import { createTimers } from './timers'
+import { createOverlayLayer, overlayText } from './overlay'
 import { handOver, loadNextNow, PREPARE_BEFORE_S, saveNextNow, takeOver } from './next-now'
 import { createEndToast, createUpNext, type EndInfo, type NextVideo, offerNext } from './up-next'
 import { carMediaLine, diagnose } from './diagnose'
@@ -249,7 +250,19 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   })
   const upNext = createUpNext(timers)
   const flash = createSeekFlash() // seeks from the car's own buttons
-  document.body.replaceChildren(controller, captionLayer.el, flash.el, status, loadingBox, subChip, unlock, qualityHint, errorPanel, statsPanel, upNext.el, sheetBackdrop, sheet)
+  // Under everything else on the page, and only for a source that has one.
+  const overlay = source.overlay && createOverlayLayer(source.overlay, {
+    video,
+    controller,
+    lang,
+    measure: () => ({
+      box: video.getBoundingClientRect(),
+      topBar: top.getBoundingClientRect().bottom,
+      buttons: center.getBoundingClientRect().top,
+      captions: captionLayer.el.hidden ? undefined : captionLayer.el.getBoundingClientRect().top,
+    }),
+  })
+  document.body.replaceChildren(controller, ...(overlay ? [overlay.el] : []), captionLayer.el, flash.el, status, loadingBox, subChip, unlock, qualityHint, errorPanel, statsPanel, upNext.el, sheetBackdrop, sheet)
 
   // Every fixed label.
   let subState: 'none' | 'pending' | 'failed' = 'none'
@@ -293,6 +306,11 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   }
 
   // --- leaving -----------------------------------------------------------------------
+  /** Before anything that goes to another page. */
+  const letGo = () => {
+    overlay?.stop()
+    video.stop()
+  }
   let stopped = false
   /** Settles once the server has it, when the source can tell. */
   const reportStopped = (leaving: boolean): Promise<void> => {
@@ -304,7 +322,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     ending += 1
     // Stop fetching first: a segment request still in flight after the "stopped"
     // report would make the server start transcoding again.
-    video.stop()
+    letGo()
     reportStopped(true)
     // Before the layer goes: the loop and session may live in the page under it.
     carButtons.detach()
@@ -323,8 +341,13 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     ending += 1 // kept by the browser and shown again: nothing starts by itself
     reportStopped(true)
     timers.hold()
+    overlay?.stop()
   })
-  window.addEventListener('pageshow', (e) => e.persisted && timers.go())
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return
+    timers.go()
+    overlay?.start()
+  })
 
   // --- playback state → UI -----------------------------------------------------------
   let started = false
@@ -390,7 +413,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     const last = () => end && void upNext.showEnd(t, end)
     if (!opts.upNext) return last()
     opts.upNext().then(
-      (next) => (next ? upNext.show(t, next.title, () => { video.stop(); next.play() }, end) : last()),
+      (next) => (next ? upNext.show(t, next.title, () => { letGo(); next.play() }, end) : last()),
       last, // no next video known: just stop
     )
   }
@@ -424,9 +447,9 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     if (list && !(opts.listEndFor && handOver(next.href, item.id, list))) {
       const something = list.offerRemove || (await list.removed().catch(() => null))
       if (mine !== ending) return
-      if (something) return upNext.show(t, next.title, () => { video.stop(); next.play() }, { list, reported })
+      if (something) return upNext.show(t, next.title, () => { letGo(); next.play() }, { list, reported })
     }
-    video.stop()
+    letGo()
     next.play()
   }
   const ended = takeOver()
@@ -438,7 +461,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     updateStatus()
     errorMessage.textContent = errorText(video.error, server, opts.blocked)
     errorPanel.hidden = false
-    if (opts.upNext) offerNext(errorPanel, t, opts.upNext, () => video.stop())
+    if (opts.upNext) offerNext(errorPanel, t, opts.upNext, letGo)
   })
   video.addEventListener('audiolockchange', () => (unlock.hidden = !video.audioLocked))
   video.addEventListener('enginechange', renderSheet)
@@ -550,6 +573,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9
     return describeLevel(source.levels(video.engine, box)[q], box, aspect, perHour)
   }
+  const knob = () => h('span', { class: 'cm-switch-knob', 'aria-hidden': 'true' })
   function renderSheet() {
     const box = displayBox()
     const quality = group(
@@ -566,7 +590,32 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     // it; a transcoded level never is, so above the screen it only adds bitrate.
     const note = source.levels(video.engine, box)[state.quality].exact ? 'screenNoteExact' : 'screenNote'
     quality.append(h('p', { class: 'cm-note' }, t(note, { size: `${box.w}×${box.h}` }) + now))
-    const groups = source.fixedQuality ? [] : [quality]
+    const groups: HTMLElement[] = source.fixedQuality ? [] : [quality]
+    // The source's own overlay: its switch, and while it's on what can be chosen for it.
+    if (source.overlay && overlay) {
+      const { label, note: about, options = [] } = source.overlay
+      const overlaySwitch = h('button', { class: 'cm-switch', role: 'switch', 'aria-checked': String(overlay.on) },
+        h('span', {}, overlayText(label, lang), ...(about ? [h('small', {}, overlayText(about, lang))] : [])),
+        knob(),
+      )
+      overlaySwitch.addEventListener('click', () => {
+        overlay.switch(!overlay.on)
+        renderSheet()
+      })
+      groups.push(overlaySwitch)
+      if (overlay.on) {
+        for (const o of options) {
+          groups.push(group(overlayText(o.label, lang), o.choices.map((c) => ({
+            label: overlayText(c.label, lang),
+            selected: overlay.values[o.id] === c.value,
+            pick: () => {
+              overlay.pick(o.id, c.value)
+              renderSheet()
+            },
+          }))))
+        }
+      }
+    }
     if (item.audioTracks.length > 1) {
       groups.push(
         group(
@@ -598,7 +647,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
           selected: v === transcoder.value,
           pick: () => {
             if (v === transcoder.value) return closeSheet()
-            video.stop()
+            letGo()
             reportStopped(false)
             transcoder.pick(v, { t: video.currentTime, audio: state.audio, sub: state.sub })
           },
@@ -608,7 +657,6 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       groups.push(section)
     }
     // A switch, under the choices: it changes the page, not the stream.
-    const knob = () => h('span', { class: 'cm-switch-knob', 'aria-hidden': 'true' })
     // What it does with the microphone: with the choice below; also here when switching on would use it.
     const micNote = h('small', { class: 'cm-switch-mic' }, t('carButtonsMic'))
     const carSwitch = h('button', { class: 'cm-switch', role: 'switch', 'aria-checked': String(carButtons.on) },
@@ -824,6 +872,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   }
 
   applyTexts()
+  overlay?.start()
   watchSubtitle()
   if (source.captions) void showCaptions()
   void video.play()
