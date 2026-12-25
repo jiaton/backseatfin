@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import string
+from datetime import timedelta
 from types import SimpleNamespace
 
 import httpx
@@ -137,6 +138,25 @@ def test_a_code_expires_and_a_new_one_replaces_it(bot):
     bot.now.at += CODE_TTL_S - 1
     assert bot.say(f"/start {first}") == say("en", "bad_code")
     assert bot.say(f"/start {second}") == say("en", "linked", name="Owner")
+
+
+def test_a_used_code_coming_again_from_its_chat_is_still_connected(bot, session_factory):
+    code = bot.code()
+    connected = say("en", "linked", name="Owner")
+    assert bot.say(f"/start {code}") == bot.say(f"/start {code}") == connected
+    bot.bot._codes = LinkCodes()  # the server started again: the codes are forgotten
+    assert bot.say(f"/start {code}") == connected
+    assert bot.say(f"/start {code}", OTHER_CHAT) == say("en", "bad_code")  # another chat's isn't
+    with session_factory() as s:  # connected long ago: this is some other, old link
+        row = s.exec(select(TelegramLink)).one()
+        row.linked_at -= timedelta(seconds=CODE_TTL_S)
+        s.add(row)
+        s.commit()
+    assert bot.say(f"/start {code}") == say("en", "bad_code")
+    assert _status(bot.client)
+    bot.say(f"/start {bot.code()}")
+    bot.say("/stop")
+    assert bot.say(f"/start {code}") == say("en", "bad_code")  # disconnected since
 
 
 def test_each_profile_has_its_own_chat(bot):

@@ -8,15 +8,18 @@ import asyncio
 import logging
 import re
 from collections.abc import Callable, Sequence
+from datetime import timedelta
 from itertools import groupby
 
 from sqlmodel import Session, col, delete, or_, select
 
+from app.core.types import as_utc
 from app.failure import place
 from app.inbox.links import Links, find_urls
+from app.inbox.models import utcnow
 from app.inbox.ports import LinkCard, LinkError, LinkRefusedError, LookupFailedError, NoLinkError, NotAVideoError
 from app.inbox.service import Inbox
-from app.telegram.codes import LinkCodes
+from app.telegram.codes import CODE_TTL_S, LinkCodes
 from app.telegram.limits import ChatLimit
 from app.telegram.models import TelegramLink
 from app.telegram.ports import Message, TelegramError, TelegramPort, Update
@@ -117,7 +120,7 @@ class TelegramBot:
         with self._session_factory() as session:
             name = self._profile_name(session, profile_id) if profile_id is not None else None
             if profile_id is None or name is None:
-                return say(m.language, "bad_code")
+                return self._again(session, m)
             session.exec(delete(TelegramLink).where(
                 or_(col(TelegramLink.profile_id) == profile_id, col(TelegramLink.chat_id) == m.chat_id)
             ))
@@ -125,6 +128,16 @@ class TelegramBot:
             session.commit()
         log.info("telegram: profile %s connected", profile_id)
         return say(m.language, "linked", name=name)
+
+    def _again(self, session: Session, m: Message) -> str:
+        """A code that doesn't work. Most likely the one this chat has just used, when Start was
+        tapped twice or the message came again after a restart, which forgets the codes: the
+        link itself says so, for as long as a code lives."""
+        row = self._row(session, m.chat_id)
+        if row is not None and utcnow() - as_utc(row.linked_at) < timedelta(seconds=CODE_TTL_S):
+            if name := self._profile_name(session, row.profile_id):
+                return say(m.language, "linked", name=name)
+        return say(m.language, "bad_code")
 
     async def _send(self, m: Message, profile_id: int) -> str:
         try:

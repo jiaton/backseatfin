@@ -348,7 +348,7 @@ count are in memory by design.
     card, `/api/telegram/*` 404 but for `status`: `available: false`): the first supported link in a message to the server's bot goes
     through the same `Links.resolve` and `Inbox.send`. `POST /connect` hands out
     `t.me/<bot>?start=<code>` (128 bits, once, 10 min, in memory, `codes.py`); `/start <code>`
-    binds the private chat to the profile (one each way), `/stop` or `/disconnect` unbinds it, and
+    binds the private chat to the profile (one each way; the same code again from a chat connected < 10 min ago says "connected"), `/stop` or `/disconnect` unbinds it, and
     so does the owner's `DELETE /api/profiles/{id}/telegram` (Members).
     Groups and channels are ignored; 10 messages a minute per chat (`limits.py`). The link is
     read again after the lookup, so nothing is written for a profile removed meanwhile. A
