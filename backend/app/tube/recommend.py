@@ -164,7 +164,8 @@ class Recommender:
         try:
             return (await self._tube.search(query, SearchKind.VIDEOS)).videos[:10]
         except TubeUnavailableError as e:
-            log.info("recommend: search %r: %s", query, e)
+            # Neither the search words nor the message, which can hold them: they're personal.
+            log.info("recommend: a search failed: %s", type(e).__name__)
             return []
 
 

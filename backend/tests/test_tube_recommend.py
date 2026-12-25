@@ -1,8 +1,9 @@
 import asyncio
+import logging
 
 from app.core.image_hosts import ImageHosts
 from app.tube.models import ChannelFollow, ProfileSearch, ProfileWatched
-from app.tube.ports import VideoCard
+from app.tube.ports import TubeUnavailableError, VideoCard
 from app.tube.recommend import Recommender, pick
 from app.tube.service import TubeService
 from tests.test_tube_service import FakeSource, FakeWeb
@@ -97,3 +98,19 @@ def test_recommendations_come_from_the_profiles_own_watches_and_searches_and_no_
         theirs = read_inputs(s, 2)  # a profile with no rows
         assert theirs.often == [] and theirs.searches == [] and theirs.followed == []
         assert asyncio.run(rec.recommendations(s, 2)) == []
+
+
+def test_a_failing_search_is_logged_without_its_words(tmp_path, session_factory, caplog):
+    src = FakeSource()
+
+    def fails(query, *_):
+        raise TubeUnavailableError(f"[youtube:search] {query}: no results page")
+
+    src.search = fails
+    rec = Recommender(TubeService(src, FakeWeb(), tmp_path, ImageHosts()))
+    with session_factory() as s, caplog.at_level(logging.INFO):
+        for _ in range(2):
+            rec.record_search(s, 1, "something private")
+        assert asyncio.run(rec.recommendations(s, 1)) == []
+    assert "recommend: a search failed: TubeUnavailableError" in caplog.text
+    assert "private" not in caplog.text
