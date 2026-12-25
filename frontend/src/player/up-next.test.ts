@@ -56,14 +56,14 @@ it('offers nothing at the end of the list or when asking fails', async () => {
 
 // --- the profile's own playlist (Google) ---------------------------------------------
 
-type Removal = { id: number; playlist_title: string | null; auto: boolean }
+type Removal = { id: number; listTitle: string | null; auto: boolean }
 function fakeList(over: Partial<ListEnd> = {}, removed: Removal | null = null): ListEnd {
   return {
     videoTitle: 'Coastal Drive',
     offerRemove: true,
     title: () => 'Road trip',
     removed: vi.fn(async () => removed as never),
-    remove: vi.fn(async () => ({ id: 9, playlist_title: 'Road trip', auto: false }) as never),
+    remove: vi.fn(async () => ({ id: 9, listTitle: 'Road trip', auto: false }) as never),
     undo: vi.fn(async () => ({}) as never),
     ...over,
   }
@@ -96,7 +96,7 @@ it('says what the switch removed, with Undo, instead of the button', async () =>
   const t = translator('en')
   const up = createUpNext()
   const play = vi.fn()
-  const list = fakeList({}, { id: 7, playlist_title: 'Road trip', auto: true })
+  const list = fakeList({}, { id: 7, listTitle: 'Road trip', auto: true })
   up.show(t, 'Volcano', play, { list, reported: Promise.resolve() })
   await vi.waitFor(() => expect(up.el.textContent).toContain('✓ Removed from Road trip (watched)'))
   expect(buttons(up.el)).toEqual(['Play now', 'Cancel', 'Undo'])
@@ -134,7 +134,7 @@ it('shows nothing about the playlist when there is nothing to say', async () => 
 it('the last video of a list: the removal note alone, with Undo and Close', async () => {
   const t = translator('en')
   const up = createUpNext()
-  await up.showEnd(t, { list: fakeList({}, { id: 7, playlist_title: 'Road trip', auto: true }), reported: Promise.resolve() })
+  await up.showEnd(t, { list: fakeList({}, { id: 7, listTitle: 'Road trip', auto: true }), reported: Promise.resolve() })
   expect(up.el.hidden).toBe(false)
   expect(up.el.textContent).toContain('End of the list')
   expect(up.el.textContent).toContain('✓ Removed from Road trip (watched)')
@@ -159,7 +159,7 @@ it('names a private playlist whose name is gone "Private playlist"', async () =>
   up.show(t, 'Volcano', vi.fn(), { list: fakeList({ title: () => null }), reported: Promise.resolve() })
   await vi.waitFor(() => expect(buttons(up.el)).toContain('Remove from Private playlist & play next'))
   // The switch removed it: the name isn't asked for then.
-  const auto = fakeList({ offerRemove: false, title: () => undefined }, { id: 7, playlist_title: null, auto: true })
+  const auto = fakeList({ offerRemove: false, title: () => undefined }, { id: 7, listTitle: null, auto: true })
   up.show(t, 'Volcano', vi.fn(), { list: auto, reported: Promise.resolve() })
   await vi.waitFor(() => expect(up.el.textContent).toContain('✓ Removed from Private playlist (watched)'))
   // Not known (not followed): no guess.

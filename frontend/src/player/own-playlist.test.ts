@@ -44,8 +44,8 @@ it('tells a private playlist without a name (null) from one that isn’t known',
 it('finds what the switch did: this list’s removal first, undone and failed ones left out', async () => {
   const other = removal({ id: 3, playlist_id: 'PLother', playlist_title: 'Other' })
   const mine = removal({ id: 4 })
-  expect(await listEnd('playlist:PLroad', page(true, true), fakeApi([other, mine]))!.removed()).toEqual(mine)
-  expect(await listEnd('shelf:PLroad', page(false, false), fakeApi([other]))!.removed()).toEqual(other)
+  expect(await listEnd('playlist:PLroad', page(true, true), fakeApi([other, mine]))!.removed()).toEqual({ id: 4, listTitle: 'Road trip', auto: true })
+  expect(await listEnd('shelf:PLroad', page(false, false), fakeApi([other]))!.removed()).toEqual({ id: 3, listTitle: 'Other', auto: true })
   expect(await listEnd('playlist:PLroad', page(true, true), fakeApi([removal({ state: 'undone' }), removal({ state: 'failed' })]))!.removed()).toBeNull()
   const failing = { ...fakeApi(), removals: vi.fn(() => Promise.reject(new Error('offline'))) }
   expect(await listEnd('playlist:PLroad', page(true, true), failing)!.removed()).toBeNull()

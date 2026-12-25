@@ -265,8 +265,12 @@ export const playerSources: ExtensionModule['playerSources'] = [
   watching to the end is what removes it. Throw the player's `HttpError` with a reason when nothing
   changed: `refusal` words it, and without words it's "Couldn't change the playlist. Try again
   later." When no answer comes (any other error, a 408, or a 5xx without a reason), the page says
-  that the video may have been removed, or may be back; there's no Undo then, and removing can be
-  tried again. So `remove` must be safe to ask twice, with an answer that `undo` can use.
+  that the video may have been removed, or may be back, and the button stays. **So both `remove`
+  and `undo` must be safe to ask twice**, and a second `remove` still answers what `undo` can use.
+
+  `videoTitle` and `offerRemove` are read once, when the player starts; `title()` is asked anew
+  each time. Add `listTitle` to a removal when the video went from another list than the one it was
+  played from (a watched video can go from every list that holds it): the page then names that one.
 
 Both the app and the player load `index.ts`. Keep it to these lists, with everything else
 behind `load`. **The player must not get React**: `player-source.ts` imports nothing from

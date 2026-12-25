@@ -3,11 +3,12 @@ import {
   fetchTubeRemovals,
   HttpError,
   removeFromTubePlaylist,
+  type TubeRemoval,
   type TubeVideo,
   undoTubeRemoval,
 } from './api'
 import type { StringKey } from './i18n'
-import type { ListEnd } from './list-end'
+import type { ListEnd, ListRemoval } from './list-end'
 
 export type { ListEnd }
 
@@ -21,6 +22,8 @@ type Api = {
   undo: typeof undoTubeRemoval
 }
 const API: Api = { following: fetchTubeFollowing, removals: fetchTubeRemovals, remove: removeFromTubePlaylist, undo: undoTubeRemoval }
+
+const removalOf = ({ id, playlist_title, auto }: TubeRemoval): ListRemoval => ({ id, listTitle: playlist_title, auto })
 
 /** What the end of a YouTube video says about the profile's own playlists (Google,
  * docs/google.md): the switch already removed it, or, with the switch off, removing by hand.
@@ -44,12 +47,13 @@ export function listEnd(list: string | undefined, page: TubeVideo, api: Api = AP
     videoTitle: page.video.title,
     offerRemove,
     title: () => name,
-    remove: () => api.remove(playlistId!, videoId),
+    remove: () => api.remove(playlistId!, videoId).then(removalOf),
     removed: () =>
       api.removals(videoId).then(
         (all) => {
           const live = all.filter((r) => r.state === 'pending' || r.state === 'done')
-          return live.find((r) => r.playlist_id === playlistId) ?? live.find((r) => r.auto) ?? null
+          const removal = live.find((r) => r.playlist_id === playlistId) ?? live.find((r) => r.auto)
+          return removal ? removalOf(removal) : null
         },
         () => null,
       ),

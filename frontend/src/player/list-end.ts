@@ -4,8 +4,9 @@ import { HttpError } from './api'
 export interface ListRemoval {
   /** What `undo` knows it by. */
   id: number | string
-  /** The list's name, if the answer has it (else ListEnd.title). null: a private one without a name. */
-  playlist_title?: string | null
+  /** The name of the list it went from. Give it when that can be another list than the one the
+   * video was played from; without it, that one's (ListEnd.title). null: a private one without a name. */
+  listTitle?: string | null
   /** It went by itself because it was watched to the end, not by hand. */
   auto: boolean
 }
@@ -13,9 +14,10 @@ export interface ListRemoval {
 /** What the end of a video played from a list says about that list: what was removed by
  * itself ("✓ Removed from … (watched)", Undo), or "Remove from … & play next".
  * `remove` and `undo` throw an HttpError with a reason when nothing changed. Any failure that
- * isn't an answer (isLost) leaves it unknown: the page says so, offers no Undo, and offers
- * removing again, so `remove` must be safe to ask twice. */
+ * isn't an answer (isLost) leaves it unknown: the page says so and keeps the button, so that the
+ * viewer can ask again. So both must be safe to ask twice. */
 export interface ListEnd {
+  /** This and offerRemove are read once, when the player starts; title() is asked anew. */
   videoTitle: string
   /** Removing by hand is offered: the viewer may change the list, and it doesn't go by itself. */
   offerRemove: boolean

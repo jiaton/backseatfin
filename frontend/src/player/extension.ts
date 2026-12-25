@@ -42,16 +42,24 @@ export function upNextOf(source: PlaybackSource, go: (href: string) => void = (h
 }
 
 /** The source's list, for the player page. Its reasons are its own: without words for one,
- * it's never YouTube's that are said. */
+ * it's never YouTube's that are said. A function that throws is one that rejects, or that
+ * doesn't know. */
 export function listEndOf({ listEnd: list }: PlaybackSource): ListEnd | undefined {
+  const ifKnown = <T>(ask: () => T) => {
+    try {
+      return ask()
+    } catch {
+      return undefined
+    }
+  }
   return list && {
     videoTitle: list.videoTitle,
     offerRemove: list.offerRemove,
-    title: () => list.title(),
-    remove: () => list.remove(),
-    removed: () => list.removed(),
-    undo: (id) => list.undo(id),
-    refusal: (reason) => list.refusal?.(reason),
+    title: () => ifKnown(() => list.title()),
+    remove: async () => list.remove(),
+    removed: async () => list.removed(),
+    undo: async (id) => list.undo(id),
+    refusal: (reason) => ifKnown(() => list.refusal?.(reason)),
   }
 }
 

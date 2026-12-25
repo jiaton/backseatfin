@@ -485,7 +485,8 @@ hand, with Undo.
   changes nothing. `GET /videos/{id}?list=` says `list_owned`.
 - The end of a video in the player: `player/list-end.ts` (`ListEnd`) is what `up-next.ts` shows for
   any source. YouTube's is made by `own-playlist.ts`, an extension's is `PlaybackSource.listEnd`
-  (`extension.ts: listEndOf`). No answer: as `RemoveOne` (unknown, no Undo, removing again is safe).
+  (`extension.ts: listEndOf`). No answer: it says that it isn't known, and the
+  button stays (Undo too, unlike `RemoveOne`): `remove` and `undo` must both be safe to ask twice.
 - **Several at once** (`google_batches.py`; the playlist page only): `POST
   /api/tube/playlists/{id}/items/remove {video_ids}`, 1–50 different ids (else 422), one
   after the other inside the request (it goes on when the browser leaves), the removal

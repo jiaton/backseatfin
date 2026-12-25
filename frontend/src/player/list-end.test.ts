@@ -52,16 +52,18 @@ it.each(lostWays)('%s while removing: not known, nothing plays, and removing aga
   await vi.waitFor(() => expect(end.play).toHaveBeenCalledOnce())
 })
 
-it.each(lostWays)('%s while putting back: it may be back, and there is no second Undo', async (_, error) => {
-  const undo = vi.fn(() => Promise.reject(error()))
+it.each(lostWays)('%s while putting back: it may be back, and Undo can be asked again', async (_, error) => {
   for (const offerRemove of [false, true]) {
+    const undo = vi.fn<ListEnd['undo']>(async () => {}).mockRejectedValueOnce(error())
     const end = atEnd(fake({ offerRemove, undo, removed: async () => ({ id: 'slot-3', auto: true }) }))
     await end.tap('Undo')
     await vi.waitFor(() => expect(end.alert()).toBe('No answer came from the server: the video may be back in the playlist.'))
-    expect(undo).toHaveBeenLastCalledWith('slot-3')
-    expect(end.button('Undo')).toBeUndefined()
-    expect(end.text()).not.toContain('✓')
-    expect(Boolean(end.button(REMOVE))).toBe(offerRemove)
+    expect(end.text()).toContain('✓ Removed from My shelf (watched)')
+    expect(end.button('Undo')!.disabled).toBe(false)
+    await end.tap('Undo')
+    await vi.waitFor(() => expect(end.text()).toContain('Put back in My shelf'))
+    expect(end.alert()).toBeUndefined()
+    expect(undo.mock.calls).toEqual([['slot-3'], ['slot-3']])
     end.up.cancel()
   }
 })
@@ -87,6 +89,37 @@ it('a refusal is worded by the source, never as YouTube’s, and Undo can be tri
   await end.tap('Undo')
   await vi.waitFor(() => expect(end.text()).toContain('Put back in My shelf'))
   expect(end.alert()).toBeUndefined()
+})
+
+it('a source’s function that throws is one that fails', async () => {
+  const oops = () => {
+    throw new Error('oops')
+  }
+  const lost = atEnd(fake({ remove: oops }))
+  await lost.tap(REMOVE)
+  await vi.waitFor(() => expect(lost.alert()).toBe('No answer came from the server: the video may have been removed.'))
+  expect(lost.button(REMOVE)!.disabled).toBe(false)
+  lost.up.cancel()
+
+  const back = atEnd(fake({ undo: oops, removed: async () => ({ id: 1, auto: true }) }))
+  await back.tap('Undo')
+  await vi.waitFor(() => expect(back.alert()).toContain('may be back'))
+  back.up.cancel()
+
+  const wordless = atEnd(fake({ remove: () => Promise.reject(new HttpError(409, 'x', 'locked')), refusal: oops }))
+  await wordless.tap(REMOVE)
+  await vi.waitFor(() => expect(wordless.alert()).toBe("Couldn't change the playlist. Try again later."))
+  wordless.up.cancel()
+
+  const nameless = atEnd(fake({ title: oops, removed: oops }))
+  await vi.waitFor(() => expect(nameless.button('Remove from the playlist & play next')).toBeTruthy())
+  nameless.up.cancel()
+})
+
+it('a video that went from another list than the one it was played from: that one’s name', async () => {
+  const end = atEnd(fake({ removed: async () => ({ id: 1, listTitle: 'Other shelf', auto: true }) }))
+  await vi.waitFor(() => expect(end.text()).toContain('✓ Removed from Other shelf (watched)'))
+  end.up.cancel()
 })
 
 it('asking what was removed fails: removing by hand is still offered', async () => {

@@ -28,7 +28,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElement, stop: () => void, next?: () => void): Promise<boolean> {
   const name = () => list.title() ?? t(list.title() === null ? 'privatePlaylist' : 'thePlaylist')
   // YouTube: only followed playlists have the switch, so one it names null is a private one.
-  const removedFrom = (r: ListRemoval) => r.playlist_title ?? (r.auto && r.playlist_title === null ? t('privatePlaylist') : name())
+  const removedFrom = (r: ListRemoval) => r.listTitle ?? (r.auto && r.listTitle === null ? t('privatePlaylist') : name())
   const message = el('p', 'cm-upnext-error')
   message.setAttribute('role', 'alert')
   message.hidden = true
@@ -55,11 +55,7 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
         },
         (e) => {
           undo.disabled = false
-          if (!isLost(e)) return say(why(e))
-          // It may be back already: no second Undo, but it can be removed (again).
-          if (list.offerRemove) offer()
-          else into.replaceChildren(message)
-          say(t('undoLost'))
+          say(isLost(e) ? t('undoLost') : why(e)) // lost: asking again is safe
         },
       )
     })
