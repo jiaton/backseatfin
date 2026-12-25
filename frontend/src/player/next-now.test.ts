@@ -8,7 +8,7 @@ import { type MountOptions, mountPlayer } from './page'
 import { readAppParams } from './params'
 import { SERVER_LEVELS } from './quality'
 import type { PlaybackSource } from './source'
-import { createEndToast, END_TOAST_MS, UP_NEXT_S } from './up-next'
+import { createEndToast, END_TOAST_MS, type NextVideo, UP_NEXT_S } from './up-next'
 
 const SERVER = 'Example Videos'
 const list = (over: Partial<ListEnd> = {}): ListEnd => ({
@@ -146,7 +146,7 @@ it('a failed prepare changes nothing, and a failed early answer is asked for aga
 it.each(['play', 'seeking'])('%s after the end: nothing starts by itself', async (type) => {
   saveNextNow(true)
   const next = nextVideo()
-  let answer = (_: Awaited<ReturnType<typeof next.upNext>>) => {}
+  let answer: (next: NextVideo | null) => void = () => {}
   next.upNext.mockReturnValue(new Promise((done) => (answer = done)))
   const p = player(next)
   p.send('ended')
@@ -247,7 +247,7 @@ it('a report that hangs holds the next video 1.5 s at most', async () => {
 })
 
 it('the toast: removing by hand, then Undo; a tap holds it until its answer', async () => {
-  let done = (_: ListRemoval) => {}
+  let done: (r: ListRemoval) => void = () => {}
   const remove = vi.fn(() => new Promise<ListRemoval>((r) => (done = r)))
   const { el } = createEndToast(translator('en'), list({ offerRemove: true, remove }))
   document.body.append(el)

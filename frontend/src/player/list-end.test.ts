@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
 import { HttpError } from './api'
-import { listEndOf } from './extension'
+import { listEndForOf, listEndOf } from './extension'
 import { translator } from './i18n'
 import type { ListEnd } from './list-end'
 import type { PlaybackSource } from './source'
@@ -150,4 +150,15 @@ it('a list that is no playlist: the source’s own words, and the player’s for
 
 it('a source without a list has no such part', () => {
   expect(listEndOf({} as PlaybackSource)).toBeUndefined()
+})
+
+it("a source's list for the video before: one that throws, or has none, says nothing", async () => {
+  const ended = { id: 'a', videoTitle: 'Coastal Drive', offerRemove: true, title: 'My shelf' }
+  const of = (listEndFor?: PlaybackSource['listEndFor']) => listEndForOf({ listEndFor } as PlaybackSource)
+  expect(of()).toBeUndefined()
+  expect(of(() => undefined)!(ended)).toBeUndefined()
+  expect(of(() => { throw new Error('x') })!(ended)).toBeUndefined()
+  const listEndFor = vi.fn(() => fake())
+  expect(of(listEndFor)!(ended)!.videoTitle).toBe('Coastal Drive')
+  expect(listEndFor).toHaveBeenCalledWith(ended)
 })

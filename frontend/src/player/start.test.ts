@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite
 
 import { CarVideoElement } from './car-video'
 import type { EngineCallbacks, StreamEngine } from './engines/types'
+import { handOver, saveNextNow } from './next-now'
 import { startTube } from './start'
 
 const TEXT = 'YouTube blocked the server for a moment. Try again in a minute.'
@@ -55,4 +56,50 @@ it("words the stream's close reason in the error panel, where Retry connects aga
   button('Retry')!.click()
   await vi.waitFor(() => expect(factory).toHaveBeenCalledTimes(2))
   expect(panel.hidden).toBe(true)
+})
+
+const LIST = 'playlist:PLroadtrip01'
+
+it('"Play next at once": the next video that will not load keeps its button, and the toast of the one before', async () => {
+  window.history.replaceState(null, '', `/play?yt=bbbbbbbbbbb&back=/&list=${LIST}`)
+  const undone = vi.fn()
+  server.use(
+    http.get('*/api/tube/videos/aaaaaaaaaaa/removals', () => HttpResponse.json([{ id: 7, playlist_id: 'PLroadtrip01', playlist_title: 'Road trip', video_id: 'aaaaaaaaaaa', auto: true, state: 'done' }])),
+    http.post('*/api/tube/removals/7/undo', () => (undone(), HttpResponse.json({}))),
+    http.get('*/api/tube/videos/:id', () => HttpResponse.json({ detail: 'Private video' }, { status: 404 })),
+    http.get('*/api/tube/next', () => HttpResponse.json({ id: 'ccccccccccc', title: 'Volcano' })),
+  )
+  handOver('YouTube', 'aaaaaaaaaaa', { videoTitle: 'Coastal Drive', offerRemove: false, title: () => 'Road trip' } as Parameters<typeof handOver>[2])
+  await startTube()
+  await vi.waitFor(() => expect(button('Play the next one: Volcano')).toBeTruthy())
+  await vi.waitFor(() => expect(document.querySelector('.cm-end-toast')!.textContent).toContain('✓ Removed from Road trip (watched)'))
+  button('Undo')!.click()
+  await vi.waitFor(() => expect(undone).toHaveBeenCalledOnce())
+})
+
+it('"Play next at once" makes the next video ready by asking for its details, only when on', async () => {
+  const asked: string[] = []
+  server.use(
+    http.get('*/api/tube/next', () => HttpResponse.json({ id: 'ccccccccccc', title: 'Volcano' })),
+    http.get('*/api/tube/videos/:id', ({ request, params }) => {
+      asked.push(`${params.id}${new URL(request.url).search}`)
+      return HttpResponse.json(VIDEO)
+    }),
+  )
+  vi.spyOn(CarVideoElement, 'engineFactory').mockReturnValue(new Promise(() => {}))
+  for (const on of [false, true]) {
+    asked.length = 0
+    saveNextNow(on)
+    window.history.replaceState(null, '', `/play?yt=aaaaaaaaaaa&back=/&list=${LIST}`)
+    document.body.replaceChildren()
+    await startTube()
+    const video = document.querySelector('car-video')!
+    for (const [key, value] of Object.entries({ currentTime: 590, readyState: 4, paused: false })) Object.defineProperty(video, key, { get: () => value })
+    video.dispatchEvent(new Event('timeupdate'))
+    video.dispatchEvent(new Event('timeupdate'))
+    await new Promise((r) => setTimeout(r, 100))
+    const list = `?${new URLSearchParams({ list: LIST })}`
+    expect(asked).toEqual([`aaaaaaaaaaa${list}`, ...(on ? [`ccccccccccc${list}`] : [])])
+  }
+  saveNextNow(false)
 })
