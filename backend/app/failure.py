@@ -18,7 +18,7 @@ def hide_urls(text: str) -> str:
 
 def place(e: BaseException) -> str:
     """The exception's type and where it was raised, never its message: that could hold a
-    secret (a token, a signed URL). Raised in a library: also the last line of ours."""""
+    secret (a token, a signed URL). Raised in a library: also the last line of ours."""
     frames = extract_tb(e.__traceback__)
     if not frames:
         return type(e).__name__
