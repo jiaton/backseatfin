@@ -10,7 +10,7 @@ from sqlmodel import select
 import app.container as container
 from app.container import tube_service
 from app.main import app
-from app.tube.google_batches import MAX_BATCH, MAX_UNAVAILABLE
+from app.tube.google_batches import MAX_BATCH, MAX_UNAVAILABLE, BatchProgress
 from app.tube.google_ports import (
     ForbiddenError,
     GoogleUnavailableError,
@@ -19,6 +19,7 @@ from app.tube.google_ports import (
     QuotaExceededError,
     RemoteItem,
 )
+from app.tube.google_service import GoogleActionError
 from app.tube.models import PlaylistItem, PlaylistRemoval, ProfileWatched, utcnow
 from app.tube.ports import VideoCard
 from tests.google_helpers import MINE, OTHERS, connected, follow
@@ -230,6 +231,37 @@ def test_progress_while_it_runs(owner_client, google, remote, owner, session_fac
     assert seen[-1] == ("insert", {"action": "restoring", "done": 1, "total": 2})
     r = owner_client.get(f"/api/tube/playlists/{MINE}/batch")
     assert r.status_code == 200 and r.json() is None
+
+
+def test_progress_from_the_question_whose_it_is_on(owner_client, remote, owner, monkeypatch):
+    batches, seen = container.playlist_batches, []
+    check = batches._removals.check_owned
+
+    async def checking(*args):
+        seen.append(vars(batches.progress(owner, args[2])).copy())
+        await check(*args)
+
+    monkeypatch.setattr(batches._removals, "check_owned", checking)
+    assert remove(owner_client, [A, B]).status_code == 200
+    assert remove(owner_client, [C], playlist=OTHERS).status_code == 409
+    assert seen == [{"action": "removing", "done": 0, "total": 2}, {"action": "removing", "done": 0, "total": 1}]
+    assert batches.progress(owner, MINE) is None and batches.progress(owner, OTHERS) is None  # over, refused
+
+
+def test_a_refused_batch_leaves_the_running_ones_progress(session_factory, remote, owner, monkeypatch):
+    batches = container.playlist_batches
+    running = batches._progress[(owner, MINE)] = BatchProgress("removing", 1, 3)
+
+    async def refused(*_):
+        raise GoogleActionError("not_owned", "x")
+
+    monkeypatch.setattr(batches._removals, "check_owned", refused)
+    try:
+        with session_factory() as s, pytest.raises(GoogleActionError):
+            asyncio.run(batches.remove(s, owner, MINE, [A]))
+        assert batches.progress(owner, MINE) is running
+    finally:
+        batches._progress.clear()
 
 
 # --- putting it back --------------------------------------------------------------------

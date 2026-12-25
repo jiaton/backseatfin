@@ -68,7 +68,16 @@ class PlaylistBatches:
 
     async def remove(self, session: Session, profile_id: int, playlist_id: str, video_ids: Sequence[str]) -> BatchResult:
         """GoogleActionError when it stopped before anything was removed."""
-        await self._removals.check_owned(session, profile_id, playlist_id)
+        # Under way from here on, also while Google is asked whose it is: a page that lost the
+        # answer would take "none" for the end. One that runs already keeps its place.
+        key, begun = (profile_id, playlist_id), BatchProgress("removing", 0, len(video_ids))
+        self._progress.setdefault(key, begun)
+        try:
+            await self._removals.check_owned(session, profile_id, playlist_id)
+        except BaseException:  # cancelled, too
+            if self._progress.get(key) is begun:
+                del self._progress[key]
+            raise
         batch = BatchResult(uuid.uuid4().hex, playlist_id)
 
         async def one(video_id: str) -> ItemStatus:

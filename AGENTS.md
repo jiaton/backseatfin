@@ -493,8 +493,8 @@ hand, with Undo.
   Each removed video is a `PlaylistRemoval` with the batch's `batch_id`. `POST
   /api/tube/removals/batches/{batch_id}/undo` runs the single undo over them, **the last
   removed first**: a `position` was read just before its video went, so only that order
-  puts them all back in place. `GET /playlists/{id}/batch` = progress (in memory), asked
-  once a second. Quota: ~51 units a video, so 50 and their Undo are half of a day's 10,000.
+  puts them all back in place. `GET /playlists/{id}/batch` = progress (in memory, from before
+  Google is asked whose the playlist is), asked once a second. Quota: ~51 units a video, so 50 and their Undo are half of a day's 10,000.
   Both requests can outlast a proxy's 60 s: `nginx.conf` gives them 10 min. No answer
   anyway (a proxy's 502/504/408/524, a dropped connection, a bare 5xx): the page says so and is
   read again once `/batch` says it's over (no Undo).
