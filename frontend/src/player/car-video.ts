@@ -70,8 +70,10 @@ export const RETRY_DELAY_MS = 2000
 const RETRY_START_TIMEOUT_MS = 8000
 /** …and only report an error once the outage has lasted this long. */
 export const OUTAGE_GIVE_UP_MS = 90_000
-/** A stall this close to the end is the end. */
-const END_SLACK_S = 10
+/** A stall this close to the end is the end: 10 s, but only the last tenth of a short clip
+ * (a bad patch of road would end it, and count it as watched). At least a second: a duration
+ * given in whole seconds can be longer than the video, whose end would never come. */
+export const endSlack = (duration: number) => Math.min(10, Math.max(1, duration / 10))
 /** Seeks while playing open the new stream only after this long without another seek:
  * dragging the progress bar or tapping "+30 s" three times costs one server stream,
  * not one per step. */
@@ -538,7 +540,7 @@ export class CarVideoElement extends HTMLElement {
     if (!engine || performance.now() - engine.lastFrameAt() < STALL_MS) return
     // Stalled: the end of the film, or a dropped connection (4G) — resume in place.
     const position = this.currentTime
-    if (Number.isFinite(this.duration) && position >= this.duration - END_SLACK_S) {
+    if (Number.isFinite(this.duration) && position >= this.duration - endSlack(this.duration)) {
       this.#base = this.duration
       this.#stopStream()
       this.#paused = true

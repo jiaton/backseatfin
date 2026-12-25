@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CarVideoElement, defineCarVideo, OUTAGE_GIVE_UP_MS, RETRY_DELAY_MS, SEEK_SETTLE_MS, STALL_MS, START_TIMEOUT_MS } from './car-video'
+import { CarVideoElement, defineCarVideo, endSlack, OUTAGE_GIVE_UP_MS, RETRY_DELAY_MS, SEEK_SETTLE_MS, STALL_MS, START_TIMEOUT_MS } from './car-video'
 import type { EngineCallbacks, EngineKind, StreamEngine } from './engines/types'
 
 interface FakeEngine extends StreamEngine {
@@ -140,6 +140,31 @@ describe('<car-video>', () => {
     expect(v.paused).toBe(true)
     expect(events).toContain('ended')
     expect(engines).toHaveLength(1)
+  })
+
+  it.each([
+    [15, 6, false], // regression: the end was from 5 s on
+    [15, 13.4, false],
+    [15, 13.6, true],
+    [5, 4.2, true], // 4.2 s long, given as 5
+    [99, 89, false],
+    [100, 90, true],
+    [3600, 3589, false],
+    [3600, 3590, true],
+  ])('a video of %d s that stalls at %d s has ended: %s', async (duration, at, ended) => {
+    const { v, events } = setup(duration, 0)
+    await v.play()
+    await flush()
+    latest().cb.onFirstFrame()
+    latest().elapsedValue = at
+    await vi.advanceTimersByTimeAsync(STALL_MS + 500)
+    expect(v.ended).toBe(ended)
+    expect(events.includes('ended')).toBe(ended)
+    expect(engines).toHaveLength(ended ? 1 : 2) // else resumed in place
+  })
+
+  it('the slack at the end is 10 s from 100 s on', () => {
+    expect([4, 30, 100, 7200].map(endSlack)).toEqual([1, 3, 10, 10])
   })
 
   it('falls back from WebCodecs to JSMpeg once on a decode error, then reports errors', async () => {
