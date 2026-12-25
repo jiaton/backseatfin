@@ -223,11 +223,12 @@ export function createEndToast(t: Translate, list: ListEnd, timers = createTimer
   return { el: root }
 }
 
-export type NextVideo = { title: string; play(): void; prepare?(): unknown }
+/** `href`: the page that `play` goes to. */
+export type NextVideo = { title: string; href: string; play(): void; prepare?(): unknown }
 
 /** A video of a list that won't play: offer the one after it, on a tap only (the viewer
  * decides; nothing skips by itself). Nothing is shown at the list's end. */
-export function offerNext(into: HTMLElement, t: Translate, upNext: () => Promise<NextVideo | null>, stop = () => {}) {
+export function offerNext(into: HTMLElement, t: Translate, upNext: () => Promise<Pick<NextVideo, 'title' | 'play'> | null>, stop = () => {}) {
   into.querySelector('.cm-next')?.remove()
   return upNext().then(
     (next) => {

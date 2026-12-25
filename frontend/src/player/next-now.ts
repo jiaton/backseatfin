@@ -27,23 +27,25 @@ export function saveNextNow(on: boolean, storage: Pick<Storage, 'setItem' | 'rem
   }
 }
 
-/** For the next page. false: it can't be kept. */
-export function handOver(server: string, id: string, list: ListEnd): boolean {
+/** For the page at `next` only. false: it can't be kept. */
+export function handOver(next: string, id: string, list: ListEnd): boolean {
   const ended: EndedVideo = { id, videoTitle: list.videoTitle, offerRemove: list.offerRemove, title: list.title() }
   try {
-    sessionStorage.setItem(ENDED_KEY, JSON.stringify({ server, at: Date.now(), ended }))
+    const page = new URL(next, window.location.href).href
+    sessionStorage.setItem(ENDED_KEY, JSON.stringify({ page, at: Date.now(), ended }))
     return true
   } catch {
     return false
   }
 }
 
-/** What the page before handed over, once, if it was a video of the same source. */
-export function takeOver(server: string): EndedVideo | undefined {
+/** What the video before handed over to this very page, once. Any other page drops it: it may
+ * be playing from another list, and removing would then take the video out of that one. */
+export function takeOver(): EndedVideo | undefined {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(ENDED_KEY) ?? 'null') as { server: string; at: number; ended: EndedVideo } | null
+    const kept = JSON.parse(sessionStorage.getItem(ENDED_KEY) ?? 'null') as { page: string; at: number; ended: EndedVideo } | null
     sessionStorage.removeItem(ENDED_KEY)
-    return kept && kept.server === server && Date.now() - kept.at < ENDED_FOR_MS ? kept.ended : undefined
+    return kept && kept.page === window.location.href && Date.now() - kept.at < ENDED_FOR_MS ? kept.ended : undefined
   } catch {
     return undefined
   }

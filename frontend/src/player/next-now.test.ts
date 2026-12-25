@@ -11,6 +11,8 @@ import type { PlaybackSource } from './source'
 import { createEndToast, END_TOAST_MS, type NextVideo, UP_NEXT_S } from './up-next'
 
 const SERVER = 'Example Videos'
+const NEXT = '/play?example=b&from=list'
+const goTo = (address: string) => window.history.replaceState(null, '', address)
 const list = (over: Partial<ListEnd> = {}): ListEnd => ({
   videoTitle: 'Coastal Drive',
   offerRemove: false,
@@ -25,6 +27,7 @@ const auto: ListRemoval = { id: 7, listTitle: 'Road trip', auto: true }
 beforeEach(() => {
   vi.useFakeTimers()
   localStorage.clear()
+  goTo('/play?example=a&from=list')
   sessionStorage.clear()
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -63,7 +66,7 @@ function player(opts: MountOptions = {}) {
 function nextVideo() {
   const play = vi.fn()
   const prepare = vi.fn(async () => {})
-  const upNext = vi.fn<NonNullable<MountOptions['upNext']>>(async () => ({ title: 'Volcano', play, prepare }))
+  const upNext = vi.fn<NonNullable<MountOptions['upNext']>>(async () => ({ title: 'Volcano', href: NEXT, play, prepare }))
   return { play, prepare, upNext }
 }
 
@@ -151,11 +154,11 @@ it.each(['play', 'seeking'])('%s after the end: nothing starts by itself', async
   const p = player(next)
   p.send('ended')
   p.send(type)
-  answer({ title: 'Volcano', play: next.play })
+  answer({ title: 'Volcano', href: NEXT, play: next.play })
   await vi.advanceTimersByTimeAsync(5000)
   expect(next.play).not.toHaveBeenCalled()
   // Its next end counts again.
-  next.upNext.mockResolvedValue({ title: 'Volcano', play: next.play })
+  next.upNext.mockResolvedValue({ title: 'Volcano', href: NEXT, play: next.play })
   p.send('playing')
   p.send('ended')
   await p.settle()
@@ -201,6 +204,7 @@ it('the list goes along: the next page shows the removal, and Undo works from th
   expect(next.play).toHaveBeenCalledOnce()
 
   document.body.replaceChildren()
+  goTo(NEXT)
   const undo = vi.fn(async () => {})
   const listEndFor = vi.fn(() => list({ removed: async () => auto, undo }))
   const after = player({ listEndFor })
@@ -215,7 +219,7 @@ it('the list goes along: the next page shows the removal, and Undo works from th
   expect(toast.textContent).toContain('Put back in Road trip')
   await vi.advanceTimersByTimeAsync(END_TOAST_MS)
   expect(document.querySelector('.cm-end-toast')).toBeNull()
-  expect(takeOver(SERVER)).toBeUndefined() // shown once
+  expect(takeOver()).toBeUndefined() // shown once
 })
 
 it('a source that cannot show it later keeps the card, when there is something to say', async () => {
@@ -278,11 +282,46 @@ it('the toast asks once more for a removal that was not there yet, and says noth
   expect(never).toHaveBeenCalledTimes(2)
 })
 
-it('what was handed over is dropped for another source, or after a minute', () => {
-  handOver(SERVER, 'a', list())
-  expect(takeOver('YouTube')).toBeUndefined()
-  expect(takeOver(SERVER)).toBeUndefined()
-  handOver(SERVER, 'a', list())
+it('what was handed over is for the next page only, and for a minute', () => {
+  const taken = (address: string) => (goTo(address), takeOver())
+  for (const other of ['/play?example=b&from=other', '/play?example=b', '/play?example=c&from=list', '/play?yt=b&from=list']) {
+    handOver(NEXT, 'a', list())
+    expect(taken(other)).toBeUndefined()
+    expect(taken(NEXT)).toBeUndefined() // dropped, not kept for later
+  }
+  handOver(NEXT, 'a', list())
+  expect(taken(NEXT)).toMatchObject({ id: 'a', title: 'Road trip' })
+  handOver(NEXT, 'a', list())
   vi.advanceTimersByTime(61_000)
-  expect(takeOver(SERVER)).toBeUndefined()
+  expect(taken(NEXT)).toBeUndefined()
+})
+
+it('a video of another list, played before the next one had loaded, never offers the first list', async () => {
+  saveNextNow(true)
+  const next = nextVideo()
+  const p = player({ ...next, listEnd: list({ offerRemove: true }), listEndFor: () => list() })
+  p.send('ended')
+  await p.settle()
+  expect(next.play).toHaveBeenCalledOnce()
+  document.body.replaceChildren()
+  goTo('/play?example=z&from=other')
+  const listEndFor = vi.fn(() => list({ offerRemove: true }))
+  const other = player({ listEndFor })
+  await other.settle()
+  expect(listEndFor).not.toHaveBeenCalled()
+  expect(document.querySelector('.cm-end-toast')).toBeNull()
+})
+
+it('left while the next one was being asked for: shown again, it does not go on by itself', async () => {
+  saveNextNow(true)
+  const next = nextVideo()
+  let answer: (next: NextVideo | null) => void = () => {}
+  next.upNext.mockReturnValue(new Promise((done) => (answer = done)))
+  const p = player(next)
+  p.send('ended')
+  window.dispatchEvent(new Event('pagehide'))
+  window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+  answer({ title: 'Volcano', href: NEXT, play: next.play })
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(next.play).not.toHaveBeenCalled()
 })

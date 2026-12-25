@@ -317,6 +317,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   back.addEventListener('click', goBack)
   errorBack.addEventListener('click', goBack)
   window.addEventListener('pagehide', () => {
+    ending += 1 // kept by the browser and shown again: nothing starts by itself
     reportStopped(true)
     timers.hold()
   })
@@ -417,7 +418,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     if (mine !== ending) return
     if (!next) return void (list && upNext.showEnd(t, { list, reported }))
     // What the card would say about the list: on the next page; else the card, if it says anything.
-    if (list && !(opts.listEndFor && handOver(server, item.id, list))) {
+    if (list && !(opts.listEndFor && handOver(next.href, item.id, list))) {
       const something = list.offerRemove || (await list.removed().catch(() => null))
       if (mine !== ending) return
       if (something) return upNext.show(t, next.title, () => { video.stop(); next.play() }, { list, reported })
@@ -425,7 +426,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     video.stop()
     next.play()
   }
-  const ended = takeOver(server)
+  const ended = takeOver()
   const before = ended && opts.listEndFor?.(ended)
   if (before) document.body.append(createEndToast(t, before, timers).el)
 

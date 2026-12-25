@@ -37,7 +37,7 @@ export function upNextOf(source: PlaybackSource, go: (href: string) => void = (h
   return async () => {
     const next = await source.upNext!()
     const href = next && addressHere(next.href)
-    return href ? { title: next.title, play: () => go(href), prepare: () => next.prepare?.() } : null
+    return href ? { title: next.title, href, play: () => go(href), prepare: () => next.prepare?.() } : null
   }
 }
 

@@ -69,7 +69,7 @@ it('"Play next at once": the next video that will not load keeps its button, and
     http.get('*/api/tube/videos/:id', () => HttpResponse.json({ detail: 'Private video' }, { status: 404 })),
     http.get('*/api/tube/next', () => HttpResponse.json({ id: 'ccccccccccc', title: 'Volcano' })),
   )
-  handOver('YouTube', 'aaaaaaaaaaa', { videoTitle: 'Coastal Drive', offerRemove: false, title: () => 'Road trip' } as Parameters<typeof handOver>[2])
+  handOver(window.location.href, 'aaaaaaaaaaa', { videoTitle: 'Coastal Drive', offerRemove: false, title: () => 'Road trip' } as Parameters<typeof handOver>[2])
   await startTube()
   await vi.waitFor(() => expect(button('Play the next one: Volcano')).toBeTruthy())
   await vi.waitFor(() => expect(document.querySelector('.cm-end-toast')!.textContent).toContain('✓ Removed from Road trip (watched)'))
@@ -102,4 +102,21 @@ it('"Play next at once" makes the next video ready by asking for its details, on
     expect(asked).toEqual([`aaaaaaaaaaa${list}`, ...(on ? [`ccccccccccc${list}`] : [])])
   }
   saveNextNow(false)
+})
+
+it.each([['another playlist', '&list=playlist:PLgardening1'], ['no list', '']])('the toast never moves to a video from %s', async (_, from) => {
+  const removals = vi.fn(() => HttpResponse.json([]))
+  server.use(
+    http.get('*/api/tube/videos/:id/removals', removals),
+    http.get('*/api/tube/videos/:id', () => HttpResponse.json({ ...VIDEO, list_owned: true })),
+    http.get('*/api/tube/following', () => HttpResponse.json({ channels: [], playlists: [] })),
+  )
+  vi.spyOn(CarVideoElement, 'engineFactory').mockReturnValue(new Promise(() => {}))
+  handOver(`/play?yt=bbbbbbbbbbb&t=0&back=/&list=${LIST}`, 'aaaaaaaaaaa', { videoTitle: 'Coastal Drive', offerRemove: true, title: () => 'Road trip' } as Parameters<typeof handOver>[2])
+  window.history.replaceState(null, '', `/play?yt=ddddddddddd&t=0&back=/${from}`)
+  await startTube()
+  await new Promise((r) => setTimeout(r, 100))
+  expect(document.querySelector('car-video')).toBeTruthy()
+  expect(document.querySelector('.cm-end-toast')).toBeNull()
+  expect(removals).not.toHaveBeenCalled()
 })

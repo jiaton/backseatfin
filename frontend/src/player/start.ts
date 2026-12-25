@@ -88,9 +88,11 @@ export async function startTube() {
         if (!next) return null
         const back = `/v/${encodeURIComponent(next.id)}?${new URLSearchParams({ list })}`
         const q = new URLSearchParams({ yt: next.id, t: String(Math.floor(next.position_seconds ?? 0)), back, list })
+        const href = `/play?${q}`
         return {
           title: next.title,
-          play: () => window.location.replace(`/play?${q}`),
+          href,
+          play: () => window.location.replace(href),
           // Its details as its own page asks for them: the server extracts the video and keeps it.
           prepare: () => fetchTubeVideo(next.id, list),
         }
@@ -109,7 +111,7 @@ export async function startTube() {
         ? showMessage('errBlocked', server, {}, '/', () => window.location.reload())
         : showMessage('loadFailed', server, { detail: e instanceof Error ? e.message : String(e) }, '/')
     // What the video before had to say about its list, if it played on at once.
-    const ended = takeOver(server)
+    const ended = takeOver()
     const before = ended && endedBefore(ended)
     if (before) document.body.append(createEndToast(currentT(), before).el)
     // E.g. a video taken down since it was added: the rest of the list still plays.

@@ -717,7 +717,6 @@ car-video {
   white-space: pre-wrap;
 }
 
-/* Up next's part about the profile's own playlist (Google): under a divider. */
 /* The video before's list, over the next one: right of the subtitle chip, below the way back. */
 .cm-end-toast {
   position: fixed;
@@ -728,6 +727,7 @@ car-video {
   flex-direction: column;
   gap: 8px;
   width: min(440px, calc(100vw - 32px));
+  box-sizing: border-box;
   padding: 14px 18px;
   border-radius: var(--cm-radius);
   background: var(--cm-panel);
@@ -738,6 +738,7 @@ car-video {
   display: none;
 }
 
+/* Up next's part about the profile's own playlist (Google): under a divider. */
 .cm-upnext-sep {
   height: 1px;
   margin: 4px 0;

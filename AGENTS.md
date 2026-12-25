@@ -401,8 +401,8 @@ count are in memory by design.
   (`player/next-now.ts`, the settings sheet, `backseatfin:next-now`, off by default) has no card:
   `/next` is asked 20 s before the end and its answer's `prepare` called once (YouTube: `GET
   /videos/{id}`, so the server has extracted it; an extension's own), then the next plays at the
-  end. What the card would say about the list goes along in sessionStorage and shows for 8 s
-  on the next page (`up-next.ts: createEndToast`, from `listEndFor`). A replay or a seek after
+  end. What the card would say about the list goes along in sessionStorage, for the
+  next page's exact address only (any other page drops it: another list), and shows there for 8 s (`up-next.ts: createEndToast`, from `listEndFor`). A replay or a seek after
   the end stops it. A video of the list
   that fails (load error or stream error) offers "Play the next one" (`offerNext`): a
   button, never an automatic skip (owner's choice). Playlist entries with no title
