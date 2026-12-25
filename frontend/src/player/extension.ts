@@ -1,15 +1,16 @@
 // A video of an extension's source (docs/extensions.md): play?<its param>=<item>.
 import { playerSources } from 'virtual:bsf-extensions'
 
-import type { ExtensionPlayerSource } from '@/extensions/types'
+import type { ExtensionPlayerSource, NextAfter } from '@/extensions/types'
 import { isBlockedReason } from '@/lib/api/blocked'
 
 import { HttpError } from './api'
 import { pickEngine } from './engines/detect'
-import { blockedMessage, mountPlayer, showMessage } from './page'
+import { blockedMessage, currentT, mountPlayer, showMessage } from './page'
 import { readAppParams } from './params'
 import type { EndedVideo, ListEnd } from './list-end'
 import type { PlaybackSource } from './source'
+import { offerNext } from './up-next'
 
 /** The play URL's parameters with a meaning of their own: no extension can take one. */
 export const RESERVED_PARAMS = ['yt', 'item', 'immich', 't', 'back', 'audio', 'sub', 'list', 'server', 'embed', 'engine']
@@ -32,7 +33,7 @@ export function addressHere(href: string): string | null {
 }
 
 /** The source's next video, for the player page. */
-export function upNextOf(source: PlaybackSource, go: (href: string) => void = (href) => window.location.replace(href)) {
+export function upNextOf(source: Pick<PlaybackSource, 'upNext'>, go: (href: string) => void = (href) => window.location.replace(href)) {
   if (!source.upNext) return undefined
   return async () => {
     const next = await source.upNext!()
@@ -79,14 +80,19 @@ export function listEndForOf(source: PlaybackSource) {
 export async function startExtension(source: ExtensionPlayerSource) {
   const params = new URLSearchParams(window.location.search)
   const at = readAppParams(params, params.get(source.param)!)
+  let after: NextAfter | undefined
   try {
-    const [{ default: create }, engine] = await Promise.all([source.load(), pickEngine()])
+    const [{ default: create, upNext }, engine] = await Promise.all([source.load(), pickEngine()])
+    after = upNext
     const playing = await create(at.item, engine, params)
     mountPlayer(playing, at, { blocked: source.blocked, upNext: upNextOf(playing), listEnd: listEndOf(playing), listEndFor: listEndForOf(playing) })
   } catch (e) {
-    if (e instanceof HttpError && e.status === 401) showMessage('signedOut', source.server, {}, at.back)
-    else if (e instanceof HttpError && isBlockedReason(e.reason))
-      showMessage({ text: blockedMessage(e.reason!, source.server, source.blocked) }, source.server, {}, at.back, () => window.location.reload())
-    else showMessage('loadFailed', source.server, { detail: e instanceof Error ? e.message : String(e) }, at.back)
+    if (e instanceof HttpError && e.status === 401) return showMessage('signedOut', source.server, {}, at.back)
+    const page =
+      e instanceof HttpError && isBlockedReason(e.reason)
+        ? showMessage({ text: blockedMessage(e.reason!, source.server, source.blocked) }, source.server, {}, at.back, () => window.location.reload())
+        : showMessage('loadFailed', source.server, { detail: e instanceof Error ? e.message : String(e) }, at.back)
+    // E.g. an episode that has to be paid for: the rest still plays, on a tap.
+    if (after) void offerNext(page, currentT(), upNextOf({ upNext: async () => after!(at.item, params) })!)
   }
 }

@@ -1,4 +1,4 @@
-import type { CreateSource } from '@/extensions/types'
+import type { CreateSource, NextAfter } from '@/extensions/types'
 import { HttpError } from '@/player/api'
 import { ENGINE_FORMAT } from '@/player/engines/types'
 import { detectLang, type Lang } from '@/player/i18n'
@@ -27,6 +27,16 @@ const listEnd = (item: string, videoTitle: string): ListEnd => ({
   refusal: (reason) => (reason === 'locked' ? (detectLang() === 'zh' ? '这个视频已锁定。' : 'That video is locked.') : undefined),
 })
 
+/** Made up: "first" is followed by "second", then it's over. Exported too: it's asked when a
+ * video couldn't be loaded. */
+export const upNext: NextAfter = async (item, params) => {
+  if (item !== 'first') return null
+  const q = new URLSearchParams({ example: 'second', back: params.get('back') ?? '/example' })
+  if (params.get('from') === 'list') q.set('from', 'list')
+  // A real source would have its server get the video ready in `prepare`.
+  return { title: 'The Second Example', href: `/play?${q}`, prepare: () => {} }
+}
+
 /** Played through the server's `example:<id>` resolver. No React in here. */
 const createSource: CreateSource = async (item, engine, params) => {
   if (!/^[a-z0-9]+$/.test(item)) throw new Error('not a video of Example Videos')
@@ -43,14 +53,7 @@ const createSource: CreateSource = async (item, engine, params) => {
       return wsUrl(`/api/stream/ws?${q}`)
     },
     report: () => {},
-    // Made up: "first" is followed by "second", then it's over.
-    upNext: async () => {
-      if (item !== 'first') return null
-      const q = new URLSearchParams({ example: 'second', back: params.get('back') ?? '/example' })
-      if (fromList) q.set('from', 'list')
-      // A real source would have its server get the video ready in `prepare`.
-      return { title: 'The Second Example', href: `/play?${q}`, prepare: () => {} }
-    },
+    upNext: () => upNext(item, params),
     listEnd: fromList ? listEnd(item, item) : undefined,
     // With "Play next at once", what the video before has to say is shown on this one's page.
     listEndFor: fromList ? ({ id, videoTitle }) => listEnd(id, videoTitle) : undefined,

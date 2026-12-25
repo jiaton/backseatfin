@@ -419,7 +419,8 @@ count are in memory by design.
   end. What the card would say about the list goes along in sessionStorage, for the
   next page's exact address only (any other page drops it: another list), and shows there for 8 s (`up-next.ts: createEndToast`, from `listEndFor`). A replay or a seek after
   the end stops it. A video of the list
-  that fails (load error or stream error) offers "Play the next one" (`offerNext`): a
+  that fails (load error or stream error) offers "Play the next one" (`offerNext`; an
+  extension's load error too, from its player module's `upNext` export): a
   button, never an automatic skip (owner's choice). Playlist entries with no title
   (videos YouTube hides as unavailable) are dropped in `adapter.py: _is_video`.
 - Frontend: `features/tube/` (`api/` hooks + `keys.ts`, `components/`, `lib/` with its

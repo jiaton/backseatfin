@@ -246,6 +246,17 @@ export const playerSources: ExtensionModule['playerSources'] = [
   Give the address its way back, and `t` to resume. It has to be in this app: any other is
   ignored, as if there were no next video.
 
+  A video that can't even be loaded (your default export throws, for an episode that has to be
+  paid for, say) has no `PlaybackSource` to ask. Export a function `upNext` from
+  `player-source.ts` too, and the error page offers "Play the next one", as YouTube's does. It
+  never skips by itself. The `PlaybackSource` can use the same one:
+
+  ```ts
+  export const upNext: NextAfter = async (item, params) => … // { title, href }, or null
+  // in the PlaybackSource:
+  upNext: () => upNext(item, params),
+  ```
+
   With **"Play next at once"** on (a switch in the player's settings sheet, off by default), the
   next video starts without the countdown. `upNext` is then asked some 20 s before the end, and
   `prepare` called once with its answer, to have your server look that video up and keep the

@@ -10,6 +10,7 @@ import { inboxPlayHref } from '@/extensions/inbox'
 import { HttpError } from '@/player/api'
 import { CarVideoElement } from '@/player/car-video'
 import type { EngineCallbacks, StreamEngine } from '@/player/engines/types'
+import type { NextAfter } from '@/extensions/types'
 import type { PlaybackSource } from '@/player/source'
 import { addressHere, extensionSource, RESERVED_PARAMS, startExtension, upNextOf } from '@/player/extension'
 import { takeReturn } from '@/player/returning'
@@ -327,4 +328,36 @@ it("the example's video removed twice (the first answer was lost): Undo puts it 
   const again = await act(() => result.current.one.remove())
   await act(() => result.current.one.undo(again))
   await waitFor(() => expect(ids()).toEqual(['ex1', 'ex2', 'ex3', 'ex4', 'ex5', 'ex6']))
+})
+
+it.each<[string, Error, string | null]>([
+  ['paid', new HttpError(402, 'This episode has to be paid for', 'paid'), 'Couldn\'t load: This episode has to be paid for'],
+  ['blocked for now', new HttpError(503, 'in English', 'example_blocked'), 'Example Videos is resting. Try again in a minute.'],
+  ['signed out', new HttpError(401, 'x'), null],
+])('a video that fails to load offers the next one, on a tap only: %s', async (_, error, says) => {
+  const upNext = vi.fn(async () => ({ title: 'The Second Example', href: '/play?example=second' }))
+  const load = async () => ({ default: async () => { throw error }, upNext })
+  window.history.replaceState(null, '', '/play?example=first&back=/example&from=list')
+  const source = extensionSource(new URLSearchParams('example=first'))!
+  await startExtension({ ...source, load })
+  const next = () => document.querySelector('.cm-message .cm-next')
+  if (says === null) {
+    await new Promise((r) => setTimeout(r, 20))
+    expect(next()).toBeNull()
+    return
+  }
+  expect(document.querySelector('.cm-message p')?.textContent).toBe(says)
+  await vi.waitFor(() => expect(next()?.textContent).toBe('Play the next one: The Second Example'))
+  expect(upNext).toHaveBeenCalledWith('first', expect.any(URLSearchParams))
+  expect(window.location.search).toContain('example=first') // nothing skips by itself
+})
+
+it('a video that fails to load, with nothing after it that can play, only says so', async () => {
+  const nothing: NextAfter[] = [async () => null, async () => ({ title: 'x', href: 'https://evil.example.org/play' }), () => { throw new Error('x') }]
+  for (const upNext of [undefined, ...nothing]) {
+    await startExtension({ ...extensionSource(new URLSearchParams('example=first'))!, load: async () => ({ default: async () => { throw new Error('gone') }, upNext }) })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(document.querySelector('.cm-message p')?.textContent).toBe("Couldn't load: gone")
+    expect(document.querySelector('.cm-next')).toBeNull()
+  }
 })
