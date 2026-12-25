@@ -26,9 +26,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 /** The removal part. `next`: play the next video (Up next), else none (the list's end).
  * `stop`: the viewer acted, so stop counting down. Resolves to whether it shows anything. */
 function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElement, stop: () => void, next?: () => void): Promise<boolean> {
-  const name = () => list.title() ?? t(list.title() === null ? 'privatePlaylist' : 'thePlaylist')
+  const own = list.words ?? {}
+  const privateList = () => own.privateList || t('privatePlaylist')
+  const name = () => list.title() ?? (list.title() === null ? privateList() : own.theList || t('thePlaylist'))
   // YouTube: only followed playlists have the switch, so one it names null is a private one.
-  const removedFrom = (r: ListRemoval) => r.listTitle ?? (r.auto && r.listTitle === null ? t('privatePlaylist') : name())
+  const removedFrom = (r: ListRemoval) => r.listTitle ?? (r.auto && r.listTitle === null ? privateList() : name())
   const message = el('p', 'cm-upnext-error')
   message.setAttribute('role', 'alert')
   message.hidden = true
@@ -38,7 +40,7 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
   }
   /** A source without words of its own is YouTube: Google's reasons. */
   const why = (e: unknown) =>
-    list.refusal ? (e instanceof HttpError && e.reason && list.refusal(e.reason)) || t('rmFailed') : t(removeErrorKey(e))
+    list.refusal ? (e instanceof HttpError && e.reason && list.refusal(e.reason)) || own.changeFailed || t('rmFailed') : t(removeErrorKey(e))
 
   const showRemoved = (id: ListRemoval['id'], playlist: string, auto: boolean) => {
     const note = el('p', 'cm-upnext-note')
@@ -55,7 +57,7 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
         },
         (e) => {
           undo.disabled = false
-          say(isLost(e) ? t('undoLost') : why(e)) // lost: asking again is safe
+          say(isLost(e) ? (own.undoLost || t('undoLost')) : why(e)) // lost: asking again is safe
         },
       )
     })

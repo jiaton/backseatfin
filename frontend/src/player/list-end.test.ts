@@ -127,6 +127,27 @@ it('asking what was removed fails: removing by hand is still offered', async () 
   await vi.waitFor(() => expect(end.button(REMOVE)).toBeTruthy())
 })
 
+it('a list that is no playlist: the source’s own words, and the player’s for one left out', async () => {
+  const words = { theList: 'the folder', privateList: 'Private folder', changeFailed: "Couldn't change the folder.", undoLost: 'It may be back in the folder.' }
+  const nameless = atEnd(fake({ words, title: () => undefined, remove: () => Promise.reject(new HttpError(409, 'x', 'quota')) }))
+  await nameless.tap('Remove from the folder & play next')
+  await vi.waitFor(() => expect(nameless.alert()).toBe("Couldn't change the folder."))
+  nameless.up.cancel()
+
+  const undo = () => Promise.reject(new TypeError('Failed to fetch'))
+  const gone = (over: Partial<ListEnd>) => atEnd(fake({ title: () => null, undo, removed: async () => ({ id: 1, listTitle: null, auto: true }), ...over }))
+  const own = gone({ words })
+  await own.tap('Undo')
+  await vi.waitFor(() => expect(own.alert()).toBe('It may be back in the folder.'))
+  expect(own.text()).toContain('✓ Removed from Private folder (watched)')
+  own.up.cancel()
+  const some = gone({ words: { theList: 'the folder' } })
+  await some.tap('Undo')
+  await vi.waitFor(() => expect(some.alert()).toContain('back in the playlist'))
+  expect(some.text()).toContain('Private playlist')
+  some.up.cancel()
+})
+
 it('a source without a list has no such part', () => {
   expect(listEndOf({} as PlaybackSource)).toBeUndefined()
 })

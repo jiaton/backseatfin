@@ -37,6 +37,7 @@ export default function ExampleListScreen({ params }: ScreenProps) {
 
 function List({ list, reasons }: { list: VideoList<ExampleVideo>; reasons: Reasons }) {
   const s = useExampleStrings()
+  // Its table has the texts of ListWords too: its list is a folder.
   const several = useRemoveSeveral(useExampleBatch(list))
   const [afterPlay, setAfterPlay] = useState(false)
   return (
@@ -56,7 +57,7 @@ function List({ list, reasons }: { list: VideoList<ExampleVideo>; reasons: Reaso
       ) : (
         <>
           <div className="flex flex-wrap gap-3">{list.videos.length > 0 && <RemoveSeveralButtons several={several} />}</div>
-          <RemoveAfterPlaySwitch enabled={afterPlay} hint={s.afterPlay} reasons={reasons} set={async (on) => setAfterPlay(on)} />
+          <RemoveAfterPlaySwitch enabled={afterPlay} hint={s.afterPlay} reasons={reasons} words={s} set={async (on) => setAfterPlay(on)} />
           {list.videos.map((v) => (
             <Link key={v.id} href={`/example/list?video=${v.id}`} className="flex min-h-12 items-center rounded-xl bg-muted px-4 text-lg">
               {v.title}
@@ -64,7 +65,7 @@ function List({ list, reasons }: { list: VideoList<ExampleVideo>; reasons: Reaso
           ))}
         </>
       )}
-      <RemoveSeveralPanel several={several} playlist={s.list} note={s.note} reasons={reasons} />
+      <RemoveSeveralPanel several={several} playlist={s.list} note={s.note} reasons={reasons} words={s} />
     </>
   )
 }
@@ -76,7 +77,7 @@ function One({ id, title, reasons }: { id: string; title: string; reasons: Reaso
     <>
       <Title>{title}</Title>
       <div className="flex flex-wrap gap-3">
-        <RemoveOne playlist={s.list} note={s.note} reasons={reasons} remove={remove} undo={undo} reread={reread} />
+        <RemoveOne playlist={s.list} note={s.note} reasons={reasons} words={s} remove={remove} undo={undo} reread={reread} />
       </div>
     </>
   )

@@ -242,8 +242,8 @@ export const playerSources: ExtensionModule['playerSources'] = [
   ignored, as if there were no next video.
 
 - **The list it was played from**: a `PlaybackSource` with `listEnd` offers, at the end, what
-  YouTube's player does for the viewer's own playlists: "Remove from Example list & play next",
-  or "✓ Removed from Example list (watched)" with Undo when it went by itself. With a next video it's
+  YouTube's player does for the viewer's own playlists: "Remove from Example folder & play next",
+  or "✓ Removed from Example folder (watched)" with Undo when it went by itself. With a next video it's
   part of "Up next"; after the last one it shows alone.
 
   ```ts
@@ -252,11 +252,12 @@ export const playerSources: ExtensionModule['playerSources'] = [
     ? {
         videoTitle: 'The First Example',
         offerRemove: true, // the viewer may remove from it, and it doesn't go by itself
-        title: () => 'Example list', // undefined while it isn't known: "the playlist"
+        title: () => 'Example folder', // undefined while it isn't known: "the playlist"
         remove: () => removeFromList(item), // { id, auto: false }
         removed: () => removedJustNow(item), // { id, auto: true }, or null
         undo: (id) => putBack(id),
         refusal: (reason) => words(REFUSALS, reason, detectLang()),
+        words: { theList: 'the folder', changeFailed: '…', undoLost: '…' }, // if it isn't a playlist
       }
     : undefined,
   ```
@@ -269,7 +270,9 @@ export const playerSources: ExtensionModule['playerSources'] = [
   and `undo` must be safe to ask twice**, and a second `remove` still answers what `undo` can use.
 
   `videoTitle` and `offerRemove` are read once, when the player starts; `title()` is asked anew
-  each time. Add `listTitle` to a removal when the video went from another list than the one it was
+  each time. `words` has your own texts for where the player says "playlist": `theList` (the list while
+  its name isn't known), `privateList` (its name is null), `changeFailed` and `undoLost`; one you
+  leave out is the player's. Add `listTitle` to a removal when the video went from another list than the one it was
   played from (a watched video can go from every list that holds it): the page then names that one.
 
 Both the app and the player load `index.ts`. Keep it to these lists, with everything else
@@ -342,6 +345,21 @@ const several = useRemoveSeveral({
   **a second `remove` of a video that is already gone must answer something whose `undo` still
   puts it back in its old place**: the first removal's own record, not a new one that doesn't
   know the place.
+- **`words`** (`ListWords`): your own texts when your list isn't a playlist, for
+  `RemoveSeveralPanel`, `RemoveOne` and `RemoveAfterPlaySwitch`. Whole texts from your own table,
+  not just the noun, because the word changes with the sentence in some languages. One you leave
+  out is the app's, with "playlist":
+
+  ```ts
+  const words = {
+    removeSelected: 'Remove from folder ({n})', // the button: keep it short
+    restored: 'Back in the folder: {n}',
+    changeFailed: "Couldn't change the folder: {message}",
+    undoLost: 'No answer came from the server: the video may be back in the folder.',
+  }
+  ```
+
+  `errorText` takes it as its fourth argument.
 - **`RemoveAfterPlaySwitch`**: the "Remove videos after watching" switch. What it does is up to your
   server half.
 

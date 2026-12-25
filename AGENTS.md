@@ -510,7 +510,7 @@ hand, with Undo.
     (`components/removal/`).
   - **`components/removal/` is for any source** (also stable for extensions): several at once,
     one with Undo, the "after watching" switch. It gets the source's operations and its words
-    for its reasons (`reasons`), and knows nothing of YouTube or Google: that is in
+    for its reasons (`reasons`) and, when its list isn't a playlist, its own texts (`words`), and knows nothing of YouTube or Google: that is in
     `features/tube/api/use-playlist-batch.ts`, `use-playlist-edits.ts` and
     `lib/google-errors.ts: googleReasons`. Its own strings are in `lib/i18n.ts`.
 - Disconnect (`POST /api/google/disconnect`; the owner: `DELETE

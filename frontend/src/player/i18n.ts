@@ -638,7 +638,11 @@ export function saveLang(lang: Lang, storage: Pick<Storage, 'setItem'> | undefin
 
 export type Translate = (key: StringKey, vars?: Record<string, string | number>) => string
 
+/** Puts the values in a text's {places}. */
+export const fill = (text: string, vars: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m))
+
 export function translator(lang: Lang): Translate {
   const table = TABLES[lang]
-  return (key, vars = {}) => table[key].replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m))
+  return (key, vars = {}) => fill(table[key], vars)
 }

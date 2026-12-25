@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-import type { Lang } from '@/player/i18n'
+import { fill, type Lang } from '@/player/i18n'
 
 /** Admin UI strings (admin, /pair, /test) in every player language (English first, the source
  * of truth; then Chinese, Spanish, Japanese, Korean, German). Language detection and
@@ -1025,7 +1025,7 @@ export type T = (key: Key, vars?: Record<string, string | number>) => string
 /** Unknown `{vars}` are left as written, so a caller can split on them (see ReportsCard). */
 export function translate(lang: Lang): T {
   const table = TABLES[lang]
-  return (key, vars = {}) => table[key].replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m))
+  return (key, vars = {}) => fill(table[key], vars)
 }
 
 export interface I18n {

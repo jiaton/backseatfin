@@ -59,6 +59,7 @@ export function listEndOf({ listEnd: list }: PlaybackSource): ListEnd | undefine
     remove: async () => list.remove(),
     removed: async () => list.removed(),
     undo: async (id) => list.undo(id),
+    words: list.words,
     refusal: (reason) => ifKnown(() => list.refusal?.(reason)),
   }
 }

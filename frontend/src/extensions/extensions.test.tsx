@@ -228,15 +228,15 @@ it('from its list, the end offers what the source can do with it', async () => {
     return panel
   }
   const tap = (panel: HTMLElement, text: string) => Array.from(panel.querySelectorAll('button')).find((b) => b.textContent === text)!.click()
-  expect((await part('first')).textContent).toContain('Remove from Example list & play next')
+  expect((await part('first')).textContent).toContain('Remove from Example folder & play next')
 
   const second = await part('second') // the last one, gone by itself
-  expect(second.textContent).toContain('✓ Removed from Example list (watched)')
+  expect(second.textContent).toContain('✓ Removed from Example folder (watched)')
   tap(second, 'Undo')
-  await vi.waitFor(() => expect(second.textContent).toContain('Put back in Example list'))
+  await vi.waitFor(() => expect(second.textContent).toContain('Put back in Example folder'))
 
   const locked = await part('locked')
-  tap(locked, 'Remove from Example list')
+  tap(locked, 'Remove from Example folder')
   await vi.waitFor(() => expect(locked.querySelector('[role=alert]')?.textContent).toBe('That video is locked.'))
 })
 
@@ -280,8 +280,8 @@ it("the example's list: several removed in one call, one that stays, and Undo", 
   open('/example/list')
   fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
   for (const n of [1, 3]) fireEvent.click(screen.getByRole('checkbox', { name: `Example ${n}` }))
-  fireEvent.click(screen.getByRole('button', { name: 'Remove from playlist (2)' }))
-  const sheet = within(screen.getByRole('dialog', { name: 'Remove 2 videos from My example list?' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove from folder (2)' }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Remove 2 videos from My example folder?' }))
   expect(sheet.getByText('Made up: nothing is removed anywhere.')).toBeTruthy()
   fireEvent.click(sheet.getByRole('button', { name: 'Remove' }))
   await screen.findByText('Removing 2…')
@@ -296,7 +296,7 @@ it("the example's list: what the first Undo left out comes back with the second"
   open('/example/list')
   fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
   for (const n of [1, 5]) fireEvent.click(screen.getByRole('checkbox', { name: `Example ${n}` }))
-  fireEvent.click(screen.getByRole('button', { name: 'Remove from playlist (2)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove from folder (2)' }))
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
   await screen.findByText('Removed 2 videos')
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -311,11 +311,11 @@ it("the example's list: what the first Undo left out comes back with the second"
 
 it("the example's video: removed from the list by hand, and back", async () => {
   open('/example/list?video=ex2')
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove from My example list' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove from My example folder' }))
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
-  await screen.findByText('Removed from My example list')
+  await screen.findByText('Removed from My example folder')
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(await screen.findByRole('button', { name: 'Remove from My example list' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Remove from My example folder' })).toBeTruthy()
 })
 
 it("the example's video removed twice (the first answer was lost): Undo puts it back in its place", async () => {

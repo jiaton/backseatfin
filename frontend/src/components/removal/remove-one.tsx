@@ -8,19 +8,21 @@ import { Sheet } from '@/components/ui/sheet'
 import { useT } from '@/lib/i18n'
 
 import { UndoToast } from './undo-toast'
-import { errorText, isLost, reasonOf, type Reasons } from './words'
+import { errorText, isLost, type ListWords, reasonOf, type Reasons, withWords } from './words'
 
 /** On a video's page opened from a list the viewer can change: "Remove from <playlist>" (asks
  * once), then Undo for a few seconds. `R` is what the source's `remove` answers and its `undo`
  * needs. Both throw an ApiError when nothing changed; what else shows the list is theirs to
  * update. When no answer comes, what happened isn't known: it says so, `reread`s, and that Undo
  * is over (removing it again is safe either way). */
-export function RemoveOne<R>({ playlist, note, reasons, remove, undo, reread, playlistOf, onError }: {
+export function RemoveOne<R>({ playlist, note, reasons, words, remove, undo, reread, playlistOf, onError }: {
   /** The list's name. */
   playlist: string
   /** Under the question: what is removed, and what that does besides. */
   note?: string
   reasons: Reasons
+  /** The source's own texts, when its list isn't a playlist. */
+  words?: ListWords
   remove: () => Promise<R>
   undo: (removed: R) => Promise<unknown>
   /** Read the list, and what the page says of the video, again: no answer came. */
@@ -30,7 +32,7 @@ export function RemoveOne<R>({ playlist, note, reasons, remove, undo, reread, pl
   /** Removing failed. */
   onError?: (error: unknown) => void
 }) {
-  const { t } = useT()
+  const t = withWords(useT().t, words)
   const [confirming, setConfirming] = useState(false)
   const [removal, setRemoval] = useState<{ answer: R } | null>(null)
   const [toast, setToast] = useState(false)

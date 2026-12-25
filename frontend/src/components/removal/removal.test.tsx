@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/client'
 import { createWrapper } from '@/test/render'
 
-import { type Batch, type BatchResult, type Reasons, RemoveAfterPlaySwitch, RemoveOne, RemoveSeveralButtons, RemoveSeveralPanel, SelectRow, useRemoveSeveral } from '.'
+import { type Batch, type BatchResult, type ListWords, type Reasons, RemoveAfterPlaySwitch, RemoveOne, RemoveSeveralButtons, RemoveSeveralPanel, SelectRow, useRemoveSeveral } from '.'
 
 // A made-up source with its own answers and its own reasons.
 interface FakeBatch extends Batch {
@@ -32,7 +32,7 @@ beforeEach(() => {
   undo.mockImplementation(async (batch) => ({ receipt: 7, results: results(batch.results.map((r) => r.video_id), 'restored') }))
 })
 
-function Page() {
+function Page({ words }: { words?: ListWords }) {
   const [list, setList] = useState(() => {
     const videos = Array.from({ length: count }, (_, i) => ({ id: `v${i + 1}`, title: `Video ${i + 1}` }))
     return { videos, finished: count > 5 ? videos.map((v) => v.id).reverse() : ['v4', 'v2'] }
@@ -46,7 +46,7 @@ function Page() {
             <SelectRow key={v.id} title={v.title} checked={several.chosen.includes(v.id)} watched={several.watched.includes(v.id)} disabled={several.running !== null} onToggle={() => several.toggle(v.id)} />
           ))
         : list.videos.map((v) => <h3 key={v.id}>{v.title}</h3>)}
-      <RemoveSeveralPanel several={several} playlist="My shelf" note="Gone from the shelf too." reasons={reasons} />
+      <RemoveSeveralPanel several={several} playlist="My shelf" note="Gone from the shelf too." reasons={reasons} words={words} />
     </>
   )
 }
@@ -321,4 +321,58 @@ it('the switch shows what was asked, and goes back when the source says no', asy
   await act(async () => refuse(new ApiError(409, 'x', 'locked')))
   expect((await screen.findByRole('alert')).textContent).toBe('The shelf is locked.')
   expect(sw.getAttribute('aria-checked')).toBe('false')
+})
+
+const folder: ListWords = {
+  removeSelected: 'Remove from folder ({n})',
+  restored: 'Back in the folder: {n}',
+  changeFailed: "Couldn't change the folder: {message}",
+  undoLost: 'No answer: it may be back in the folder.',
+}
+
+it('a list that is no playlist: the source’s own words, several at once', async () => {
+  show(<Page words={folder} />)
+  tap('Select')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Video 1' }))
+  remove.mockRejectedValueOnce(new ApiError(409, 'no luck', 'unheard_of'))
+  tap('Remove from folder (1)')
+  yes()
+  expect((await screen.findByRole('alert')).textContent).toBe("Couldn't change the folder: no luck")
+  tap('Remove from folder (1)')
+  yes()
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByText('Back in the folder: 1')
+  expect(document.body.textContent).not.toMatch(/playlist/i)
+})
+
+it('…one, and the switch; a word left out is the app’s', async () => {
+  const no = () => Promise.reject(new ApiError(409, 'no luck'))
+  const one = (words: ListWords, undo: () => Promise<void>) =>
+    show(<RemoveOne playlist="My shelf" reasons={reasons} words={words} remove={async () => ({})} undo={undo} reread={reread} />)
+  const undone = async () => {
+    tap('Remove from My shelf')
+    yes()
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    return (await screen.findByRole('alert')).textContent
+  }
+  let view = one(folder, () => Promise.reject(new TypeError('Failed to fetch')))
+  expect(await undone()).toBe('No answer: it may be back in the folder.')
+  view.unmount()
+  view = one(folder, no)
+  expect(await undone()).toBe("Couldn't change the folder: no luck")
+  view.unmount()
+  view = one({ restored: 'x' }, no)
+  expect(await undone()).toBe("Couldn't change the playlist: no luck")
+  view.unmount()
+  show(<RemoveAfterPlaySwitch enabled={false} reasons={reasons} words={folder} set={no} />)
+  fireEvent.click(screen.getByRole('switch'))
+  expect((await screen.findByRole('alert')).textContent).toBe("Couldn't change the folder: no luck")
+})
+
+it('the choosing bar takes a second row where its buttons do not fit', () => {
+  show()
+  tap('Select')
+  const cancel = screen.getByRole('button', { name: 'Cancel' })
+  expect(cancel.parentElement!.className).toContain('flex-wrap')
+  for (const b of within(cancel.parentElement!).getAllByRole('button')) expect(b.className).toContain('max-w-full')
 })

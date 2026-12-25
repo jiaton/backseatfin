@@ -1,9 +1,16 @@
 import type { CreateSource } from '@/extensions/types'
 import { HttpError } from '@/player/api'
 import { ENGINE_FORMAT } from '@/player/engines/types'
-import { detectLang } from '@/player/i18n'
+import { detectLang, type Lang } from '@/player/i18n'
+import type { ListEndWords } from '@/player/list-end'
 import { wsUrl } from '@/player/net'
 import { SERVER_LEVELS } from '@/player/quality'
+
+/** Its list is a folder, not a playlist. */
+const FOLDER: Partial<Record<Lang, ListEndWords>> & { en: ListEndWords } = {
+  en: { theList: 'the folder', privateList: 'Private folder', changeFailed: "Couldn't change the folder. Try again later.", undoLost: 'No answer came from the server: the video may be back in the folder.' },
+  zh: { theList: '文件夹', privateList: '私密文件夹', changeFailed: '无法修改文件夹，请稍后再试。', undoLost: '没有收到服务器的回应，视频可能已经放回文件夹。' },
+}
 
 /** Played through the server's `example:<id>` resolver. No React in here. */
 const createSource: CreateSource = async (item, engine, params) => {
@@ -33,7 +40,8 @@ const createSource: CreateSource = async (item, engine, params) => {
       ? {
           videoTitle: item,
           offerRemove: item !== 'second',
-          title: () => 'Example list',
+          title: () => 'Example folder',
+          words: FOLDER[detectLang()] ?? FOLDER.en,
           remove: async () => {
             if (item === 'locked') throw new HttpError(409, 'locked', 'locked')
             return { id: item, auto: false }

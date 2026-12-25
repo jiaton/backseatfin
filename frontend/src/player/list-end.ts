@@ -11,6 +11,18 @@ export interface ListRemoval {
   auto: boolean
 }
 
+/** A source's own texts for where the player says "playlist" (a folder, say), in its language. */
+export interface ListEndWords {
+  /** The list without its name, in "Remove from … & play next": "the playlist". */
+  theList?: string
+  /** One whose name is null: "Private playlist". */
+  privateList?: string
+  /** "Couldn't change the playlist. Try again later." */
+  changeFailed?: string
+  /** "No answer came from the server: the video may be back in the playlist." */
+  undoLost?: string
+}
+
 /** What the end of a video played from a list says about that list: what was removed by
  * itself ("✓ Removed from … (watched)", Undo), or "Remove from … & play next".
  * `remove` and `undo` throw an HttpError with a reason when nothing changed. Any failure that
@@ -30,6 +42,8 @@ export interface ListEnd {
   undo(id: ListRemoval['id']): Promise<unknown>
   /** The source's words for one of its reasons, in the player's language (detectLang). */
   refusal?(reason: string): string | undefined
+  /** When the list isn't a playlist. One left out is the player's. */
+  words?: ListEndWords
 }
 
 /** Not an answer of the server's: what the request did isn't known (as the app's
