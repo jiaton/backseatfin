@@ -144,7 +144,7 @@ describe('<car-video>', () => {
 
   it.each([
     [15, 6, false], // regression: the end was from 5 s on
-    [15, 13.4, false],
+    [15, 12.9, false],
     [15, 13.6, true],
     [5, 4.2, true], // 4.2 s long, given as 5
     [99, 89, false],
@@ -164,7 +164,7 @@ describe('<car-video>', () => {
   })
 
   it('the slack at the end is 10 s from 100 s on', () => {
-    expect([4, 30, 100, 7200].map(endSlack)).toEqual([1, 3, 10, 10])
+    expect([4, 30, 100, 7200].map(endSlack)).toEqual([2, 3, 10, 10])
   })
 
   it('falls back from WebCodecs to JSMpeg once on a decode error, then reports errors', async () => {

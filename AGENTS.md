@@ -714,8 +714,9 @@ hand, with Undo.
      - The start lead counts as met when the decoded-frame cap is full: at 60 fps the
        24-frame cap holds 0.4 s < `START_LEAD_S`, so every start used to wait out
        `START_MAX_WAIT_MS` (1.5 s).
-     - 4 s with no new frame means the end (within 10 s of the runtime) or a dropped
-       connection, which resumes in place. 20 s without a first frame is an error.
+     - 4 s with no new frame means the end (within 10 s of the runtime; under 100 s, in its
+       last tenth, at least 2 s: `endSlack`) or a dropped connection, which resumes in
+       place. 20 s without a first frame is an error.
      - **Loading box** (`player/loading.ts`): while waiting for a picture (start, seek,
      rebuffer, reconnect) the page shows what it's doing and for how long (server
      preparing / receiving / buffering / reconnecting, from bytes and frames so far), the
