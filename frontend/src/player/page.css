@@ -368,6 +368,13 @@ car-video {
 .cm-rows {
   display: grid;
   gap: 8px;
+  margin-top: -4px; /* closer to its switch; three rows then fit the car's window */
+}
+
+.cm-rows .cm-options {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 481px) {
@@ -391,12 +398,6 @@ car-video {
     color: var(--cm-fg);
     hyphens: auto;
     overflow-wrap: break-word;
-  }
-
-  .cm-rows .cm-options {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
   }
 }
 
