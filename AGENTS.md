@@ -378,7 +378,7 @@ count are in memory by design.
   dates) so new videos still appear, ordered by when first seen; dates follow on a later
   refresh. 15 per channel, 60 days kept.
 - **Resume**: the player reports progress every 10 s and on leaving (beacon); within
-  30 s of the end counts as finished. Home's "continue watching" (`tube/history.py`):
+  30 s of the end, or the last tenth of a video under 5 min, counts as finished. Home's "continue watching" (`tube/history.py`):
   unfinished, past 10 s, watched within 14 days, not hidden, newest first, at most 6.
   `POST /history/{id}/hide` (idempotent) sets `hidden_at`; the next progress report for
   that video clears it. `DELETE /history/{id}` forgets it altogether. Measured: ~1.5 s to first frame after Play on a
@@ -474,7 +474,7 @@ hand, with Undo.
   each only there, rows keep their place while on screen), then the link field and the rest.
   `needs_google` is a line leading to `/settings#google` (`google-line.tsx`); a `null` title
   reads "Private playlist" (`format.ts: playlistTitle`; the player's own i18n).
-- Remove after play: a video turning finished (`history.FINISHED_TAIL_S`, false → true,
+- Remove after play: a video turning finished (`history.is_finished`, false → true,
   wherever it was played) queues a `PlaylistRemoval` for each of the profile's followed
   playlists with the switch on that hold it (`PlaylistItem`); the local row goes at once
   (and a pending removal keeps it out on re-reads). Run at once in a task, retried by

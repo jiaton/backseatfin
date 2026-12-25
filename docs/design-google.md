@@ -18,7 +18,8 @@ The setup guide for self-hosters is `docs/google.md`.
   playlist owned by someone else shows "Owned by <channel>: can't be changed" and no
   switch; not connected, Following shows one line instead: "Connect Google to remove
   watched videos from your own playlists".
-- A video watched to the end (the existing "finished" rule: within 30 s of the end) is
+- A video watched to the end (the existing "finished" rule: within 30 s of the end,
+  or the last 10% of a video under 5 min) is
   removed from those of the profile's own followed playlists that have the switch on.
 - A **"Remove from playlist"** button where a video is played from one of the profile's
   own playlists (placement: mockups A/B/C).

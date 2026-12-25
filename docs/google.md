@@ -118,7 +118,7 @@ this shows.
   first, so in a longer one the newest don't show.
 - **Settings → Following → Your playlists** lists your account's own playlists, private ones
   too: Follow with a tap. Each followed one has a switch, "Remove videos after watching". A video watched to
-  the end (within 30 s of it), wherever it was played, is then removed from every
+  the end (within 30 s of it, or the last 10% of a video under 5 minutes), wherever it was played, is then removed from every
   followed playlist with the switch on. Playlists of other channels have no switch.
 - **Remove from playlist** shows where a video plays from one of your playlists. Removing
   is permanent on YouTube; Undo puts it back at the same position.

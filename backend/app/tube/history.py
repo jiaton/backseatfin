@@ -8,12 +8,18 @@ from sqlmodel import Session, col, delete, select
 from app.tube.models import PER_PROFILE, ProfileWatched, utcnow
 from app.tube.ports import VideoCard
 
-# Under this many seconds left, a video counts as watched (credits, end screens).
+# Within this many seconds of the end a video counts as watched (credits, end screens),
+# but no earlier than its last tenth: a clip of 30 s would else be watched as it starts.
 FINISHED_TAIL_S = 30
+FINISHED_TAIL_SHARE = 0.1
 HISTORY_LIMIT = 200
 # "Continue watching": unfinished, past the first seconds, recent, not hidden.
 CONTINUE_MIN_S = 10
 CONTINUE_DAYS = 14
+
+
+def is_finished(position: float, duration: float | None) -> bool:
+    return bool(duration) and position >= duration - min(FINISHED_TAIL_S, duration * FINISHED_TAIL_SHARE)
 
 
 class TubeHistory:
@@ -30,8 +36,7 @@ class TubeHistory:
         row.channel_name = card.channel_name
         row.duration_seconds = card.duration_seconds or (int(duration) if duration else None)
         row.position_seconds = max(0.0, position)
-        total = row.duration_seconds
-        row.finished = bool(total) and position >= total - FINISHED_TAIL_S
+        row.finished = is_finished(position, row.duration_seconds)
         row.watched_at = utcnow()
         row.hidden_at = None  # watching it again brings it back
         session.add(row)

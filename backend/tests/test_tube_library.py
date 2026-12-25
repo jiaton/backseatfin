@@ -48,6 +48,28 @@ def test_progress_resumes_until_the_last_30_seconds(session_factory):
         assert h.history(s, 1)[0].finished
 
 
+@pytest.mark.parametrize(("duration", "position", "finished"), [
+    (20, 0, False), (20, 3, False), (20, 17, False), (20, 18, True), (20, 20, True),  # a clip: its last tenth
+    (31, 1, False), (60, 30, False), (60, 54, True), (299, 269, False), (299, 269.2, True),
+    (300, 269, False), (300, 270, True), (600, 569, False), (600, 571, True), (7200, 7169, False), (7200, 7170, True),
+    (None, 100, False), (0, 0, False),
+])
+def test_watched_is_the_last_30_seconds_or_the_last_tenth_of_a_short_one(session_factory, duration, position, finished):
+    """Regression: a clip of 30 s or less was watched at its first progress report."""
+    with session_factory() as s:
+        row = TubeHistory().record_progress(s, 1, VideoCard(VID, "Clip", duration_seconds=duration), position, None)
+        assert row.finished is finished
+
+
+def test_a_short_clip_is_in_continue_watching_until_it_is_watched(session_factory):
+    h, card = TubeHistory(), VideoCard(VID, "Clip", duration_seconds=25)
+    with session_factory() as s:
+        h.record_progress(s, 1, card, 12, None)
+        assert h.resume_position(s, 1, VID) == 12 and len(h.continue_watching(s, 1, 10)) == 1
+        h.record_progress(s, 1, card, 23, None)
+        assert h.resume_position(s, 1, VID) is None and h.continue_watching(s, 1, 10) == []
+
+
 def test_two_profiles_share_a_channel_feed_until_neither_follows(tmp_path, session_factory):
     lib = _lib(tmp_path)
     with session_factory() as s:

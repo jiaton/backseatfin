@@ -1,6 +1,6 @@
 """Taking videos out of a profile's own YouTube playlists, and putting them back.
 
-- After watching: a video turning finished (history.FINISHED_TAIL_S) queues a removal
+- After watching: a video turning finished (history.is_finished) queues a removal
   from each of the profile's followed playlists that have "remove after play" on and
   hold it (`PlaylistItem`), wherever it was played. The toggle can only be turned on
   for a playlist the account owns; a 403 later turns it off.
