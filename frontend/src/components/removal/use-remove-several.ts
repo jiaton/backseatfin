@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { errorReason, isGatewayError } from '@/lib/api/client'
+import { errorReason } from '@/lib/api/client'
 
 import { type Batch, MAX_BATCH, removedCount, summarize, toPutBack, type VideoList, withoutVideos, withVideosBack } from './batch'
 import { isLost } from './words'
@@ -59,8 +59,8 @@ export function useRemoveSeveral<V extends { id: string }, B extends Batch>(sour
   /** The list as it was before the last batch: where Undo puts the videos back. */
   const before = useRef<VideoList<V> | undefined>(undefined)
 
-  /** Only a proxy that gave up says that the server can still be at it: worth following. */
-  const lostHow = (error: unknown) => (askProgress && isGatewayError(error) ? 'followed' : isLost(error) ? 'reread' : undefined)
+  /** The server can still be at it: followed where the source can say when it's over. */
+  const lostHow = (error: unknown) => (!isLost(error) ? undefined : askProgress ? 'followed' : 'reread')
   const onError = (error: unknown) => {
     source.onError?.(error)
     // It can have got halfway. Followed: read again when it's over.
@@ -88,7 +88,8 @@ export function useRemoveSeveral<V extends { id: string }, B extends Batch>(sour
   // No answer came, but the server may still be at it: followed until it says it's over (null).
   const lost = !running && outcome?.kind === 'error' && outcome.lost === 'followed'
   const progress = useQuery({
-    queryKey: ['removal-progress', useId()],
+    // Once lost, asked anew: "none is running" from before the batch began isn't its end.
+    queryKey: ['removal-progress', useId(), lost],
     queryFn: () => askProgress?.() ?? null,
     enabled: (query) => !!askProgress && (running !== null || (lost && query.state.data !== null)),
     refetchInterval: PROGRESS_MS,

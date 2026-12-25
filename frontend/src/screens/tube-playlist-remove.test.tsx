@@ -268,27 +268,37 @@ it('a proxy that gave up: says the server may still be at it, and reads the page
 it.each([
   ['the connection drops', () => HttpResponse.error()],
   ['a bare 500', () => new HttpResponse('Internal Server Error', { status: 500 })],
-])('%s: some may have been removed, or put back; the page is read again, with no Undo', async (_, noAnswer) => {
+])('%s while removing or putting back: followed until the batch is over, then read again, with no Undo', async (_, noAnswer) => {
   const answer = onRemove
   onRemove = noAnswer
+  const said = async () => (await screen.findByRole('alert')).textContent
+  /** Nothing is read again while the batch runs (but for the read at once), then once more. */
+  const followed = async (videos: number[]) => {
+    const running = progressReads
+    await waitFor(() => expect(progressReads).toBeGreaterThan(running + 1), { timeout: 4000 })
+    const reads = pageReads
+    page.videos = videos.map(video) as PlaylistPage['videos']
+    progress = null
+    await waitFor(() => expect(titles()).toEqual(videos.map((n) => `Video ${n}`)), { timeout: 3000 })
+    expect(pageReads).toBe(reads + 1)
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  }
   await show()
   tap(/Remove watched/)
   confirm()
-  expect((await screen.findByRole('alert')).textContent).toContain('No answer came from the server: some of the videos may have been changed.')
-  await waitFor(() => expect(pageReads).toBeGreaterThan(1))
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  expect(await said()).toContain('may still be working on it')
+  await followed([1, 2, 3, 5]) // it got to one of the two
 
   onRemove = answer
-  tap(/Remove watched/)
+  tap('Remove watched (1)')
   confirm()
-  await screen.findByText('Removed 2 videos')
-  const reads = pageReads
+  await screen.findByText('Removed from For the car')
   onUndo = noAnswer
+  progress = { action: 'restoring', done: 0, total: 1 }
   tap('Undo')
-  expect((await screen.findByRole('alert')).textContent).toContain('No answer came from the server')
-  await waitFor(() => expect(pageReads).toBeGreaterThan(reads))
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
-})
+  expect(await said()).toContain('may still be working on it')
+  await followed([1, 2, 3, 4, 5])
+}, 15_000)
 
 it('the Undo is gone with the page', async () => {
   const view = await show()
