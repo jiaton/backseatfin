@@ -397,7 +397,13 @@ count are in memory by design.
 - **Play-through**: video and player URLs carry `list` (`playlist:<id>` in YouTube's
   order, `shelf:<id>` = a followed playlist's home row, newest first; an old `later` link has no next: `/next` answers null). At the
   end the player asks `GET /next?list&after` and shows "Up next" (`player/up-next.ts`,
-  8 s); the next video's back goes to its page with the same list. A video of the list
+  8 s); the next video's back goes to its page with the same list. **"Play next at once"**
+  (`player/next-now.ts`, the settings sheet, `backseatfin:next-now`, off by default) has no card:
+  `/next` is asked 20 s before the end and its answer's `prepare` called once (YouTube: `GET
+  /videos/{id}`, so the server has extracted it; an extension's own), then the next plays at the
+  end. What the card would say about the list goes along in sessionStorage and shows for 8 s
+  on the next page (`up-next.ts: createEndToast`, from `listEndFor`). A replay or a seek after
+  the end stops it. A video of the list
   that fails (load error or stream error) offers "Play the next one" (`offerNext`): a
   button, never an automatic skip (owner's choice). Playlist entries with no title
   (videos YouTube hides as unavailable) are dropped in `adapter.py: _is_video`.

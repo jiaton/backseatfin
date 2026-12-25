@@ -1,7 +1,7 @@
 import type { EngineKind } from './engines/types'
 import type { EngineFactory } from './car-video'
 import type { Cue } from './captions'
-import type { ListEnd } from './list-end'
+import type { EndedVideo, ListEnd } from './list-end'
 import type { Level, Quality } from './quality'
 
 /** Everything the player page needs from a media server, whichever one it is: Emby or
@@ -81,11 +81,18 @@ export interface PlaybackSource {
   artwork?(): Promise<Blob | null>
   /** What plays after this one (an extension's source; asked at the end, and when the stream
    * fails): its title and its player address in this app, /play?…, `back` included. null:
-   * nothing. An address elsewhere counts as nothing. */
-  upNext?(): Promise<{ title: string; href: string } | null>
+   * nothing. An address elsewhere counts as nothing.
+   * `prepare`: whatever makes that one start faster (its details, its stream's address).
+   * Called at most once, some 20 s before the end, and only with "Play next at once" on;
+   * nothing waits for it, and it may fail. */
+  upNext?(): Promise<{ title: string; href: string; prepare?(): unknown } | null>
   /** Played from a list of the viewer's (an extension's source): what the end offers to do
    * with that list. */
   readonly listEnd?: ListEnd
+  /** The same for the video of this list that ended just before this one, shown for a few
+   * seconds with "Play next at once". Without it, the card stays wherever listEnd has
+   * something to say. */
+  listEndFor?(ended: EndedVideo): ListEnd | undefined
   /** Text subtitles the server has to prepare before it can burn them in (Emby). */
   prepareSubtitle?(index: number): Promise<SubtitleState>
 }

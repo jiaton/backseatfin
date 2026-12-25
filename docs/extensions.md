@@ -234,12 +234,23 @@ export const playerSources: ExtensionModule['playerSources'] = [
   upNext: async () => {
     if (item !== 'first') return null // nothing after it
     const q = new URLSearchParams({ example: 'second', back: params.get('back') ?? '/example' })
-    return { title: 'The Second Example', href: `/play?${q}` }
+    return {
+      title: 'The Second Example',
+      href: `/play?${q}`,
+      prepare: () => warmUp('second'), // optional: whatever makes that one start faster
+    }
   },
   ```
 
   Give the address its way back, and `t` to resume. It has to be in this app: any other is
   ignored, as if there were no next video.
+
+  With **"Play next at once"** on (a switch in the player's settings sheet, off by default), the
+  next video starts without the countdown. `upNext` is then asked some 20 s before the end, and
+  `prepare` called once with its answer, to have your server look that video up and keep the
+  result. Nothing waits for `prepare`, and it may fail. So `upNext` must give the same answer a
+  little before the end as at the end. Your `report('stopped')` gets `{ leaving: true }` when the
+  next one starts straight away: send it in a way that outlives the page (`sendBeacon`).
 
 - **The list it was played from**: a `PlaybackSource` with `listEnd` offers, at the end, what
   YouTube's player does for the viewer's own playlists: "Remove from Example folder & play next",
@@ -272,7 +283,20 @@ export const playerSources: ExtensionModule['playerSources'] = [
   `videoTitle` and `offerRemove` are read once, when the player starts; `title()` is asked anew
   each time. `words` has your own texts for where the player says "playlist": `theList` (the list while
   its name isn't known), `privateList` (its name is null), `changeFailed` and `undoLost`; one you
-  leave out is the player's. Add `listTitle` to a removal when the video went from another list than the one it was
+  leave out is the player's.
+
+  With "Play next at once" there is no card to show this on. Add `listEndFor` and it's shown for
+  8 s on the next video's page, "Remove from Example folder" or the notice with Undo. It gets the
+  video that ended (`id`, `videoTitle`, `offerRemove` and the list's `title`) and returns a `listEnd`
+  about that one:
+
+  ```ts
+  listEndFor: fromList ? ({ id, videoTitle }) => listEndOfVideo(id, videoTitle) : undefined,
+  ```
+
+  Without it, the card with its countdown stays wherever `listEnd` has something to say.
+
+  Add `listTitle` to a removal when the video went from another list than the one it was
   played from (a watched video can go from every list that holds it): the page then names that one.
 
 Both the app and the player load `index.ts`. Keep it to these lists, with everything else

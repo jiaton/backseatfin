@@ -17,9 +17,10 @@ import { isBlockedReason } from '@/lib/api/blocked'
 import { createCarButtons, loadCarButtons, loadCarMic, saveCarButtons, saveCarMic } from './car-buttons'
 import { type CarVideoError, CarVideoElement, defineCarVideo } from './car-video'
 import { createCaptionLayer, type Cue, loadCaptionLang, saveCaptionLang } from './captions'
-import type { ListEnd } from './own-playlist'
+import type { EndedVideo, ListEnd } from './list-end'
 import { createTimers } from './timers'
-import { createUpNext, type EndInfo, offerNext } from './up-next'
+import { handOver, loadNextNow, PREPARE_BEFORE_S, saveNextNow, takeOver } from './next-now'
+import { createEndToast, createUpNext, type EndInfo, type NextVideo, offerNext } from './up-next'
 import { carMediaLine, diagnose } from './diagnose'
 import { loadingLines } from './loading'
 import { detectLang, HTML_LANG, type Lang, type StringKey, type Translate, translator } from './i18n'
@@ -36,6 +37,8 @@ import './page.css'
 const PROGRESS_EVERY_MS = 10_000
 const SUBTITLE_POLL_MS = 3000
 const AUTOHIDE_S = 3
+/** "Play next at once" waits this long at most for the server to have the end of this one. */
+const REPORT_WAIT_MS = 1500
 const STATS_EVERY_MS = 500
 /** Quality advice: how often the network is looked at, and how long a button stays. */
 /** The skip buttons: short ones stay within the buffer (≤ KEEP_BEHIND_S back, and
@@ -151,10 +154,12 @@ export interface MountOptions {
     pick(next: Transcoder, at: { t: number; audio?: number; sub?: number }): void
   }
   /** What plays when this video ends (YouTube from a list), or null at the list's end. */
-  upNext?: () => Promise<{ title: string; play(): void } | null>
+  upNext?: () => Promise<NextVideo | null>
   /** Played from a list: what the end says about it (removed by itself, with Undo, or
    * "Remove from … & play next"). */
   listEnd?: ListEnd
+  /** The same for the video that ended just before this one ("Play next at once"). */
+  listEndFor?: (ended: EndedVideo) => ListEnd | undefined
   /** The source's words for its own `*_blocked` reasons. */
   blocked?: BlockedText
 }
@@ -293,6 +298,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
     return Promise.resolve(source.report('stopped', video.currentTime, choice(), { leaving }))
   }
   const goBack = () => {
+    ending += 1
     // Stop fetching first: a segment request still in flight after the "stopped"
     // report would make the server start transcoding again.
     video.stop()
@@ -371,7 +377,10 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   })
   video.addEventListener('ended', () => {
     updateStatus()
-    const reported = reportStopped(false)
+    if (nextNow && opts.upNext) return void playNext(opts.upNext)
+    showUpNext(reportStopped(false))
+  })
+  function showUpNext(reported: Promise<void>) {
     // The playlist's switch removes a video watched to the end: ask after the report.
     const end: EndInfo | undefined = opts.listEnd && { list: opts.listEnd, reported }
     const last = () => end && void upNext.showEnd(t, end)
@@ -380,7 +389,46 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       (next) => (next ? upNext.show(t, next.title, () => { video.stop(); next.play() }, end) : last()),
       last, // no next video known: just stop
     )
+  }
+
+  // --- "Play next at once" -----------------------------------------------------------
+  let nextNow = loadNextNow()
+  /** The next video, asked for a little before the end, and its answer once it's there (null:
+   * there was none, or asking failed). */
+  let ready: Promise<NextVideo | null> | undefined
+  let known: NextVideo | null = null
+  video.addEventListener('timeupdate', () => {
+    if (!nextNow || !opts.upNext || ready || video.paused || video.readyState < 4) return
+    if (!(video.duration - video.currentTime <= PREPARE_BEFORE_S)) return // NaN too
+    ready = opts.upNext().then((next) => (known = next), () => null)
+    void ready.then((next) => next?.prepare?.()).catch(() => {})
   })
+  /** Played or moved again, or left: then nothing starts by itself. */
+  let ending = 0
+  for (const type of ['play', 'seeking']) video.addEventListener(type, () => (ending += 1))
+  async function playNext(ask: () => Promise<NextVideo | null>) {
+    const mine = ++ending
+    const list = opts.listEnd
+    // Known already: gone at once, and the report must survive that.
+    const reported = reportStopped(Boolean(known && (!list || opts.listEndFor)))
+    const next = known ?? (await ready) ?? (await ask().catch(() => null))
+    // Not cut off by leaving, but not waited for on a bad connection either.
+    await Promise.race([reported.catch(() => {}), new Promise<void>((done) => timers.after(REPORT_WAIT_MS, done))])
+    if (mine !== ending) return
+    if (!next) return void (list && upNext.showEnd(t, { list, reported }))
+    // What the card would say about the list: on the next page; else the card, if it says anything.
+    if (list && !(opts.listEndFor && handOver(server, item.id, list))) {
+      const something = list.offerRemove || (await list.removed().catch(() => null))
+      if (mine !== ending) return
+      if (something) return upNext.show(t, next.title, () => { video.stop(); next.play() }, { list, reported })
+    }
+    video.stop()
+    next.play()
+  }
+  const ended = takeOver(server)
+  const before = ended && opts.listEndFor?.(ended)
+  if (before) document.body.append(createEndToast(t, before, timers).el)
+
   video.addEventListener('error', () => {
     status.hidden = true
     updateStatus()
@@ -570,7 +618,20 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       renderSheet()
       sheet.lastElementChild?.scrollIntoView({ block: 'nearest' }) // the choice that just appeared
     })
-    sheet.replaceChildren(...groups, carSwitch)
+    sheet.replaceChildren(...groups)
+    if (opts.upNext) {
+      const nextSwitch = h('button', { class: 'cm-switch', role: 'switch', 'aria-checked': String(nextNow) },
+        h('span', {}, t('nextNow'), h('small', {}, t('nextNowNote'))),
+        knob(),
+      )
+      nextSwitch.addEventListener('click', () => {
+        nextNow = !nextNow
+        saveNextNow(nextNow)
+        renderSheet()
+      })
+      sheet.append(nextSwitch)
+    }
+    sheet.append(carSwitch)
     if (!carButtons.on) return
     const micSwitch = h('button', { class: 'cm-switch cm-switch-sub', role: 'switch', 'aria-checked': String(carButtons.micUsed) }, h('span', {}, t('carMic'), micNote), knob())
     micSwitch.addEventListener('click', () => {

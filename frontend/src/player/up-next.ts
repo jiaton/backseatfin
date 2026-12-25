@@ -24,8 +24,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 }
 
 /** The removal part. `next`: play the next video (Up next), else none (the list's end).
- * `stop`: the viewer acted, so stop counting down. Resolves to whether it shows anything. */
-function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElement, stop: () => void, next?: () => void): Promise<boolean> {
+ * `stop`: the viewer acted, so stop counting down; `settled`: that got its answer. `titled`: the
+ * video's title is above it already. Resolves to whether it shows anything. */
+function removalPart(
+  t: Translate, { list, reported }: EndInfo, into: HTMLElement, stop: () => void, next?: () => void,
+  { settled = () => {}, titled = false } = {},
+): Promise<boolean> {
   const own = list.words ?? {}
   const privateList = () => own.privateList || t('privatePlaylist')
   const name = () => list.title() ?? (list.title() === null ? privateList() : own.theList || t('thePlaylist'))
@@ -54,10 +58,12 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
         () => {
           text.textContent = t('putBack', { playlist })
           undo.remove()
+          settled()
         },
         (e) => {
           undo.disabled = false
           say(isLost(e) ? (own.undoLost || t('undoLost')) : why(e)) // lost: asking again is safe
+          settled()
         },
       )
     })
@@ -73,14 +79,19 @@ function removalPart(t: Translate, { list, reported }: EndInfo, into: HTMLElemen
       message.hidden = true
       button.disabled = true
       list.remove().then(
-        (r) => (next ? next() : showRemoved(r.id, removedFrom(r), false)),
+        (r) => {
+          if (next) return next()
+          showRemoved(r.id, removedFrom(r), false)
+          settled()
+        },
         (e) => {
           button.disabled = false
           say(isLost(e) ? t('removeLost') : why(e))
+          settled()
         },
       )
     })
-    into.replaceChildren(done, button, message)
+    into.replaceChildren(...(titled ? [] : [done]), button, message)
   }
 
   return reported
@@ -183,7 +194,36 @@ export function createUpNext(timers = createTimers()) {
   return { el: root, show, showEnd, cancel }
 }
 
-type NextVideo = { title: string; play(): void }
+/** How long the toast stays, and again after each answer to a tap on it. */
+export const END_TOAST_MS = 8000
+/** A removal that wasn't there yet is asked for once more: the end of the video before was
+ * reported as its page was left. */
+const ASK_AGAIN_MS = 2000
+
+/** "Play next at once": the removal part of the video before, over the next one, for a few
+ * seconds. Nothing shows when there's nothing to say. */
+export function createEndToast(t: Translate, list: ListEnd, timers = createTimers()) {
+  const root = el('div', 'cm-end-toast')
+  root.setAttribute('role', 'status')
+  root.hidden = true
+  const part = el('div', 'cm-upnext-part')
+  root.append(el('p', 'cm-upnext-done', list.videoTitle), part)
+  let stop = () => {}
+  const leaveSoon = () => {
+    stop()
+    stop = timers.after(END_TOAST_MS, () => root.remove())
+  }
+  const ask = () =>
+    removalPart(t, { list, reported: Promise.resolve() }, part, () => stop(), undefined, { settled: leaveSoon, titled: true }).then((any) => {
+      root.hidden = !any
+      if (any) leaveSoon()
+      return any
+    })
+  void ask().then((any) => any || timers.after(ASK_AGAIN_MS, () => void ask()))
+  return { el: root }
+}
+
+export type NextVideo = { title: string; play(): void; prepare?(): unknown }
 
 /** A video of a list that won't play: offer the one after it, on a tap only (the viewer
  * decides; nothing skips by itself). Nothing is shown at the list's end. */

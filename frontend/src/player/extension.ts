@@ -8,7 +8,7 @@ import { HttpError } from './api'
 import { pickEngine } from './engines/detect'
 import { blockedMessage, mountPlayer, showMessage } from './page'
 import { readAppParams } from './params'
-import type { ListEnd } from './list-end'
+import type { EndedVideo, ListEnd } from './list-end'
 import type { PlaybackSource } from './source'
 
 /** The play URL's parameters with a meaning of their own: no extension can take one. */
@@ -37,14 +37,14 @@ export function upNextOf(source: PlaybackSource, go: (href: string) => void = (h
   return async () => {
     const next = await source.upNext!()
     const href = next && addressHere(next.href)
-    return href ? { title: next.title, play: () => go(href) } : null
+    return href ? { title: next.title, play: () => go(href), prepare: () => next.prepare?.() } : null
   }
 }
 
 /** The source's list, for the player page. Its reasons are its own: without words for one,
  * it's never YouTube's that are said. A function that throws is one that rejects, or that
  * doesn't know. */
-export function listEndOf({ listEnd: list }: PlaybackSource): ListEnd | undefined {
+export function listEndOf({ listEnd: list }: Pick<PlaybackSource, 'listEnd'>): ListEnd | undefined {
   const ifKnown = <T>(ask: () => T) => {
     try {
       return ask()
@@ -64,13 +64,25 @@ export function listEndOf({ listEnd: list }: PlaybackSource): ListEnd | undefine
   }
 }
 
+/** …and for the video that ended just before. */
+export function listEndForOf(source: PlaybackSource) {
+  if (!source.listEndFor) return undefined
+  return (ended: EndedVideo) => {
+    try {
+      return listEndOf({ listEnd: source.listEndFor!(ended) })
+    } catch {
+      return undefined
+    }
+  }
+}
+
 export async function startExtension(source: ExtensionPlayerSource) {
   const params = new URLSearchParams(window.location.search)
   const at = readAppParams(params, params.get(source.param)!)
   try {
     const [{ default: create }, engine] = await Promise.all([source.load(), pickEngine()])
     const playing = await create(at.item, engine, params)
-    mountPlayer(playing, at, { blocked: source.blocked, upNext: upNextOf(playing), listEnd: listEndOf(playing) })
+    mountPlayer(playing, at, { blocked: source.blocked, upNext: upNextOf(playing), listEnd: listEndOf(playing), listEndFor: listEndForOf(playing) })
   } catch (e) {
     if (e instanceof HttpError && e.status === 401) showMessage('signedOut', source.server, {}, at.back)
     else if (e instanceof HttpError && isBlockedReason(e.reason))

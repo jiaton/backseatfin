@@ -1,7 +1,7 @@
 // Shared start-up for the car player: read the hand-off, pick who transcodes, mount.
 import { YOUTUBE_BLOCKED } from '@/lib/api/blocked'
 
-import { fetchTubeNext, HttpError } from './api'
+import { fetchTubeNext, fetchTubeVideo, HttpError } from './api'
 import { pickEngine } from './engines/detect'
 import { currentT, mountPlayer, showMessage } from './page'
 import { readPlayerParams, readTubeParams } from './params'
@@ -9,10 +9,12 @@ import type { PlaybackSource } from './source'
 import { createBackseatfinSource } from './sources/backseatfin'
 import { requestSession } from './hosted'
 import { createServerSource, type MediaServer, ServerError, serverRoot } from './sources/mediaserver'
+import type { EndedVideo } from './list-end'
+import { takeOver } from './next-now'
 import { createYoutubeSource } from './sources/youtube'
 import { loadTranscoder, saveTranscoder, prefersBackseatfin } from './transcoder'
-import { listEnd } from './own-playlist'
-import { offerNext } from './up-next'
+import { listEnd, listEndFor } from './own-playlist'
+import { createEndToast, offerNext } from './up-next'
 
 const BACKEND_PROBE_MS = 2000
 
@@ -86,13 +88,19 @@ export async function startTube() {
         if (!next) return null
         const back = `/v/${encodeURIComponent(next.id)}?${new URLSearchParams({ list })}`
         const q = new URLSearchParams({ yt: next.id, t: String(Math.floor(next.position_seconds ?? 0)), back, list })
-        return { title: next.title, play: () => window.location.replace(`/play?${q}`) }
+        return {
+          title: next.title,
+          play: () => window.location.replace(`/play?${q}`),
+          // Its details as its own page asks for them: the server extracts the video and keeps it.
+          prepare: () => fetchTubeVideo(next.id, list),
+        }
       }
     : undefined
+  const endedBefore = (ended: EndedVideo) => listEndFor(list, ended)
   try {
     // Asked with the list: the answer says whether it's one of the profile's own playlists.
     const source = await createYoutubeSource(params.item, await pickEngine(), list)
-    mountPlayer(source, params, { upNext, listEnd: listEnd(list, source.page) })
+    mountPlayer(source, params, { upNext, listEnd: listEnd(list, source.page), listEndFor: endedBefore })
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 0
     if (status === 401) return showMessage('signedOut', server, {}, '/')
@@ -100,6 +108,10 @@ export async function startTube() {
       e instanceof HttpError && e.reason === YOUTUBE_BLOCKED
         ? showMessage('errBlocked', server, {}, '/', () => window.location.reload())
         : showMessage('loadFailed', server, { detail: e instanceof Error ? e.message : String(e) }, '/')
+    // What the video before had to say about its list, if it played on at once.
+    const ended = takeOver(server)
+    const before = ended && endedBefore(ended)
+    if (before) document.body.append(createEndToast(currentT(), before).el)
     // E.g. a video taken down since it was added: the rest of the list still plays.
     if (upNext) void offerNext(page, currentT(), upNext)
   }

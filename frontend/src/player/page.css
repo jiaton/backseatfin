@@ -718,6 +718,26 @@ car-video {
 }
 
 /* Up next's part about the profile's own playlist (Google): under a divider. */
+/* The video before's list, over the next one: right of the subtitle chip, below the way back. */
+.cm-end-toast {
+  position: fixed;
+  top: 84px;
+  right: 16px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(440px, calc(100vw - 32px));
+  padding: 14px 18px;
+  border-radius: var(--cm-radius);
+  background: var(--cm-panel);
+  color: var(--cm-fg);
+}
+
+.cm-end-toast[hidden] {
+  display: none;
+}
+
 .cm-upnext-sep {
   height: 1px;
   margin: 4px 0;

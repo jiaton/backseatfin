@@ -2,7 +2,7 @@ import type { CreateSource } from '@/extensions/types'
 import { HttpError } from '@/player/api'
 import { ENGINE_FORMAT } from '@/player/engines/types'
 import { detectLang, type Lang } from '@/player/i18n'
-import type { ListEndWords } from '@/player/list-end'
+import type { ListEnd, ListEndWords } from '@/player/list-end'
 import { wsUrl } from '@/player/net'
 import { SERVER_LEVELS } from '@/player/quality'
 
@@ -11,6 +11,21 @@ const FOLDER: Partial<Record<Lang, ListEndWords>> & { en: ListEndWords } = {
   en: { theList: 'the folder', privateList: 'Private folder', changeFailed: "Couldn't change the folder. Try again later.", undoLost: 'No answer came from the server: the video may be back in the folder.' },
   zh: { theList: '文件夹', privateList: '私密文件夹', changeFailed: '无法修改文件夹，请稍后再试。', undoLost: '没有收到服务器的回应，视频可能已经放回文件夹。' },
 }
+
+/** Made up: "second" goes by itself once it's watched, "locked" can't be removed. */
+const listEnd = (item: string, videoTitle: string): ListEnd => ({
+  videoTitle,
+  offerRemove: item !== 'second',
+  title: () => 'Example folder',
+  words: FOLDER[detectLang()] ?? FOLDER.en,
+  remove: async () => {
+    if (item === 'locked') throw new HttpError(409, 'locked', 'locked')
+    return { id: item, auto: false }
+  },
+  removed: async () => (item === 'second' ? { id: item, auto: true } : null),
+  undo: async () => {},
+  refusal: (reason) => (reason === 'locked' ? (detectLang() === 'zh' ? '这个视频已锁定。' : 'That video is locked.') : undefined),
+})
 
 /** Played through the server's `example:<id>` resolver. No React in here. */
 const createSource: CreateSource = async (item, engine, params) => {
@@ -33,24 +48,12 @@ const createSource: CreateSource = async (item, engine, params) => {
       if (item !== 'first') return null
       const q = new URLSearchParams({ example: 'second', back: params.get('back') ?? '/example' })
       if (fromList) q.set('from', 'list')
-      return { title: 'The Second Example', href: `/play?${q}` }
+      // A real source would have its server get the video ready in `prepare`.
+      return { title: 'The Second Example', href: `/play?${q}`, prepare: () => {} }
     },
-    // Made up: "second" goes by itself once it's watched, "locked" can't be removed.
-    listEnd: fromList
-      ? {
-          videoTitle: item,
-          offerRemove: item !== 'second',
-          title: () => 'Example folder',
-          words: FOLDER[detectLang()] ?? FOLDER.en,
-          remove: async () => {
-            if (item === 'locked') throw new HttpError(409, 'locked', 'locked')
-            return { id: item, auto: false }
-          },
-          removed: async () => (item === 'second' ? { id: item, auto: true } : null),
-          undo: async () => {},
-          refusal: (reason) => (reason === 'locked' ? (detectLang() === 'zh' ? '这个视频已锁定。' : 'That video is locked.') : undefined),
-        }
-      : undefined,
+    listEnd: fromList ? listEnd(item, item) : undefined,
+    // With "Play next at once", what the video before has to say is shown on this one's page.
+    listEndFor: fromList ? ({ id, videoTitle }) => listEnd(id, videoTitle) : undefined,
   }
 }
 

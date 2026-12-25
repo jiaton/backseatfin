@@ -105,6 +105,8 @@ const en = {
   removeLost: 'No answer came from the server: the video may have been removed.',
   undoLost: 'No answer came from the server: the video may be back in the playlist.',
   upNextHeld: 'Up next',
+  nextNow: 'Play next at once',
+  nextNowNote: 'When a video from a list ends, the next one starts without a countdown.',
 }
 export type StringKey = keyof typeof en
 /** Every key (for tests). */
@@ -207,6 +209,8 @@ const zh: Record<StringKey, string> = {
   removeLost: '没有收到服务器的回应，视频可能已经移除。',
   undoLost: '没有收到服务器的回应，视频可能已经放回播放列表。',
   upNextHeld: '下一个',
+  nextNow: '立即播放下一个',
+  nextNowNote: '列表里的视频播完后，直接播放下一个，不再倒计时。',
 }
 
 const es: Record<StringKey, string> = {
@@ -306,6 +310,8 @@ const es: Record<StringKey, string> = {
   removeLost: 'No llegó respuesta del servidor: puede que el vídeo se haya quitado.',
   undoLost: 'No llegó respuesta del servidor: puede que el vídeo esté de nuevo en la lista.',
   upNextHeld: 'A continuación',
+  nextNow: 'Reproducir el siguiente al instante',
+  nextNowNote: 'Al terminar un vídeo de una lista, el siguiente empieza sin cuenta atrás.',
 }
 
 const ja: Record<StringKey, string> = {
@@ -405,6 +411,8 @@ const ja: Record<StringKey, string> = {
   removeLost: 'サーバーから応答がありませんでした。動画は削除された可能性があります。',
   undoLost: 'サーバーから応答がありませんでした。動画は再生リストに戻っている可能性があります。',
   upNextHeld: '次の動画',
+  nextNow: '次の動画をすぐに再生',
+  nextNowNote: 'リストの動画が終わると、カウントダウンなしで次の動画が始まります。',
 }
 
 const ko: Record<StringKey, string> = {
@@ -504,6 +512,8 @@ const ko: Record<StringKey, string> = {
   removeLost: '서버에서 응답이 오지 않았습니다. 동영상이 삭제되었을 수 있습니다.',
   undoLost: '서버에서 응답이 오지 않았습니다. 동영상이 재생목록에 다시 들어갔을 수 있습니다.',
   upNextHeld: '다음 동영상',
+  nextNow: '다음 동영상 바로 재생',
+  nextNowNote: '목록의 동영상이 끝나면 카운트다운 없이 다음 동영상이 시작됩니다.',
 }
 
 const de: Record<StringKey, string> = {
@@ -603,6 +613,8 @@ const de: Record<StringKey, string> = {
   removeLost: 'Vom Server kam keine Antwort: Das Video wurde möglicherweise entfernt.',
   undoLost: 'Vom Server kam keine Antwort: Das Video ist möglicherweise wieder in der Playlist.',
   upNextHeld: 'Als Nächstes',
+  nextNow: 'Nächstes Video sofort abspielen',
+  nextNowNote: 'Endet ein Video aus einer Liste, startet das nächste ohne Countdown.',
 }
 
 const TABLES: Record<Lang, Record<StringKey, string>> = { en, zh, es, ja, ko, de }

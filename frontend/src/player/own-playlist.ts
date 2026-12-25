@@ -8,7 +8,7 @@ import {
   undoTubeRemoval,
 } from './api'
 import type { StringKey } from './i18n'
-import type { ListEnd, ListRemoval } from './list-end'
+import type { EndedVideo, ListEnd, ListRemoval } from './list-end'
 
 export type { ListEnd }
 
@@ -43,10 +43,18 @@ export function listEnd(list: string | undefined, page: TubeVideo, api: Api = AP
       () => {},
     )
   }
+  return { ...listEndFor(list, { id: videoId, videoTitle: page.video.title, offerRemove }, api)!, title: () => name }
+}
+
+/** The same for the video that ended just before this one, in the same list. */
+export function listEndFor(list: string | undefined, ended: EndedVideo, api: Api = API): ListEnd | undefined {
+  if (!list) return undefined
+  const playlistId = PLAYLIST_LIST.exec(list)?.[1]
+  const videoId = ended.id
   return {
-    videoTitle: page.video.title,
-    offerRemove,
-    title: () => name,
+    videoTitle: ended.videoTitle,
+    offerRemove: ended.offerRemove,
+    title: () => ended.title,
     remove: () => api.remove(playlistId!, videoId).then(removalOf),
     removed: () =>
       api.removals(videoId).then(

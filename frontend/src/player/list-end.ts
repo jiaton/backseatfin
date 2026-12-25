@@ -46,6 +46,15 @@ export interface ListEnd {
   words?: ListEndWords
 }
 
+/** The video that ended just before this one, for its list's part on this one's page ("Play next
+ * at once": there was no card to show it on). */
+export interface EndedVideo extends Pick<ListEnd, 'videoTitle' | 'offerRemove'> {
+  /** Its PlayerItem.id. */
+  id: string
+  /** The list's name, as it was known then (ListEnd.title). */
+  title?: string | null
+}
+
 /** Not an answer of the server's: what the request did isn't known (as the app's
  * components/removal/words.ts has it, for the player's HttpError). */
 export const isLost = (e: unknown) => !(e instanceof HttpError) || (!e.reason && (e.status >= 500 || e.status === 408))
