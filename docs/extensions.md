@@ -300,7 +300,7 @@ export const playerSources: ExtensionModule['playerSources'] = [
     buttons, never in the black bars, and cut off at its edges. It lets taps through. It has the
     same place whether the controls show or not (`controls` tells you when they come and go). It
     changes with the window, the picture's size, or when many rows of captions reach up into it
-    (then it stays that much smaller). `height` is 0 while there's no room.
+    (then it stays that much smaller, until other captions are picked or they're turned off). `height` is 0 while there's no room.
   - **The clock** is the video's: `play` and `pause` say when it runs and stands (paused, waiting for
     data, the end), `seek` when it jumped, `ended` at the end. A jump back in time comes only as `seek`. Work out what to draw from the time
     you're given, not from a clock of your own, and it's right after every pause and jump. A CSS

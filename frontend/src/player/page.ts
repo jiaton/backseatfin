@@ -552,6 +552,7 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
       if (source.subtitlesInStream) captionLayer.clear() // the new stream brings its own
       watchSubtitle()
       if (source.captions) void showCaptions()
+      overlay?.captionsChanged()
       if (burnedSub(state.sub) === burnedBefore) return // drawn here: same stream
     }
     video.reload()

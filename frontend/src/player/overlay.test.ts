@@ -170,6 +170,11 @@ it('a resized window, another picture size and tall captions change the band; a 
   s.where.captions = undefined // it stays small: no jumping with every line
   s.send('timeupdate')
   expect(s.run.resize).toHaveBeenCalledTimes(3)
+  s.layer.captionsChanged() // turned off, or others picked
+  expect(s.run.resize).toHaveBeenLastCalledWith({ width: 1306, height: 225 })
+  s.layer.stop()
+  s.layer.captionsChanged()
+  expect(s.run.resize).toHaveBeenCalledTimes(4)
 })
 
 it('left: told once, its timers and frames stop, and nothing reaches it any more', () => {
@@ -279,13 +284,13 @@ it('texts fall back to English', () => {
 
 // --- on the player page ----------------------------------------------------------------
 
-function mount(overlay: Overlay | undefined, opts: MountOptions = {}) {
+function mount(overlay: Overlay | undefined, opts: MountOptions = {}, over: Partial<PlaybackSource> = {}) {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.spyOn(CarVideoElement, 'engineFactory').mockReturnValue(new Promise(() => {}))
   const source = {
     server: 'Example Videos', item: { id: 'a', title: 'A', duration: 600, audioTracks: [], subtitleTracks: [] },
-    engines: ['webcodecs'], levels: () => SERVER_LEVELS.webcodecs, streamUrl: () => 'ws://x/', report: () => {}, overlay,
+    engines: ['webcodecs'], levels: () => SERVER_LEVELS.webcodecs, streamUrl: () => 'ws://x/', report: () => {}, overlay, ...over,
   } as unknown as PlaybackSource
   mountPlayer(source, readAppParams(new URLSearchParams(), 'a'), opts)
   const video = document.querySelector('car-video')!
@@ -320,6 +325,29 @@ it("the sheet has its switch under the quality, off, and its choices while it's 
   expect(page.button('Large').getAttribute('aria-pressed')).toBe('true')
   expect(localStorage.getItem('example:words:size')).toBe('large')
   expect(document.querySelector<HTMLElement>('.cm-sheet')!.hidden).toBe(false) // it stays open
+})
+
+it('captions turned off in the sheet give the band back', async () => {
+  localStorage.setItem('example:x', '1')
+  const resize = vi.fn()
+  let stage!: OverlayStage
+  const page = mount({ key: 'example:x', label: 'X', start: (s) => ((stage = s), { resize, stop() {} }) }, {}, {
+    item: { id: 'a', title: 'A', duration: 600, audioTracks: [], subtitleTracks: [{ index: 1, title: 'English', kind: 'text', lang: 'en', isDefault: false }] },
+    captions: async () => [{ start: 0, end: 600, text: 'x' }],
+  })
+  const at = (el: Element, box: object) => vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(box as DOMRect)
+  at(page.video, { x: 0, y: 0, width: 804, height: 638 })
+  at(document.querySelector('.cm-top')!, { bottom: 80 })
+  at(document.querySelector('.cm-center')!, { top: 271 })
+  at(document.querySelector('.cm-captions')!, { top: 200 })
+  page.button('English').click()
+  await vi.advanceTimersByTimeAsync(0)
+  page.video.dispatchEvent(new Event('timeupdate'))
+  expect(stage.band()).toEqual({ width: 804, height: 107 })
+  document.querySelector<HTMLElement>('[aria-haspopup=dialog]')!.click()
+  page.button('Off').click()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(resize).toHaveBeenLastCalledWith({ width: 804, height: 178 })
 })
 
 it.each([['play next at once', true], ['the card', false]])('the next video (%s), and the page going away: it stops first', async (_, atOnce) => {

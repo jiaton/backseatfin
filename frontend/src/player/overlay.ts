@@ -150,6 +150,7 @@ export function createOverlayLayer(overlay: Overlay, { video, controller, lang, 
   )
   let end = () => {} // of what runs now
   let tellValues = () => {}
+  let newCaptions = () => {}
 
   /** From the switch or the page's start until switched off or left. */
   function begin() {
@@ -165,7 +166,7 @@ export function createOverlayLayer(overlay: Overlay, { video, controller, lang, 
     let band: Box = { x: 0, y: 0, width: 0, height: 0 }
 
     const finish = () => {
-      end = tellValues = () => {}
+      end = tellValues = newCaptions = () => {}
       heard.abort()
       watcher.disconnect()
       cancelAnimationFrame(frame)
@@ -286,11 +287,14 @@ export function createOverlayLayer(overlay: Overlay, { video, controller, lang, 
       clock()
       tell((to) => to.ended?.())
     })
-    listen(window, 'resize', () => {
+    /** The whole band again, until captions reach up into it. */
+    const whole = () => {
       captions = Infinity
       if (size.videoWidth) place()
-    })
+    }
+    listen(window, 'resize', whole)
     end = finish
+    newCaptions = whole
     tellValues = () => tell((to) => to.changed?.(values))
     controls()
     look()
@@ -315,6 +319,8 @@ export function createOverlayLayer(overlay: Overlay, { video, controller, lang, 
       store(`${overlay.key}:${id}`, value)
       tellValues()
     },
+    /** Captions were turned off, or others picked: the old ones' rows don't count any more. */
+    captionsChanged: () => newCaptions(),
     /** The page is shown (again). */
     start() {
       if (on) begin()
