@@ -281,7 +281,7 @@ export const playerSources: ExtensionModule['playerSources'] = [
     key: 'example:words', // where the browser remembers it: start it with your extension's name
     label: { en: 'Drifting words', zh: '飘动的文字' }, // or one text for all languages
     options: [
-      { id: 'size', label: 'Word size', initial: 'medium', choices: [{ value: 'small', label: 'Small' }, …] },
+      { id: 'size', label: 'Size', initial: 'medium', choices: [{ value: 'small', label: 'Small' }, …] },
     ],
     start(stage) {
       // stage.el, .band(), .values(), .time(), .playing(), .controls(), .lang, .timers
@@ -296,6 +296,8 @@ export const playerSources: ExtensionModule['playerSources'] = [
   }
   ```
 
+  - **`options`** are rows in the sheet while the switch is on: the name on the left, up to three
+    choices beside it (four if they're very short). Keep the names to a word or two.
   - **The box** (`stage.el`) is the free part of the picture: below the top bar, above the middle
     buttons, never in the black bars, and cut off at its edges. It lets taps through. It has the
     same place whether the controls show or not (`controls` tells you when they come and go). It

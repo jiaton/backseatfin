@@ -10,8 +10,9 @@ export type OverlayText = string | ({ en: string } & Partial<Record<Lang, string
 export interface OverlayOption {
   /** Its name in `values`, and in the browser's storage after the overlay's `key`. */
   id: string
+  /** A word or two. */
   label: OverlayText
-  /** Three or four with short names: they share a row. */
+  /** Up to three, or four with very short names: they share a row, beside the label. */
   choices: readonly { value: string; label: OverlayText }[]
   /** The value until the viewer picks one. */
   initial: string

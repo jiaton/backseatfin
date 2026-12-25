@@ -604,17 +604,17 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
         renderSheet()
       })
       groups.push(overlaySwitch)
-      if (overlay.on) {
-        for (const o of options) {
-          groups.push(group(overlayText(o.label, lang), o.choices.map((c) => ({
+      if (overlay.on && options.length) {
+        groups.push(h('div', { class: 'cm-rows' }, ...options.map((o) =>
+          group(overlayText(o.label, lang), o.choices.map((c) => ({
             label: overlayText(c.label, lang),
             selected: overlay.values[o.id] === c.value,
             pick: () => {
               overlay.pick(o.id, c.value)
               renderSheet()
             },
-          }))))
-        }
+          }))),
+        )))
       }
     }
     if (item.audioTracks.length > 1) {

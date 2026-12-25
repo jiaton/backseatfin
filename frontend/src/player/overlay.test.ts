@@ -319,6 +319,7 @@ it("the sheet has its switch under the quality, off, and its choices while it's 
   expect(page.button('Drifting words').getAttribute('aria-checked')).toBe('false')
   page.button('Drifting words').click()
   expect(page.button('Drifting words').getAttribute('aria-checked')).toBe('true')
+  expect(Array.from(document.querySelectorAll('.cm-rows h2')).map((n) => n.textContent)).toEqual(['Size', 'Speed'])
   expect(page.names().slice(5, 11)).toEqual(['Small', 'Medium', 'Large', 'Slow', 'Normal', 'Fast'])
   expect(page.button('Medium').getAttribute('aria-pressed')).toBe('true')
   page.button('Large').click()

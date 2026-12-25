@@ -363,6 +363,43 @@ car-video {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 }
 
+/* An overlay's options: each group's name beside its choices, all in line. Narrower than this,
+   the names stay above. */
+.cm-rows {
+  display: grid;
+  gap: 8px;
+}
+
+@media (min-width: 481px) {
+  .cm-rows {
+    grid-template-columns: fit-content(112px) 1fr;
+    align-items: center;
+  }
+
+  .cm-rows section {
+    display: contents;
+  }
+
+  .cm-sheet .cm-rows h2 {
+    min-width: 72px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--cm-fg);
+    hyphens: auto;
+    overflow-wrap: break-word;
+  }
+
+  .cm-rows .cm-options {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
 .cm-option {
   min-height: 48px;
   padding: 6px 12px;

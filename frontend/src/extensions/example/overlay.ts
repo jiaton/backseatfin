@@ -10,23 +10,23 @@ const CROSS_S: Record<string, number> = { slow: 14, normal: 10, fast: 6 }
 
 export const overlay: Overlay = {
   key: 'example:words',
-  label: { en: 'Drifting words', zh: '飘动的文字' },
-  note: { en: 'Made-up words go by over the picture.', zh: '画面上飘过一些虚构的文字。' },
+  label: { en: 'Drifting words', zh: '飘动的文字', es: 'Palabras flotantes', de: 'Schwebende Wörter' },
+  note: { en: 'Made-up words go by over the picture.', zh: '画面上飘过一些虚构的文字。', es: 'Unas palabras inventadas pasan sobre la imagen.', de: 'Erfundene Wörter ziehen über das Bild.' },
   options: [
     {
-      id: 'size', initial: 'medium', label: { en: 'Word size', zh: '文字大小' },
+      id: 'size', initial: 'medium', label: { en: 'Size', zh: '大小', es: 'Tamaño', de: 'Schriftgröße' },
       choices: [
-        { value: 'small', label: { en: 'Small', zh: '小' } },
-        { value: 'medium', label: { en: 'Medium', zh: '中' } },
-        { value: 'large', label: { en: 'Large', zh: '大' } },
+        { value: 'small', label: { en: 'Small', zh: '小', es: 'Pequeño', de: 'Klein' } },
+        { value: 'medium', label: { en: 'Medium', zh: '中', es: 'Mediano', de: 'Mittel' } },
+        { value: 'large', label: { en: 'Large', zh: '大', es: 'Grande', de: 'Groß' } },
       ],
     },
     {
-      id: 'speed', initial: 'normal', label: { en: 'Word speed', zh: '文字速度' },
+      id: 'speed', initial: 'normal', label: { en: 'Speed', zh: '速度', es: 'Velocidad', de: 'Geschwindigkeit' },
       choices: [
-        { value: 'slow', label: { en: 'Slow', zh: '慢' } },
+        { value: 'slow', label: { en: 'Slow', zh: '慢', es: 'Lenta', de: 'Langsam' } },
         { value: 'normal', label: { en: 'Normal', zh: '正常' } },
-        { value: 'fast', label: { en: 'Fast', zh: '快' } },
+        { value: 'fast', label: { en: 'Fast', zh: '快', es: 'Rápida', de: 'Schnell' } },
       ],
     },
   ],
