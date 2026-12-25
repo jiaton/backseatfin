@@ -7,7 +7,7 @@ from pathlib import Path
 
 from sqlmodel import Session
 
-from app.auth.profiles import ProfileService
+from app.auth.profiles import ProfileNotFoundError, ProfileService
 from app.auth.service import AuthService
 from app.core.config import settings
 from app.core.db import engine
@@ -21,6 +21,9 @@ from app.inbox.links import Links
 from app.inbox.service import Inbox
 from app.stream.adapter import FfmpegTranscoder
 from app.stream.service import StreamService
+from app.telegram.adapter import HttpTelegram
+from app.telegram.service import TelegramBot, unlink as unlink_telegram
+from app.telegram.worker import TelegramLoop
 from app.tube.adapter import YtDlpTube
 from app.tube.google_adapter import HttpYouTubeAccount
 from app.tube.google_playlists import GooglePlaylists
@@ -107,6 +110,38 @@ def _forget_profile_library(session: Session, profile_id: int) -> None:
 profile_service = ProfileService(_forget_profile_library)
 
 
+
+def _profile_name(session: Session, profile_id: int) -> str | None:
+    try:
+        return profile_service.get(session, profile_id).name
+    except ProfileNotFoundError:
+        return None
+
+
+def _telegram() -> tuple[TelegramBot, TelegramLoop] | tuple[None, None]:
+    """The server's Telegram bot, only with its token."""
+    token = settings.telegram_bot_token.strip()
+    if not token:
+        return None, None
+    try:
+        port = HttpTelegram(token)
+    except ValueError:
+        log.error("Telegram is off: TELEGRAM_BOT_TOKEN isn't a bot token (docs/telegram.md)")
+        return None, None
+    bot = TelegramBot(port, links, inbox, _session, _profile_name)
+    return bot, TelegramLoop(port, bot)
+
+
+telegram_bot, telegram_loop = _telegram()
+
+
+def _disconnect_telegram(session: Session, profile_id: int) -> None:
+    if telegram_bot is not None:
+        telegram_bot.disconnect(session, profile_id)
+    else:  # connected while there was a bot
+        unlink_telegram(session, profile_id)
+
+
 async def disconnect_google(session: Session, profile_id: int) -> None:
     """Revoke the profile's Google account at Google and forget it (what was
     read with it too, and its removals, last: once the switches are off, nothing new is queued)."""
@@ -120,11 +155,13 @@ async def disconnect_google(session: Session, profile_id: int) -> None:
 
 async def remove_profile(session: Session, profile_id: int) -> None:
     """A friend's profile goes. First it's signed out, so nothing new is written for it while
-    the rest waits for others: its Google account is revoked (auth → tube), and the extensions
-    delete what they keep for it. One that fails (ProfileDataError) leaves the profile, signed
-    out, to be removed again: ids are used again, so rows left behind would be the next friend's."""
+    the rest waits for others, and its Telegram chat is disconnected for the same reason. Then its
+    Google account is revoked (auth → tube), and the extensions delete what they keep for it. One
+    that fails (ProfileDataError) leaves the profile, signed out, to be removed again: ids are used
+    again, so rows left behind would be the next friend's."""
     profile_service.check_removable(session, profile_id)
     profile_service.sign_out(session, profile_id)
+    _disconnect_telegram(session, profile_id)
     await disconnect_google(session, profile_id)
     await extension_host.forget_profile(session, profile_id)
     profile_service.remove(session, profile_id)

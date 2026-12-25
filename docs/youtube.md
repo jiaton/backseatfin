@@ -105,6 +105,8 @@ usually forbid streaming video through them.
   connected, see [google.md](google.md)), then add it in Settings → Following (paste its link) or open it
   and tap "Show on home". Whatever you add to it on the phone is on the car's home screen
   the next time home opens.
+- **Send one video**: the app's Send page (from the phone's Share menu once the app is
+  installed there), or your server's own Telegram bot (optional, see [telegram.md](telegram.md)).
 - **Follow a channel** from its page or a video's page; its new videos show on home.
   Unfollow in Settings → Following.
 - **Recommended for you** comes only from what you do here: channels you watch (often,

@@ -38,7 +38,8 @@ where the car blocks `<video>` but not `<canvas>`. Built and tested on Tesla (Ch
 
 Self-hosted for one household and its friends (profiles). Talks to YouTube (yt-dlp, its RSS feeds and image
 hosts), Emby (HTTP API, as the viewer or with the server key) and, only when set up,
-Google's OAuth and YouTube Data API (`tube/google_adapter.py`, as a profile's account).
+Google's OAuth and YouTube Data API (`tube/google_adapter.py`, as a profile's account) and
+Telegram's Bot API (`telegram/adapter.py`, as the server's own bot).
 
 ## Setup / Test / Run
 
@@ -128,7 +129,7 @@ job (when deploy-pages says "No artifacts named github-pages", re-run just that 
 Domains: `auth/` (device cookies, pairing, profiles and invites, Emby player sessions), `tube/` (YouTube
 browsing, the local library, followed playlists, recommendations, the
 `youtube` stream resolver), `emby/` (playback info, progress reports, and the `emby`
-stream resolver), `inbox/` (Send to car), `stream/` (resolver dispatch + ffmpeg). Per domain: `routes.py` → `service.py` → `ports.py` (Protocol) ←
+stream resolver), `inbox/` (Send to car), `telegram/` (links sent to a bot), `stream/` (resolver dispatch + ffmpeg). Per domain: `routes.py` → `service.py` → `ports.py` (Protocol) ←
 `adapter.py` (the only file importing yt_dlp, calling Emby over HTTP, or running
 ffmpeg; `tube/` has two: `adapter.py` = yt-dlp, `web_adapter.py` = httpx for RSS feeds,
 images and stream-URL checks; and `google_adapter.py` = httpx for Google's OAuth and
@@ -210,7 +211,7 @@ count are in memory by design.
 
 - **Per profile** (`tube/models.py`, key `(profile_id, …)`): `ChannelFollow`,
   `PlaylistFollow` (+ `remove_after_play`), `ProfileWatched`, `ProfileSearch`, `ProfileInbox` (`inbox/models.py`),
-  `GoogleAccount` (key `profile_id`), `PlaylistRemoval`. **Shared**
+  `GoogleAccount` (key `profile_id`), `PlaylistRemoval`, `TelegramLink` (`telegram/models.py`). **Shared**
   (fetched once, whoever follows): `Channel`/`Playlist` (name, title, refresh state),
   `FeedVideo`, `PlaylistItem`. A profile's feed = `FeedVideo` joined with its
   `ChannelFollow`. Unfollowed by everyone (or the last follower's profile removed) →
@@ -231,6 +232,8 @@ count are in memory by design.
   every channel and playlist at least one profile follows (each once, however many
   follow it), runs the due playlist removals (Google), prunes the image cache, then runs the
   added steps (`add_step`): loading ffmpeg again (below) and the extensions'.
+- `telegram/worker.py: TelegramLoop` (only with `TELEGRAM_BOT_TOKEN`): long-polls `getUpdates` (50 s),
+  see "Send to car".
 - ffmpeg is loaded before the first play (`FfmpegTranscoder.warm_up`): its first start in a
   fresh container reads ~400 MB from disk (it links ~200 libraries), ~3 s (measured on a home server;
   ~0.07 s after that). `ffmpeg -version`, and the HDR one when there is one, runs in the background at server
@@ -341,6 +344,17 @@ count are in memory by design.
   (`public/manifest.webmanifest`) makes the app a share target (`GET /send?title&text&url`,
   YouTube puts the link in `text`); no service worker (Chrome ≥ 108 installs from the
   menu without one).
+  - **Telegram** (`app/telegram/`, docs/telegram.md; `TELEGRAM_BOT_TOKEN`, empty = no loop, no
+    card, `/api/telegram/*` 404): the first supported link in a message to the server's bot goes
+    through the same `Links.resolve` and `Inbox.send`. `POST /connect` hands out
+    `t.me/<bot>?start=<code>` (128 bits, once, 10 min, in memory, `codes.py`); `/start <code>`
+    binds the private chat to the profile (one each way), `/stop` or `/disconnect` unbinds it.
+    Groups and channels are ignored; 10 messages a minute per chat (`limits.py`). The link is
+    read again after the lookup, so nothing is written for a profile removed meanwhile. A
+    lookup is given up after 30 s without stopping it (someone else may wait for the same load).
+    No webhook. The offset moves on before a message is handled: one that breaks something isn't
+    asked for again. Its words are in `texts.py` (the reasons as on the Send page; an extension's
+    refusal is its English message). Replies are plain text, with no link preview.
   - Phone: `/send` (`tube-send-screen.tsx`, opened by the share target or with a pasted
     link): the video first (`/resolve`, 0.4 s after typing stops), with its
     source and part when it isn't YouTube's (`SourceBadge`), one big "Send to car", the link
@@ -1080,7 +1094,7 @@ sessions count as a friend's unless their Emby user id is in `PRIORITY_EMBY_USER
 revoked/unknown cookie, rejected Emby token, unauthenticated WS).
 `GET /api/auth/session` is always 200; a wrong pairing code from a signed-in phone is
 404; a wrong/expired/used invite is 404 (too many: 429); a valid friend device on an
-owner-only route is 404 (a valid credential isn't a wrong one); Google's refusals are 409/503 and YouTube's bot
+owner-only route is 404 (a valid credential isn't a wrong one); Google's refusals are 409/503, Telegram not answering is 503 and YouTube's bot
 check 503 (`youtube_blocked`); the frontend never retries 4xx. So users can ban on repeated 401/403 in their
 reverse proxy's log (`docs/reverse-proxy.md`) without the car banning itself. Keep
 all of this true.
@@ -1097,6 +1111,10 @@ account, `docs/google.md`) are credentials like the rest: the refresh token encr
 rest (`TOKEN_KEY`), access tokens in memory only, both sent only in the
 `Authorization` header or a POST body, never logged, put in a URL or returned to the
 frontend.
+**The Telegram bot's token** has to be in the path of Telegram's addresses (its API has no other
+way), so `telegram/adapter.py` lets no address out: httpx's errors are replaced by our own
+(`TelegramError`, with neither as context), and httpx logs at WARNING only. It never goes to the
+frontend; a connect code only in the answer to `POST /api/telegram/connect`.
 yt-dlp runs without YouTube cookies by design.
 
 ## Frontend rules
@@ -1168,6 +1186,10 @@ English first, then Chinese. A test checks the Chinese table has every key.
 - End to end against a real Jellyfin (Playwright; not in CI yet): Play → layer → frames
   → seek, quality, audio, subtitles, pause/resume → Back → resume point saved, no
   transcode left running.
+- Telegram (`tests/test_telegram.py`): a fake port behind the app and a mock transport under the
+  adapter, never a real call: codes (once, expired, wrong, another profile's), one chat per
+  profile, a removed profile, what is sent and every refusal, the limit, the loop's offset,
+  back-off and stop, and the token in no log line at DEBUG.
 - A bug fix comes with a regression test.
 
 ## Forbidden
@@ -1183,7 +1205,8 @@ English first, then Chinese. A test checks the Chinese table has every key.
 - YouTube cookies anywhere in this repo or its env. (The Google account of
   "Google playlists" is OAuth for the Data API, never cookies, and never used for
   playback or by yt-dlp.)
-- Any credential (API key, device/player cookie, Emby token, Google token) in a URL, browser storage
+- Any credential (API key, device/player cookie, Emby token, Google token; the Telegram bot's
+  token but for `telegram/adapter.py`) in a URL, browser storage
   beyond the tab-scoped hand-off, or a log line (the one exception: the first start's
   one-time setup code).
 - A 401/403 for "not signed in yet" (see the fail2ban contract), or for anything Google

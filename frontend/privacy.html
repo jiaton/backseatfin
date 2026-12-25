@@ -35,6 +35,7 @@
           <li><strong>Your profile:</strong> its name, watch history and where you stopped, followed channels and playlists, recent searches, and videos you sent to the car.</li>
           <li><strong>Your devices:</strong> the name you gave each one, its browser type, when it signed in and was last used, and a hash of its sign-in cookie.</li>
           <li><strong>If you connect Google:</strong> your YouTube channel’s id and name, an encrypted token that lets the server read and edit your playlists, the names and videos of the private playlists you follow here, and which videos it removed from your playlists (so you can undo it).</li>
+          <li><strong>If you connect Telegram:</strong> the ids of your chat with this server’s bot and of your Telegram account, and when you connected it. Your messages aren’t stored.</li>
           <li><strong>Technical logs:</strong> IP address, time, browser type and the address requested, used to keep the server running and secure. The words you search for are part of that address, and removing your profile doesn’t remove them from the logs.</li>
           <li><strong>Pictures:</strong> cover images and channel pictures are cached on this server’s disk (the newest 4000), shared by everyone who uses it and kept after a profile is removed.</li>
         </ul>
@@ -77,6 +78,14 @@
         </p>
         <p>Google’s own handling of data is described in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
 
+        <h2>Connecting Telegram (optional)</h2>
+        <p>
+          If the operator has set up a Telegram bot, you can connect a private chat with it and send it video links for
+          the car. What you send to the bot, and its answers with the video’s title, pass through Telegram and stay in
+          that chat there. This server reads each message only to find a link in it. Telegram’s own handling of data is
+          described in the <a href="https://telegram.org/privacy">Telegram Privacy Policy</a>.
+        </p>
+
         <h2>Emby and Jellyfin</h2>
         <p>
           Your films, account and progress there belong to that media server and follow its operator’s own policy. When
@@ -93,8 +102,9 @@
 
         <h2>How long data is kept, and how to delete it</h2>
         <ul>
-          <li><strong>Your profile’s data</strong> is kept until it is removed. Ask the operator to remove your profile: that deletes everything stored with it, including its devices and Google connection.</li>
+          <li><strong>Your profile’s data</strong> is kept until it is removed. Ask the operator to remove your profile: that deletes everything stored with it, including its devices and its Google and Telegram connections.</li>
           <li><strong>Google:</strong> Settings → Google account → Disconnect revokes the access at Google and deletes the token, the channel, your private playlists’ names and items, and the records of removed videos from this server at once. Otherwise those records are kept for at most 30 days, for Undo and “Up next”. Your channel’s name and your private playlists’ names and items are read again from YouTube regularly; if that keeps failing, they are deleted within 30 days of the last time it worked. You can also revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+          <li><strong>Telegram:</strong> Settings → Telegram → Disconnect, or /stop in the chat, deletes the connection at once. The messages in the chat are yours to delete in Telegram.</li>
           <li><strong>Logs and backups</strong> are kept for as long as the operator has set up. Ask them if you want to know.</li>
         </ul>
 
@@ -121,6 +131,7 @@
           <li><strong>你的档案：</strong>名称、观看记录和上次看到的位置、关注的频道和播放列表、最近的搜索，以及你发送到车上的视频。</li>
           <li><strong>你的设备：</strong>你给它起的名字、浏览器类型、登录时间和最近使用时间，以及登录 Cookie 的哈希值。</li>
           <li><strong>如果你连接了 Google：</strong>你的 YouTube 频道 ID 和名称、一个用于读取和编辑你的播放列表的加密令牌、你在这里关注的私享播放列表的名称和视频，以及从播放列表中移除过哪些视频（以便撤销）。</li>
+          <li><strong>如果你连接了 Telegram：</strong>你与这台服务器的机器人的对话 ID、你的 Telegram 账号 ID，以及连接时间。不保存你的消息。</li>
           <li><strong>技术日志：</strong>IP 地址、时间、浏览器类型和请求的网址，用于维持服务器的运行和安全。你搜索的词也在请求的网址里，移除档案不会把它们从日志中删除。</li>
           <li><strong>图片：</strong>封面图片和频道头像会缓存在这台服务器的磁盘上（保留最新的 4000 张），由所有使用者共用，档案被移除后仍会保留。</li>
         </ul>
@@ -149,6 +160,11 @@
         </p>
         <p>Google 自身如何处理数据，请见 <a href="https://policies.google.com/privacy">Google 隐私权政策</a>。</p>
 
+        <h2>连接 Telegram（可选）</h2>
+        <p>
+          如果运营者设置了 Telegram 机器人，你可以连接与它的私聊，把视频链接发给它，在车上观看。你发给机器人的内容，以及它带有视频标题的回复，都会经过 Telegram，并保留在 Telegram 的对话里。这台服务器读取每条消息，只是为了找出其中的链接。Telegram 自身如何处理数据，请见 <a href="https://telegram.org/privacy">Telegram 隐私政策</a>。
+        </p>
+
         <h2>Emby 和 Jellyfin</h2>
         <p>你在那里的影片、账号和观看进度属于相应的媒体服务器，适用其运营者自己的政策。当这台服务器为车载播放转换 Emby 影片时，会为此使用你的 Emby 会话，并且只保存在内存中。</p>
 
@@ -157,8 +173,9 @@
 
         <h2>数据保存多久，如何删除</h2>
         <ul>
-          <li><strong>档案中的数据</strong>会一直保存到被移除为止。你可以请运营者移除你的档案，这会删除其中保存的一切，包括设备和 Google 连接。</li>
+          <li><strong>档案中的数据</strong>会一直保存到被移除为止。你可以请运营者移除你的档案，这会删除其中保存的一切，包括设备以及 Google 和 Telegram 连接。</li>
           <li><strong>Google：</strong>在“设置 → Google 账号”中断开连接，会在 Google 撤销授权，并立即从这台服务器删除令牌、频道信息、你的私享播放列表的名称和内容，以及视频移除记录。除此之外，这些记录最多保留 30 天，用于撤销和播放器的“下一个”。频道名称以及私享播放列表的名称和内容会定期从 YouTube 重新读取；如果一直读取失败，会在最后一次成功读取后的 30 天内删除。你也可以在 <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> 撤销授权。</li>
+          <li><strong>Telegram：</strong>在“设置 → Telegram”中断开连接，或在对话中发送 /stop，会立即删除此连接。对话中的消息可由你在 Telegram 中自行删除。</li>
           <li><strong>日志和备份</strong>的保存时间由运营者设定，想了解可以向其询问。</li>
         </ul>
 

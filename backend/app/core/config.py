@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # https://<admin host>/api/google/callback, exactly as in the Google Cloud client.
     google_redirect_uri: str = ""
 
+    # The server's own Telegram bot: links sent to it go to the car (docs/telegram.md). Empty = off.
+    telegram_bot_token: str = ""
+
     # Encrypts the secrets stored in the DB (core/secrets.py; Google's refresh tokens): 32
     # bytes, urlsafe base64 (backseatfin-keygen).
     token_key: str = ""

@@ -1026,6 +1026,70 @@
         "title": "SubtitleStatusOut",
         "type": "object"
       },
+      "TelegramAccountOut": {
+        "properties": {
+          "linked_at": {
+            "format": "date-time",
+            "title": "Linked At",
+            "type": "string"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profile_id",
+          "linked_at"
+        ],
+        "title": "TelegramAccountOut",
+        "type": "object"
+      },
+      "TelegramConnectOut": {
+        "properties": {
+          "expires_in": {
+            "description": "Seconds the code works for",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "url": {
+            "description": "https://t.me/<bot>?start=<code>: connects the chat it's opened in, once",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_in"
+        ],
+        "title": "TelegramConnectOut",
+        "type": "object"
+      },
+      "TelegramStatusOut": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "linked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked At"
+          }
+        },
+        "required": [
+          "connected"
+        ],
+        "title": "TelegramStatusOut",
+        "type": "object"
+      },
       "TrackOut": {
         "properties": {
           "index": {
@@ -3250,6 +3314,91 @@
         "summary": "Create Invite",
         "tags": [
           "profiles"
+        ]
+      }
+    },
+    "/api/telegram/accounts": {
+      "get": {
+        "description": "The profiles that have a chat connected (the owner's Members).",
+        "operationId": "telegram_accounts_api_telegram_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TelegramAccountOut"
+                  },
+                  "title": "Response Telegram Accounts Api Telegram Accounts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Telegram Accounts",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/telegram/connect": {
+      "post": {
+        "description": "A link that connects a private chat to this profile: once, within 10 minutes.",
+        "operationId": "telegram_connect_api_telegram_connect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Telegram Connect",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/telegram/disconnect": {
+      "post": {
+        "description": "Links from this profile's chat no longer go to its cars. Idempotent.",
+        "operationId": "telegram_disconnect_api_telegram_disconnect_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Telegram Disconnect",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/telegram/status": {
+      "get": {
+        "description": "Whether this profile has a chat connected (404: the server has no bot).",
+        "operationId": "telegram_status_api_telegram_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Telegram Status",
+        "tags": [
+          "telegram"
         ]
       }
     },

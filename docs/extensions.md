@@ -154,7 +154,8 @@ class ExampleLinks:
 - **Refusing**: raise `NotAVideoError` for a page of yours that isn't a video (a channel, a
   list), and `LinkRefusedError(source, code, message)` for a video that can't be sent for a
   reason of your own. The phone shows your app half's words for the code (`inbox.refusal`); the
-  message is for whoever reads the API. Both are final: the Send button is off. A video found
+  message, in English, is for whoever reads the API, and what the Telegram bot answers
+  ([telegram.md](telegram.md)). Both are final: the Send button is off. A video found
   through another link of the text, or by another extension, still wins.
 - **Resuming**: the app asks for the resume point each time it reads the inbox, so the car
   goes on from where the profile stopped last, wherever that was:

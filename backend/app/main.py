@@ -11,13 +11,14 @@ from app.auth.routes import router as auth_router
 from sqlmodel import Session
 
 from app.auth import setup_codes
-from app.container import extension_host, feed_refresh_loop, subtitle_cache, transcoder
+from app.container import extension_host, feed_refresh_loop, subtitle_cache, telegram_loop, transcoder
 from app.core.config import settings
 from app.core.db import engine, init_db
 from app.emby.routes import router as emby_router
 from app.extensions import load_extensions
 from app.inbox.routes import router as inbox_router
 from app.stream.routes import router as stream_router
+from app.telegram.routes import router as telegram_router
 from app.tube.google_routes import router as google_router
 from app.tube.inbox_routes import router as tube_inbox_router
 from app.tube.library_routes import router as tube_library_router
@@ -26,7 +27,8 @@ from app.tube.ytdlp_version import log_versions
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("backseatfin")
-# httpx logs every request at INFO: YouTube's signed media URLs, with this server's address.
+# httpx logs every request at INFO: YouTube's signed media URLs, with this server's address, and
+# Telegram's, with the bot's token.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
@@ -79,12 +81,16 @@ async def lifespan(app: FastAPI):
     _first_start_code()
     subtitle_cache.prune()
     feed_refresh_loop.start()
+    if telegram_loop is not None:
+        telegram_loop.start()
     # Not left to the loop's first round, which refreshes every feed first.
     warm_up = asyncio.create_task(transcoder.warm_up(), name="load-ffmpeg")
     yield
     warm_up.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await warm_up
+    if telegram_loop is not None:
+        await telegram_loop.stop()
     await feed_refresh_loop.stop()
 
 
@@ -98,6 +104,7 @@ app.include_router(inbox_router)
 app.include_router(tube_inbox_router)  # its old addresses
 app.include_router(emby_router)
 app.include_router(google_router)
+app.include_router(telegram_router)
 
 
 @app.get("/health")

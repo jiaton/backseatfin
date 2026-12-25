@@ -8,6 +8,7 @@ import tempfile
 os.environ["API_KEY"] = "test-key"
 os.environ["DATABASE_PATH"] = os.path.join(tempfile.mkdtemp(), "import.db")
 os.environ["EMBY_API_KEY"] = ""
+os.environ["TELEGRAM_BOT_TOKEN"] = ""
 
 import pytest  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
@@ -16,6 +17,7 @@ from sqlmodel import Session, SQLModel, create_engine  # noqa: E402
 import app.auth.models  # noqa: E402,F401
 import app.core.migrations  # noqa: E402,F401
 import app.inbox.models  # noqa: E402,F401
+import app.telegram.models  # noqa: E402,F401
 import app.tube.models  # noqa: E402,F401
 
 

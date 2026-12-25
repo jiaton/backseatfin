@@ -81,7 +81,7 @@ class NotAVideoError(LinkError):
 
 class LinkRefusedError(LinkError):
     """A source's own reason: its app half words `code` (`inbox.refusal`). The message, in
-    English, is for whoever reads the API."""
+    English, is for whoever reads the API and for the Telegram bot's answer."""
 
     reason = "refused"
 

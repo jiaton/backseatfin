@@ -164,6 +164,7 @@ row are described in AGENTS.md ("Send to car"); this section is the backend.
   extension's own reason, with its `source` and `code`). YouTube's card comes
   from the cached video details. Kept per profile in `ProfileInbox` with all that the car
   draws (newest 10; sending a video again puts it back on top, banner included).
+- A link sent to the server's Telegram bot takes the same way ([telegram.md](telegram.md)).
 - `POST /api/inbox/resolve {url}`: the same lookup without sending, for the phone's preview.
 - `GET /api/inbox` → `{items, cursor}`, newest first (the home row). Each video's
   `position_seconds` is where the profile stopped, as of now.

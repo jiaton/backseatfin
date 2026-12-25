@@ -557,6 +557,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/telegram/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telegram Accounts
+         * @description The profiles that have a chat connected (the owner's Members).
+         */
+        get: operations["telegram_accounts_api_telegram_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telegram/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegram Connect
+         * @description A link that connects a private chat to this profile: once, within 10 minutes.
+         */
+        post: operations["telegram_connect_api_telegram_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telegram/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegram Disconnect
+         * @description Links from this profile's chat no longer go to its cars. Idempotent.
+         */
+        post: operations["telegram_disconnect_api_telegram_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telegram/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telegram Status
+         * @description Whether this profile has a chat connected (404: the server has no bot).
+         */
+        get: operations["telegram_status_api_telegram_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tube/channels/{channel_id}": {
         parameters: {
             query?: never;
@@ -1444,6 +1524,36 @@ export interface components {
              * @enum {string}
              */
             status: "ready" | "pending" | "failed";
+        };
+        /** TelegramAccountOut */
+        TelegramAccountOut: {
+            /**
+             * Linked At
+             * Format: date-time
+             */
+            linked_at: string;
+            /** Profile Id */
+            profile_id: number;
+        };
+        /** TelegramConnectOut */
+        TelegramConnectOut: {
+            /**
+             * Expires In
+             * @description Seconds the code works for
+             */
+            expires_in: number;
+            /**
+             * Url
+             * @description https://t.me/<bot>?start=<code>: connects the chat it's opened in, once
+             */
+            url: string;
+        };
+        /** TelegramStatusOut */
+        TelegramStatusOut: {
+            /** Connected */
+            connected: boolean;
+            /** Linked At */
+            linked_at?: string | null;
         };
         /** TrackOut */
         TrackOut: {
@@ -2732,6 +2842,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telegram_accounts_api_telegram_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramAccountOut"][];
+                };
+            };
+        };
+    };
+    telegram_connect_api_telegram_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramConnectOut"];
+                };
+            };
+        };
+    };
+    telegram_disconnect_api_telegram_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    telegram_status_api_telegram_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramStatusOut"];
                 };
             };
         };

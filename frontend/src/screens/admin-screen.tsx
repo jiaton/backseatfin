@@ -14,11 +14,13 @@ import { ExtensionCards } from '@/extensions/slots'
 import { useGoogleStatus } from '@/features/google/api/use-google'
 import { GoogleCard, GoogleReturnBanner } from '@/features/google/components/google-card'
 import { GoogleMemberLine } from '@/features/google/components/google-member'
+import { TelegramCard } from '@/features/telegram/components/telegram-card'
+import { TelegramMemberLine } from '@/features/telegram/components/telegram-member'
 import { FollowingCard } from '@/features/tube/components/following-card'
 import { useT } from '@/lib/i18n'
 
 /** Settings: whose profile this is (Switch profile), its Google account (when the server
- * has Google set up), the members (owner) or this profile's devices (a friend), what
+ * has Google set up), its Telegram chat (when the server has a bot), the members (owner) or this profile's devices (a friend), what
  * you follow, language, sign out. */
 export function AdminScreen() {
   const { t } = useT()
@@ -36,7 +38,8 @@ export function AdminScreen() {
       <GoogleReturnBanner />
       <ProfileSummaryCard />
       <GoogleCard />
-      {owner && <MembersCard extra={(id) => <GoogleMemberLine profileId={id} />} />}
+      <TelegramCard />
+      {owner && <MembersCard extra={(id) => <><GoogleMemberLine profileId={id} /><TelegramMemberLine profileId={id} /></>} />}
       <DevicesCard
         profileId={session?.profile_id ?? undefined}
         title={t('yourDevices')}

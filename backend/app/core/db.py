@@ -30,6 +30,7 @@ def init_db() -> None:
     # Import table modules so their metadata is registered before create_all.
     import app.auth.models  # noqa: F401
     import app.inbox.models  # noqa: F401
+    import app.telegram.models  # noqa: F401
     import app.tube.models  # noqa: F401
     from app.core import migrations
 
