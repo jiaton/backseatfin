@@ -30,7 +30,9 @@ log = logging.getLogger(__name__)
 
 # "/start <code>", also as "/start@the_bot <code>".
 _COMMAND = re.compile(r"/([a-z]+)(?:@\w+)?(?:\s+(\S+))?", re.IGNORECASE)
-# A link that hangs mustn't stop the other chats' messages.
+# A link that hangs is given up after this. The next poll waits for the whole batch, so one chat's
+# hanging links can hold everyone's next messages, for up to 10 (limits.py) times this. Accepted:
+# only a connected chat's links are looked up, and those are the household's own.
 LOOK_UP_S = 30.0
 
 
@@ -75,7 +77,8 @@ class TelegramBot:
     async def handle(self, updates: Sequence[Update]) -> None:
         """Each chat's messages in turn, the chats side by side. One that fails is logged and
         skipped. After a stop halfway all of them come again: sending a video twice only puts it
-        back on top."""
+        back on top. Accepted: "/stop" and then "/start <code>" in one such batch ends disconnected,
+        as the code was used the first time."""
         messages = sorted((u.message for u in updates if u.message), key=lambda m: m.chat_id)  # stable: a chat's stay in order
         await asyncio.gather(*(self._chat(list(own)) for _, own in groupby(messages, key=lambda m: m.chat_id)))
 
