@@ -5,21 +5,14 @@ from datetime import timedelta
 
 from sqlmodel import Session, col, delete, select
 
+from app.core.watched import is_finished
 from app.tube.models import PER_PROFILE, ProfileWatched, utcnow
 from app.tube.ports import VideoCard
 
-# Within this many seconds of the end a video counts as watched (credits, end screens),
-# but no earlier than its last tenth: a clip of 30 s would else be watched as it starts.
-FINISHED_TAIL_S = 30
-FINISHED_TAIL_SHARE = 0.1
 HISTORY_LIMIT = 200
 # "Continue watching": unfinished, past the first seconds, recent, not hidden.
 CONTINUE_MIN_S = 10
 CONTINUE_DAYS = 14
-
-
-def is_finished(position: float, duration: float | None) -> bool:
-    return bool(duration) and position >= duration - min(FINISHED_TAIL_S, duration * FINISHED_TAIL_SHARE)
 
 
 class TubeHistory:

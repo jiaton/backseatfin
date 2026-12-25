@@ -497,7 +497,7 @@ hand, with Undo.
   each only there, rows keep their place while on screen), then the link field and the rest.
   `needs_google` is a line leading to `/settings#google` (`google-line.tsx`); a `null` title
   reads "Private playlist" (`format.ts: playlistTitle`; the player's own i18n).
-- Remove after play: a video turning finished (`history.is_finished`, false → true,
+- Remove after play: a video turning finished (`core/watched.py: is_finished`, also for extensions, false → true,
   wherever it was played) queues a `PlaylistRemoval` for each of the profile's followed
   playlists with the switch on that hold it (`PlaylistItem`); the local row goes at once
   (and a pending removal keeps it out on re-reads). Run at once in a task, retried by

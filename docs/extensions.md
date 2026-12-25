@@ -488,7 +488,8 @@ The log says `extension example 0.1.0 loaded` at startup.
 Import only these. A change to them is in the release notes.
 
 - **Server**: `app.extensions`, `app.auth.deps`, `app.core.db`, `app.core.secrets`,
-  `app.core.types`, `app.core.image_hosts`, `app.inbox.ports`, `app.stream.ports`,
+  `app.core.types`, `app.core.image_hosts`, `app.core.watched` (`is_finished(position, duration)`:
+  whether a video counts as watched, as for YouTube's), `app.inbox.ports`, `app.stream.ports`,
   `app.stream.choice`.
 - **App**: `@/extensions/types`, `@/components/home-page` (`HomePage`),
   `@/components/section-chips` (`SectionChips`, `Section`), `@/components/source-switch`,
@@ -497,7 +498,8 @@ Import only these. A change to them is in the release notes.
   `ApiError` for a failed request (`unwrap` does): at a 401 the app checks whether it's still
   signed in.
 - **Player**: `@/player/source`, `@/player/engines/types`, `@/player/net`,
-  `@/player/quality`, `@/player/i18n` (`detectLang`, `Lang`), `@/player/api` (`HttpError`).
+  `@/player/quality`, `@/player/i18n` (`detectLang`, `Lang`), `@/player/api` (`HttpError`),
+  `@/player/list-end` (the types `ListEnd`, `ListRemoval`, `ListEndWords` and `EndedVideo`).
 
 Everything else can change in any release.
 
