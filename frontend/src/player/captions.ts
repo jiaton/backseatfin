@@ -53,7 +53,17 @@ export function parseSubtitles(text: string): Cue[] {
   return cues.sort((a, b) => a.start - b.start)
 }
 
-export function createCaptionLayer(now: () => number, timers = createTimers()) {
+/** The picture on the page: its box, and the picture's own size (0 while unknown). */
+export type PictureBox = { width: number; height: number; videoWidth: number; videoHeight: number }
+
+/** How high the black bar under the picture is: it's fitted into its box, in the middle. */
+export function barBelow({ width, height, videoWidth, videoHeight }: PictureBox): number {
+  if (!width || !videoWidth || !videoHeight) return 0
+  return Math.max(0, Math.round((height - (width * videoHeight) / videoWidth) / 2))
+}
+
+/** `picture`: the captions stay on it, not in the black bar below. */
+export function createCaptionLayer(now: () => number, timers = createTimers(), picture?: () => PictureBox) {
   const el = document.createElement('p')
   el.className = 'cm-captions'
   el.hidden = true
@@ -63,6 +73,9 @@ export function createCaptionLayer(now: () => number, timers = createTimers()) {
     const text = activeText(cues, now())
     if (el.textContent !== text) el.textContent = text
     el.hidden = !text
+    if (!text || !picture) return
+    const below = `${barBelow(picture())}px`
+    if (el.style.getPropertyValue('--cm-below') !== below) el.style.setProperty('--cm-below', below)
   }
   const start = () => {
     stop()

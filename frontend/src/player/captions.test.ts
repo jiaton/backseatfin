@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 
-import { activeText, createCaptionLayer, loadCaptionLang, parseSubtitles, saveCaptionLang } from './captions'
+import { activeText, barBelow, createCaptionLayer, loadCaptionLang, parseSubtitles, saveCaptionLang } from './captions'
 
 const cues = [
   { start: 1, end: 3, text: 'Good morning' },
@@ -65,5 +65,25 @@ it('adds cues as the stream brings them, each once', () => {
   expect(layer.el.textContent).toBe('b')
   layer.clear()
   expect(layer.el.hidden).toBe(true)
+  vi.useRealTimers()
+})
+
+it('knows how high the black bar under the picture is', () => {
+  const car = { width: 804, height: 638 }
+  expect(barBelow({ ...car, videoWidth: 1280, videoHeight: 720 })).toBe(93)
+  expect(barBelow({ ...car, videoWidth: 0, videoHeight: 0 })).toBe(0) // not known yet
+  expect(barBelow({ width: 1306, height: 600, videoWidth: 1280, videoHeight: 720 })).toBe(0) // bars at the sides
+})
+
+it('keeps the captions on the picture as its size becomes known', () => {
+  vi.useFakeTimers()
+  const size = { width: 804, height: 638, videoWidth: 0, videoHeight: 0 }
+  const layer = createCaptionLayer(() => 1, undefined, () => size)
+  layer.show([{ start: 0, end: 5, text: 'a' }])
+  expect(layer.el.style.getPropertyValue('--cm-below')).toBe('0px')
+  Object.assign(size, { videoWidth: 1920, videoHeight: 1080 })
+  vi.advanceTimersByTime(200)
+  expect(layer.el.style.getPropertyValue('--cm-below')).toBe('93px')
+  layer.clear()
   vi.useRealTimers()
 })

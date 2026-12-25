@@ -243,7 +243,10 @@ export function mountPlayer(source: PlaybackSource, params: PlayerParams, opts: 
   const loadingBox = h('div', { class: 'cm-loading', role: 'status', hidden: '' }, loadingStage, loadingDetail)
 
   const timers = createTimers()
-  const captionLayer = createCaptionLayer(() => video.currentTime, timers)
+  const captionLayer = createCaptionLayer(() => video.currentTime, timers, () => {
+    const { width, height } = video.getBoundingClientRect()
+    return { width, height, videoWidth: video.videoWidth, videoHeight: video.videoHeight }
+  })
   const upNext = createUpNext(timers)
   const flash = createSeekFlash() // seeks from the car's own buttons
   document.body.replaceChildren(controller, captionLayer.el, flash.el, status, loadingBox, subChip, unlock, qualityHint, errorPanel, statsPanel, upNext.el, sheetBackdrop, sheet)

@@ -528,11 +528,17 @@ car-video {
 
 .cm-captions {
   position: fixed;
-  left: 50%;
-  bottom: 12%;
+  /* From edge to edge, or a line gets half the screen at most before it wraps. */
+  right: 0;
+  left: 0;
+  /* On the picture (--cm-below: the black bar under it), and above the controls whether they
+     show or not, so that it doesn't move when they come. */
+  bottom: max(12%, var(--cm-target) + 28px, var(--cm-below, 0px) + 8px);
   z-index: 1;
+  box-sizing: border-box;
+  width: fit-content;
   max-width: 86vw;
-  margin: 0;
+  margin: 0 auto;
   padding: 4px 14px;
   border-radius: 8px;
   background: var(--cm-scrim);
@@ -541,7 +547,6 @@ car-video {
   line-height: 1.3;
   text-align: center;
   white-space: pre-line;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 
