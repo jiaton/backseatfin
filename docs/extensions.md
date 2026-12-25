@@ -302,16 +302,21 @@ export const playerSources: ExtensionModule['playerSources'] = [
     changes with the window, the picture's size, or when many rows of captions reach up into it
     (then it stays that much smaller). `height` is 0 while there's no room.
   - **The clock** is the video's: `play` and `pause` say when it runs and stands (paused, waiting for
-    data, the end), `seek` when it jumped, `ended` at the end. Work out what to draw from the time
+    data, the end), `seek` when it jumped, `ended` at the end. A jump back in time comes only as `seek`. Work out what to draw from the time
     you're given, not from a clock of your own, and it's right after every pause and jump. A CSS
     animation runs on by itself: pause it in `pause`.
   - **`start`** is called when the switch is on and the first picture is there, and again after the
-    switch was off or the browser brought the page back. **`stop`** ends it: the switch, the way
+    switch was off or the browser brought the page back. It always comes before the first `play`:
+    `playing()` is false in it. **`stop`** ends it: the switch, the way
     back, the next video, the page going away. Timers from `stage.timers` stop by themselves and
     the box is emptied; close and remove everything else.
   - **It's drawn in a car's browser, next to the video's decoding**: keep `tick` short, move things
     with `transform` only, and don't measure the page in it. Ask your server ahead of time, not in
-    `tick`. If it throws, it's removed until the page is loaded again, and the video plays on.
+    `tick`.
+  - **If it throws**, also in a timer from `stage.timers`, it's removed and the video plays on. It
+    starts again when the viewer switches it off and on, when the browser brings the page back, or
+    with the next page. Errors in your own promises and listeners can't be caught here: handle
+    them yourself.
 
 - **The list it was played from**: a `PlaybackSource` with `listEnd` offers, at the end, what
   YouTube's player does for the viewer's own playlists: "Remove from Example folder & play next",

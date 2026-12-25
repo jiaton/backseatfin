@@ -38,7 +38,7 @@ it.each<[string, BandInput, number[]]>([
 /** A layer over a made-up player whose state the test sets. */
 function setup({ over = {}, on = true, start = true }: { over?: Partial<Overlay>; on?: boolean; start?: boolean } = {}) {
   if (on) localStorage.setItem('example:x', '1')
-  const video = Object.assign(new EventTarget(), { paused: true, readyState: 1, currentTime: 0, buffering: false, videoWidth: 0, videoHeight: 0 })
+  const video = Object.assign(new EventTarget(), { paused: true, ended: false, readyState: 1, currentTime: 0, buffering: false, videoWidth: 0, videoHeight: 0 })
   const controller = document.createElement('div')
   const where: Omit<BandInput, 'videoWidth' | 'videoHeight'> = { ...CAR }
   const run = { tick: vi.fn(), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), ended: vi.fn(), resize: vi.fn(), controls: vi.fn(), changed: vi.fn(), stop: vi.fn() }
@@ -206,6 +206,49 @@ it.each(['start', 'tick', 'seek', 'stop'] as const)('one that fails in %s goes, 
   expect(log).toHaveBeenCalledOnce()
   expect(s.layer.el.hidden).toBe(true)
   expect(s.frames(1000)).toBe(0)
+})
+
+it.each<[string, (s: ReturnType<typeof setup>) => void]>([
+  ['another picture size', (s) => Object.assign(s.video, { videoWidth: 1920, videoHeight: 804 })],
+  ['captions that reach up', (s) => (s.where.captions = 200)],
+])('one that fails in resize (%s) is not started again', (_, change) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const s = setup()
+  s.run.resize.mockImplementation(() => { throw new Error('x') })
+  s.playing()
+  change(s)
+  s.send('timeupdate', 'timeupdate')
+  expect(log).toHaveBeenCalledOnce()
+  expect(s.begin).toHaveBeenCalledOnce()
+  expect(s.run.stop).toHaveBeenCalledOnce()
+  expect(s.layer.el.hidden).toBe(true)
+  expect(s.frames(1000)).toBe(0)
+  s.layer.switch(false)
+  s.layer.switch(true) // a new try
+  expect(s.begin).toHaveBeenCalledTimes(2)
+})
+
+it.each(['every', 'after'] as const)('one whose own timer fails (%s) goes too', (kind) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const s = setup()
+  s.playing()
+  s.stage().timers[kind](100, () => { throw new Error('x') })
+  vi.advanceTimersByTime(1000)
+  expect(log).toHaveBeenCalledOnce()
+  expect(s.run.stop).toHaveBeenCalledOnce()
+  expect(s.frames(1000)).toBe(0)
+})
+
+it('switched on after the end, it hears of the new start', () => {
+  const s = setup({ on: false })
+  s.playing()
+  Object.assign(s.video, { paused: true, ended: true, currentTime: 600 })
+  s.send('pause', 'ended')
+  s.layer.switch(true)
+  expect(s.begin).toHaveBeenCalledOnce()
+  Object.assign(s.video, { ended: false, currentTime: 0 })
+  s.playing()
+  expect(s.run.seek.mock.calls).toEqual([[0]])
 })
 
 it('the switch and the choices are remembered; an unknown value is the initial one', () => {

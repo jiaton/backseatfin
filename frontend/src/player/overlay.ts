@@ -108,7 +108,7 @@ export function bandOf({ box, videoWidth, videoHeight, topBar, buttons, captions
 
 /** The player element, as far as it's needed here. */
 export type OverlayVideo = EventTarget &
-  Pick<HTMLMediaElement, 'paused' | 'readyState' | 'currentTime'> & { buffering: boolean; videoWidth: number; videoHeight: number }
+  Pick<HTMLMediaElement, 'paused' | 'ended' | 'readyState' | 'currentTime'> & { buffering: boolean; videoWidth: number; videoHeight: number }
 
 export interface OverlayPage {
   video: OverlayVideo
@@ -228,6 +228,7 @@ export function createOverlayLayer(overlay: Overlay, { video, controller, lang, 
       if (changed || top < captions) {
         captions = top
         place()
+        if (heard.signal.aborted) return // it failed in `resize`: it stays away
       }
       if (!run) {
         guarded(() => {
@@ -250,14 +251,17 @@ export function createOverlayLayer(overlay: Overlay, { video, controller, lang, 
       time: () => video.currentTime,
       playing: () => playing,
       controls: () => shown,
-      timers: { every: timers.every, after: timers.after },
+      timers: {
+        every: (ms, call) => timers.every(ms, () => guarded(call)),
+        after: (ms, call) => timers.after(ms, () => guarded(call)),
+      },
     }
 
     const watcher = new MutationObserver(controls)
     watcher.observe(controller, { attributes: true, attributeFilter: ['userinactive'] })
     const listen = (to: EventTarget, type: string, heed: () => void) => to.addEventListener(type, heed, { signal: heard.signal })
     let jumped = false
-    let over = false
+    let over = video.ended
     listen(video, 'seeking', () => (jumped = true)) // the new time comes with the next timeupdate
     listen(video, 'timeupdate', () => {
       look()
