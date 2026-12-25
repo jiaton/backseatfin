@@ -1,4 +1,5 @@
 import { CheckCheck, ListChecks, ListMinus, LoaderCircle, Undo2 } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
@@ -9,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { removedCount, summarize, toPutBack } from './batch'
 import type { Outcome, RemoveSeveral } from './use-remove-several'
 import { errorText, type ListWords, reasonOf, type Reasons, withWords } from './words'
+import { WRAPS } from './wraps'
 
 /** The page's own buttons for it (only where the viewer can change the list). */
 export function RemoveSeveralButtons({ several }: { several: RemoveSeveral }) {
@@ -31,7 +33,9 @@ export function RemoveSeveralButtons({ several }: { several: RemoveSeveral }) {
 }
 
 /** Everything else: the question, and at the bottom of the screen what came of the last
- * batch (with its Undo, as long as the page is open) above the bar for choosing. */
+ * batch (with its Undo, as long as the page is open) above the bar for choosing. The last
+ * thing on the page: it leaves room for what it covers, so that the last videos can be
+ * scrolled up from under it. */
 export function RemoveSeveralPanel({ several, playlist, note, reasons, words }: {
   several: RemoveSeveral
   /** The list's name. */
@@ -43,10 +47,20 @@ export function RemoveSeveralPanel({ several, playlist, note, reasons, words }: 
   words?: ListWords
 }) {
   const { asking, outcome, running, selecting } = several
+  const covers = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => {
+    if (!covers.current || typeof ResizeObserver === 'undefined') return // jsdom
+    const el = covers.current
+    const sizes = new ResizeObserver(() => setHeight(el.offsetHeight))
+    sizes.observe(el)
+    return () => sizes.disconnect()
+  }, [])
   return (
     <>
       {asking && <ConfirmSheet several={several} playlist={playlist} note={note} />}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3">
+      <div aria-hidden data-slot="removal-room" className="min-h-35 shrink-0" style={{ height }} />
+      <div ref={covers} className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3">
         {outcome && !running && <Notice outcome={outcome} playlist={playlist} reasons={reasons} words={words} onUndo={several.undo} />}
         {selecting || running ? <Bar several={several} words={words} /> : outcome && <div className="h-3" />}
       </div>
@@ -77,8 +91,8 @@ function ConfirmSheet({ several, playlist, note }: { several: RemoveSeveral; pla
   )
 }
 
-/** On a phone a second row, for the ones that don't fit; a text wider than the screen wraps. */
-const FITS = 'h-auto min-h-14 max-w-full py-2 whitespace-normal max-sm:gap-1.5 max-sm:px-4 max-sm:text-base'
+/** On a phone a second row, for the ones that don't fit. */
+const FITS = cn(WRAPS, 'max-sm:gap-1.5 max-sm:px-4 max-sm:text-base')
 
 function Bar({ several, words }: { several: RemoveSeveral; words?: ListWords }) {
   const t = withWords(useT().t, words)

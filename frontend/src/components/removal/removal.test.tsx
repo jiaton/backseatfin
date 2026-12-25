@@ -376,3 +376,30 @@ it('the choosing bar takes a second row where its buttons do not fit', () => {
   expect(cancel.parentElement!.className).toContain('flex-wrap')
   for (const b of within(cancel.parentElement!).getAllByRole('button')) expect(b.className).toContain('max-w-full')
 })
+
+it('the panel leaves as much room at the end of the page as it covers', () => {
+  let resized = () => {}
+  vi.stubGlobal('ResizeObserver', class { constructor(run: () => void) { resized = run } observe() {} disconnect() {} })
+  const covers = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(209)
+  try {
+    const { container } = show()
+    act(() => resized())
+    const room = container.querySelector<HTMLElement>('[data-slot=removal-room]')!
+    expect(room.style.height).toBe('209px')
+    covers.mockReturnValue(81)
+    act(() => resized())
+    expect(room.style.height).toBe('81px')
+  } finally {
+    covers.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('one video: a long list name wraps in the button', () => {
+  const name = 'A very long name for a list that is wider than any phone'
+  show(<RemoveOne playlist={name} reasons={reasons} remove={async () => ({})} undo={async () => {}} reread={reread} />)
+  const { className } = screen.getByRole('button', { name: `Remove from ${name}` })
+  expect(className).toContain('max-w-full')
+  expect(className).toContain('whitespace-normal')
+  expect(className).not.toContain('whitespace-nowrap')
+})

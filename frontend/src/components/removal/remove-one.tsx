@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n'
 
 import { UndoToast } from './undo-toast'
 import { errorText, isLost, type ListWords, reasonOf, type Reasons, withWords } from './words'
+import { WRAPS } from './wraps'
 
 /** On a video's page opened from a list the viewer can change: "Remove from <playlist>" (asks
  * once), then Undo for a few seconds. `R` is what the source's `remove` answers and its `undo`
@@ -75,7 +76,7 @@ export function RemoveOne<R>({ playlist, note, reasons, words, remove, undo, rer
   return (
     <>
       {!removal && (
-        <Button size="car" variant="secondary" disabled={removing.isPending} onClick={() => setConfirming(true)}>
+        <Button size="car" variant="secondary" className={WRAPS} disabled={removing.isPending} onClick={() => setConfirming(true)}>
           <ListMinus aria-hidden />
           {t('removeFrom', { playlist })}
         </Button>

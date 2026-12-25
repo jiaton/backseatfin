@@ -311,7 +311,8 @@ const several = useRemoveSeveral({
 
 - **`RemoveSeveralButtons`** ("Select", "Remove watched (N)"), a **`SelectRow`** per video while
   `several.selecting`, and **`RemoveSeveralPanel`** (the question, the bar and the notice at the
-  bottom of the screen: leave room there, `pb-40`).
+  bottom of the screen). Put the panel last on the page: it leaves room there for as much as it
+  covers, so the page needs no padding for it.
 - **What it returns**: your screen uses `selecting`, `chosen`, `watched`, `running` (not null: rows
   are disabled) and `toggle`. The rest is for the buttons and the panel only, and can change.
 - **At most 50 at once** (`MAX_BATCH`); the page says how many are left for another time.

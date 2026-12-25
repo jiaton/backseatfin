@@ -34,8 +34,7 @@ function Playlist({ page }: { page: PlaylistPage }) {
   const name = playlistTitle(t, playlist)
   const list = `playlist:${playlist.id}`
   return (
-    // Room at the bottom so the last videos can scroll up from under the panel.
-    <div className={cn('flex max-w-5xl flex-col gap-5', owned && 'pb-40')}>
+    <div className="flex max-w-5xl flex-col gap-5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <div className={cn('min-w-0 flex-1', owned && 'basis-full')}>
           <h1 className="text-2xl font-semibold">{name}</h1>
