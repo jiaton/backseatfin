@@ -133,7 +133,8 @@ export function useRemoveSeveral<V extends { id: string }, B extends Batch>(sour
 
     // For RemoveSeveralButtons and RemoveSeveralPanel only (these can change):
     asking,
-    outcome,
+    // Followed until it was over: from then on it's the list as it is now.
+    outcome: over && outcome?.kind === 'error' ? { ...outcome, lost: 'reread' as const } : outcome,
     start: () => setSelected([]),
     cancel: () => setSelected(null),
     // Most recently watched first, so those go first when there are more than one batch.

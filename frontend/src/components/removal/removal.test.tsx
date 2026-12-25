@@ -239,6 +239,8 @@ it('no answer, with progress: followed until it is over, then read again', async
   expect(reread).not.toHaveBeenCalled()
   ask.mockResolvedValue(null)
   await waitFor(() => expect(reread).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  expect(screen.getByRole('alert').textContent).toContain('This is the list as it is now.')
+  expect(screen.getByRole('alert').textContent).not.toContain('still be working')
 })
 
 it('one video: asks, removes, and Undo gets the answer back', async () => {
