@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -298,6 +299,42 @@ it.each([
   tap('Undo')
   expect(await said()).toContain('may still be working on it')
   await followed([1, 2, 3, 4, 5])
+}, 15_000)
+
+it.each(['nothing answers', 'the browser says it is offline'])('an outage takes the progress with it (%s): asked on once it is back, then the page is read again', async (how) => {
+  let out = false
+  const offline = how !== 'nothing answers'
+  server.use(
+    http.get('*/api/tube/playlists/:id/batch', () => {
+      if (out) return HttpResponse.error()
+      progressReads++
+      return HttpResponse.json(progress)
+    }),
+  )
+  onRemove = () => {
+    out = true
+    if (offline) onlineManager.setOnline(false)
+    return HttpResponse.error()
+  }
+  try {
+    await show()
+    tap(/Remove watched/)
+    confirm()
+    expect((await screen.findByRole('alert')).textContent).toContain('may still be working on it')
+    await new Promise((r) => setTimeout(r, 1200)) // asked in vain meanwhile
+    expect(titles()).toHaveLength(5)
+    out = false // back, and the batch still runs
+    if (offline) onlineManager.setOnline(true)
+    const before = progressReads
+    await waitFor(() => expect(progressReads).toBeGreaterThan(before), { timeout: 3000 })
+    expect(screen.getByRole('alert').textContent).toContain('may still be working on it')
+    page.videos = [1, 3, 5].map(video) as PlaylistPage['videos']
+    progress = null
+    await waitFor(() => expect(titles()).toEqual(['Video 1', 'Video 3', 'Video 5']), { timeout: 3000 })
+    expect(screen.getByRole('alert').textContent).toContain('This is the list as it is now.')
+  } finally {
+    onlineManager.setOnline(true)
+  }
 }, 15_000)
 
 it('the Undo is gone with the page', async () => {
