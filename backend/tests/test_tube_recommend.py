@@ -114,3 +114,19 @@ def test_a_failing_search_is_logged_without_its_words(tmp_path, session_factory,
         assert asyncio.run(rec.recommendations(s, 1)) == []
     assert "recommend: a search failed: TubeUnavailableError" in caplog.text
     assert "private" not in caplog.text
+
+
+def test_a_failing_channel_is_logged_without_which(tmp_path, session_factory, caplog):
+    src = FakeSource()
+
+    def fails(*_):
+        raise TubeUnavailableError(f"[youtube:tab] {UCX}: gone")
+
+    src.channel = fails
+    rec = Recommender(TubeService(src, FakeWeb(), tmp_path, ImageHosts()))
+    with session_factory() as s, caplog.at_level(logging.INFO):
+        s.add(ProfileWatched(profile_id=1, video_id="o" * 11, title="once", channel_id=UCX))
+        s.commit()
+        assert asyncio.run(rec.recommendations(s, 1)) == []
+    assert "recommend: a channel failed: TubeUnavailableError" in caplog.text
+    assert UCX not in caplog.text

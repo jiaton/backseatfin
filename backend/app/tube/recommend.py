@@ -157,7 +157,8 @@ class Recommender:
         try:
             return (await self._tube.channel(channel_id)).videos[start:end]
         except (TubeUnavailableError, InvalidIdError) as e:
-            log.info("recommend: channel %s: %s", channel_id, e)
+            # Neither the channel nor the message, which can name it: what is watched is personal.
+            log.info("recommend: a channel failed: %s", type(e).__name__)
             return []
 
     async def _search(self, query: str) -> list[VideoCard]:
