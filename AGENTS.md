@@ -345,10 +345,11 @@ count are in memory by design.
   YouTube puts the link in `text`); no service worker (Chrome ≥ 108 installs from the
   menu without one).
   - **Telegram** (`app/telegram/`, docs/telegram.md; `TELEGRAM_BOT_TOKEN`, empty = no loop, no
-    card, `/api/telegram/*` 404): the first supported link in a message to the server's bot goes
+    card, `/api/telegram/*` 404 but for `status`: `available: false`): the first supported link in a message to the server's bot goes
     through the same `Links.resolve` and `Inbox.send`. `POST /connect` hands out
     `t.me/<bot>?start=<code>` (128 bits, once, 10 min, in memory, `codes.py`); `/start <code>`
-    binds the private chat to the profile (one each way), `/stop` or `/disconnect` unbinds it.
+    binds the private chat to the profile (one each way), `/stop` or `/disconnect` unbinds it, and
+    so does the owner's `DELETE /api/profiles/{id}/telegram` (Members).
     Groups and channels are ignored; 10 messages a minute per chat (`limits.py`). The link is
     read again after the lookup, so nothing is written for a profile removed meanwhile. A
     lookup is given up after 30 s without stopping it (someone else may wait for the same load).

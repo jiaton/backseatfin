@@ -1067,6 +1067,11 @@
       },
       "TelegramStatusOut": {
         "properties": {
+          "available": {
+            "description": "The server has a bot",
+            "title": "Available",
+            "type": "boolean"
+          },
           "connected": {
             "title": "Connected",
             "type": "boolean"
@@ -1085,6 +1090,7 @@
           }
         },
         "required": [
+          "available",
           "connected"
         ],
         "title": "TelegramStatusOut",
@@ -3317,6 +3323,42 @@
         ]
       }
     },
+    "/api/profiles/{profile_id}/telegram": {
+      "delete": {
+        "description": "Disconnect a profile's chat (the owner's only); it connects again itself.",
+        "operationId": "telegram_disconnect_profile_api_profiles__profile_id__telegram_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Telegram Disconnect Profile",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
     "/api/telegram/accounts": {
       "get": {
         "description": "The profiles that have a chat connected (the owner's Members).",
@@ -3382,7 +3424,7 @@
     },
     "/api/telegram/status": {
       "get": {
-        "description": "Whether this profile has a chat connected (404: the server has no bot).",
+        "description": "Whether this profile has a chat connected (available: false = the server has no bot).",
         "operationId": "telegram_status_api_telegram_status_get",
         "responses": {
           "200": {

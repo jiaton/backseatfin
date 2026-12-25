@@ -7,6 +7,7 @@ import { QrCode } from '@/components/ui/qr-code'
 import { useT } from '@/lib/i18n'
 
 import { useConnectTelegram, useDisconnectTelegram, useRefreshAccounts, useTelegramStatus } from '../api/use-telegram'
+import { shortDate } from '../lib/format'
 
 /** Settings: connect a private Telegram chat to this profile, so that links sent to the
  * server's bot go to its cars. Hidden when the server has no bot. The one-time link opens
@@ -31,7 +32,7 @@ export function TelegramCard() {
     reset() // used: not shown again after a Disconnect
     void refreshAccounts()
   }, [connected, link, reset, refreshAccounts])
-  if (!status) return null
+  if (!status?.available) return null
   const error = connect.error ?? disconnect.error
   return (
     <Card>
@@ -47,7 +48,7 @@ export function TelegramCard() {
             <div className="min-w-0 flex-1 basis-48">
               <p className="text-base font-medium">{t('telegramConnected')}</p>
               <p className="text-sm text-muted-foreground">
-                {t('telegramSince', { date: new Date(status.linked_at!).toLocaleDateString(lang, { month: 'short', day: 'numeric' }) })}
+                {t('telegramSince', { date: shortDate(status.linked_at, lang) })}
               </p>
             </div>
             <Button size="car" variant="secondary" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>

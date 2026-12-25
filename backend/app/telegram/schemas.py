@@ -4,6 +4,7 @@ from app.core.types import UtcDatetime
 
 
 class TelegramStatusOut(BaseModel):
+    available: bool = Field(description="The server has a bot")
     connected: bool
     linked_at: UtcDatetime | None = None
 

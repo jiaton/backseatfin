@@ -557,6 +557,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profiles/{profile_id}/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Telegram Disconnect Profile
+         * @description Disconnect a profile's chat (the owner's only); it connects again itself.
+         */
+        delete: operations["telegram_disconnect_profile_api_profiles__profile_id__telegram_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/telegram/accounts": {
         parameters: {
             query?: never;
@@ -626,7 +646,7 @@ export interface paths {
         };
         /**
          * Telegram Status
-         * @description Whether this profile has a chat connected (404: the server has no bot).
+         * @description Whether this profile has a chat connected (available: false = the server has no bot).
          */
         get: operations["telegram_status_api_telegram_status_get"];
         put?: never;
@@ -1550,6 +1570,11 @@ export interface components {
         };
         /** TelegramStatusOut */
         TelegramStatusOut: {
+            /**
+             * Available
+             * @description The server has a bot
+             */
+            available: boolean;
             /** Connected */
             connected: boolean;
             /** Linked At */
@@ -2818,6 +2843,35 @@ export interface operations {
         };
     };
     cancel_invite_api_profiles__profile_id__invites_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telegram_disconnect_profile_api_profiles__profile_id__telegram_delete: {
         parameters: {
             query?: never;
             header?: never;

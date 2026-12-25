@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { createWrapper } from '@/test/render'
 
 import { TelegramCard } from './telegram-card'
-import { TelegramMemberLine } from './telegram-member'
+import { TelegramMemberCard, TelegramMemberLine } from './telegram-member'
 
 const URL = 'https://t.me/example_bot?start=made-up_code'
 let available = true
@@ -17,8 +17,7 @@ const calls: string[] = []
 const server = setupServer(
   http.get('*/api/telegram/status', () => {
     calls.push('status')
-    if (!available) return HttpResponse.json({ detail: 'not set up' }, { status: 404 })
-    return HttpResponse.json({ connected: linkedAt !== null, linked_at: linkedAt })
+    return HttpResponse.json({ available, connected: linkedAt !== null, linked_at: linkedAt })
   }),
   http.post('*/api/telegram/connect', () => {
     calls.push('connect')
@@ -27,6 +26,11 @@ const server = setupServer(
   }),
   http.post('*/api/telegram/disconnect', () => {
     calls.push('disconnect')
+    linkedAt = null
+    return new HttpResponse(null, { status: 204 })
+  }),
+  http.delete('*/api/profiles/:id/telegram', ({ params }) => {
+    calls.push(`disconnect ${params.id}`)
     linkedAt = null
     return new HttpResponse(null, { status: 204 })
   }),
@@ -83,6 +87,20 @@ it('hands out the link and its QR, notices when the chat is connected, and disco
   fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
   expect(await screen.findByRole('button', { name: 'Connect Telegram' })).toBeTruthy() // not the used link
   expect(calls.filter((c) => c === 'connect')).toHaveLength(1)
+})
+
+it('a member’s page: the owner disconnects their chat after a confirm', async () => {
+  linkedAt = '2026-12-01T10:00:00Z'
+  show(<><TelegramMemberCard profileId={2} name="Sam" /><div data-testid="jo"><TelegramMemberCard profileId={3} name="Jo" /></div></>)
+  expect(await screen.findByText(/Since Dec 1 .* go to Sam’s car/)).toBeTruthy()
+  expect(screen.getByTestId('jo').innerHTML).toBe('') // not connected
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+  const sheet = screen.getByRole('dialog', { name: 'Disconnect Telegram?' })
+  expect(sheet.textContent).toContain('Links from Sam’s chat no longer go to their car.')
+  expect(calls).not.toContain('disconnect 2')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Disconnect' }))
+  await waitFor(() => expect(screen.queryByText('Telegram connected')).toBeNull())
+  expect(calls).toContain('disconnect 2')
 })
 
 it('takes an expired link away and offers a new one', async () => {

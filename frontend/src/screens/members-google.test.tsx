@@ -27,6 +27,7 @@ const server = setupServer(
     ]),
   ),
   http.get('*/api/auth/devices', () => HttpResponse.json([])),
+  http.get('*/api/telegram/status', () => HttpResponse.json({ available: false, connected: false })),
   http.get('*/api/google/status', () => HttpResponse.json({ available, connected: false, needs_reconnect: false })),
   http.get('*/api/google/accounts', () => {
     calls.push('accounts')

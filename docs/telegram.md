@@ -36,7 +36,7 @@ programs reading the same bot take each other's messages.
   one.
 - Whoever opens the link first is connected, so don't pass it on.
 - `/stop` in the chat, or **Settings → Telegram → Disconnect**, ends it. The owner sees in
-  **Members** which profiles are connected; removing a profile removes its connection.
+  **Members** which profiles are connected, and can disconnect one on its page; removing a profile removes its connection.
 
 ## Send
 

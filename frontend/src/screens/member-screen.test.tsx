@@ -16,6 +16,7 @@ const server = setupServer(
     HttpResponse.json({ authenticated: true, via: 'device', device_id: 1, profile_id: 1, profile_name: 'Alex', is_owner: true }),
   ),
   http.get('*/api/profiles', () => HttpResponse.json(profiles)),
+  http.get('*/api/telegram/status', () => HttpResponse.json({ available: false, connected: false })),
   http.get('*/api/auth/devices', () =>
     HttpResponse.json([
       { id: 1, name: 'Alex phone', user_agent: '', created_at: '2026-11-01T00:00:00Z', last_seen_at: '2026-11-30T00:00:00Z', revoked_at: null, profile_id: 1 },

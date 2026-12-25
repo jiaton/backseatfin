@@ -105,7 +105,7 @@ def _status(client) -> bool:
 
 
 def test_a_code_connects_the_chat_to_its_profile_once(bot, session_factory, owner):
-    assert bot.client.get("/api/telegram/status").json() == {"connected": False, "linked_at": None}
+    assert bot.client.get("/api/telegram/status").json() == {"available": True, "connected": False, "linked_at": None}
     r = bot.client.post("/api/telegram/connect").json()
     assert r["expires_in"] == 600
     code = r["url"].removeprefix("https://t.me/example_bot?start=")
@@ -173,6 +173,22 @@ def test_disconnecting_from_the_chat_or_from_settings(bot):
     assert _inbox(bot.client) == []
 
 
+def test_the_owner_disconnects_a_profiles_chat_and_a_friend_cant(bot):
+    phone, sam = add_friend(bot.client)
+    mine = bot.client.get("/api/auth/session").json()["profile_id"]
+    bot.say(f"/start {bot.code()}")
+    bot.say(f"/start {bot.code(phone)}", OTHER_CHAT)
+    unused = bot.code(phone)
+    for profile_id in (mine, sam):  # not even their own this way: it's the owner's address
+        assert phone.delete(f"/api/profiles/{profile_id}/telegram").status_code == 404
+    assert _status(phone) and _status(bot.client)
+    assert bot.client.delete(f"/api/profiles/{sam}/telegram").status_code == 204
+    assert not _status(phone) and _status(bot.client)
+    assert bot.say(VIDEO, OTHER_CHAT) == say("en", "not_linked")
+    assert bot.say(f"/start {unused}", OTHER_CHAT) == say("en", "bad_code")
+    assert bot.client.delete("/api/profiles/999/telegram").status_code == 404
+
+
 @pytest.mark.parametrize("still_a_bot", [True, False])
 def test_a_removed_profile_takes_its_chat_along(bot, session_factory, monkeypatch, still_a_bot):
     phone, sam = add_friend(bot.client)
@@ -208,8 +224,10 @@ def test_telegram_not_answering_is_503(bot):
 
 def test_without_the_setting_there_is_nothing(owner_client):
     assert container.telegram_bot is None and container.telegram_loop is None
-    for method, path in [("GET", "status"), ("POST", "connect"), ("POST", "disconnect"), ("GET", "accounts")]:
-        assert owner_client.request(method, f"/api/telegram/{path}").status_code == 404
+    assert owner_client.get("/api/telegram/status").json() == {"available": False, "connected": False, "linked_at": None}
+    for method, path in [("POST", "telegram/connect"), ("POST", "telegram/disconnect"), ("GET", "telegram/accounts"), ("DELETE", "profiles/1/telegram")]:
+        r = owner_client.request(method, f"/api/{path}")
+        assert (r.status_code, r.json()["detail"]) == (404, "Telegram isn't set up on this server")
 
 
 def test_the_setting_turns_it_on_and_a_wrong_one_doesnt(monkeypatch, caplog):

@@ -159,6 +159,9 @@ const en = {
   telegramConnected: 'Telegram connected',
   telegramSince: 'Since {date} · video links sent to the bot go to your car',
   telegramDisconnect: 'Disconnect',
+  telegramMemberSince: 'Since {date} · video links sent to the bot go to {name}’s car',
+  telegramDisconnectTitle: 'Disconnect Telegram?',
+  telegramMemberDisconnectBody: 'Links from {name}’s chat no longer go to their car. They can connect again in Settings on their own phone.',
   // removing videos from a list (components/removal), any source's
   removeAfterPlay: 'Remove videos after watching',
   removeFrom: 'Remove from {playlist}',
@@ -339,6 +342,9 @@ const zh: Record<Key, string> = {
   telegramConnected: 'Telegram 已连接',
   telegramSince: '自 {date} 起 · 发给机器人的视频链接会出现在你的车上',
   telegramDisconnect: '断开连接',
+  telegramMemberSince: '自 {date} 起 · 发给机器人的视频链接会出现在{name}的车上',
+  telegramDisconnectTitle: '断开 Telegram？',
+  telegramMemberDisconnectBody: '{name}的对话中的链接不会再发送到车上。对方可以在自己手机的“设置”中重新连接。',
   // removing videos from a list (components/removal), any source's
   removeAfterPlay: '看完后从列表移除',
   removeFrom: '从 {playlist} 移除',
@@ -520,6 +526,9 @@ const es: Record<Key, string> = {
   telegramConnected: 'Telegram conectado',
   telegramSince: 'Desde el {date} · los enlaces de vídeo enviados al bot van a tu coche',
   telegramDisconnect: 'Desconectar',
+  telegramMemberSince: 'Desde el {date} · los enlaces de vídeo enviados al bot van al coche de {name}',
+  telegramDisconnectTitle: '¿Desconectar Telegram?',
+  telegramMemberDisconnectBody: 'Los enlaces del chat de {name} dejan de llegar a su coche. Puede volver a conectarlo en Ajustes, en su propio móvil.',
   // removing videos from a list (components/removal), any source's
   removeAfterPlay: 'Quitar los vídeos después de verlos',
   removeFrom: 'Quitar de {playlist}',
@@ -701,6 +710,9 @@ const ja: Record<Key, string> = {
   telegramConnected: 'Telegram 接続済み',
   telegramSince: '{date} から · ボットに送った動画のリンクが車に届きます',
   telegramDisconnect: '接続を解除',
+  telegramMemberSince: '{date} から · ボットに送った動画のリンクが {name} さんの車に届きます',
+  telegramDisconnectTitle: 'Telegram の接続を解除しますか？',
+  telegramMemberDisconnectBody: '{name} さんのチャットのリンクは車に送られなくなります。本人のスマートフォンの「設定」からもう一度接続できます。',
   // removing videos from a list (components/removal), any source's
   removeAfterPlay: '見終わったら削除',
   removeFrom: '{playlist} から削除',
@@ -882,6 +894,9 @@ const ko: Record<Key, string> = {
   telegramConnected: 'Telegram 연결됨',
   telegramSince: '{date}부터 · 봇에 보낸 동영상 링크가 차로 전송됩니다',
   telegramDisconnect: '연결 해제',
+  telegramMemberSince: '{date}부터 · 봇에 보낸 동영상 링크가 {name}님의 차로 전송됩니다',
+  telegramDisconnectTitle: 'Telegram 연결을 해제할까요?',
+  telegramMemberDisconnectBody: '{name}님의 채팅 링크가 더 이상 차로 전송되지 않습니다. 본인 휴대폰의 설정에서 다시 연결할 수 있습니다.',
   // removing videos from a list (components/removal), any source's
   removeAfterPlay: '다 보면 삭제',
   removeFrom: '{playlist}에서 삭제',
@@ -1063,6 +1078,9 @@ const de: Record<Key, string> = {
   telegramConnected: 'Telegram verbunden',
   telegramSince: 'Seit {date} · Video-Links an den Bot gehen an dein Auto',
   telegramDisconnect: 'Trennen',
+  telegramMemberSince: 'Seit {date} · Video-Links an den Bot gehen an das Auto von {name}',
+  telegramDisconnectTitle: 'Telegram trennen?',
+  telegramMemberDisconnectBody: 'Links aus dem Chat von {name} gehen nicht mehr ans Auto. In den Einstellungen auf dem eigenen Handy lässt sich der Chat wieder verbinden.',
   // removing videos from a list (components/removal), any source's
   removeAfterPlay: 'Videos nach dem Ansehen entfernen',
   removeFrom: 'Aus {playlist} entfernen',
