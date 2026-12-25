@@ -1,6 +1,6 @@
 type Stop = () => void
 
-/** The player page's timers. Left (pagehide), none of them may run on: the page can be gone
+/** page.ts's, the captions' and Up next's timers. Left (pagehide), none of them may run on: the page can be gone
  * under them. `hold` stops them all, and `go` starts them again when the browser brings the
  * page back as it was (pageshow, persisted). */
 export function createTimers() {
