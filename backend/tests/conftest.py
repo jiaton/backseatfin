@@ -1,3 +1,4 @@
+import asyncio
 import os
 import tempfile
 
@@ -16,6 +17,15 @@ import app.auth.models  # noqa: E402,F401
 import app.core.migrations  # noqa: E402,F401
 import app.inbox.models  # noqa: E402,F401
 import app.tube.models  # noqa: E402,F401
+
+
+@pytest.fixture(autouse=True)
+def _own_warm_up_lock(monkeypatch):
+    """The app's transcoder is shared by all tests, but a lock belongs to the first event loop
+    in which one waits for another, and each start of the app in a test has its own."""
+    from app.container import transcoder
+
+    monkeypatch.setattr(transcoder, "_warming", asyncio.Lock())
 
 
 @pytest.fixture

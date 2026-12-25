@@ -60,6 +60,15 @@ async def test_a_repeat_is_only_logged_when_it_had_gone_cold(fake, lines, monkey
     assert len(lines()) == 2
 
 
+@pytest.mark.parametrize("start", [1, 2])
+async def test_the_apps_own_can_be_waited_for_in_every_test(fake, start):
+    """Regression: its lock belongs to the first event loop in which one waits for another (the
+    start's and the refresh loop's, on a slow machine), and each test has a loop of its own."""
+    fake(script="sleep 0.1")
+    await asyncio.gather(transcoder.warm_up(), transcoder.warm_up())
+    assert len(fake.calls()) >= 2
+
+
 async def test_it_runs_at_low_priority(fake, tmp_path):
     fake(script=f"nice > {tmp_path}/priority")
     await FfmpegTranscoder().warm_up()
